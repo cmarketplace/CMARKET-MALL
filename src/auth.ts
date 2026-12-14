@@ -38,7 +38,7 @@ interface CmarketProfile {
  * 기본값을 두지 않는다. C-POINT 의 테넌트 호스트는 아직 정해지지 않았고, 남의 몰 호스트를
  * 기본값으로 박아 두면 «로그인은 되는데 남의 기관 화면» 이 된다.
  */
-const CMARKET_AUTHORIZE_URL = process.env.CMARKET_AUTHORIZE_URL?.trim() ?? ''
+export const CMARKET_AUTHORIZE_URL = process.env.CMARKET_AUTHORIZE_URL?.trim() ?? ''
 
 /**
  * 씨마켓 **파트너 API** 의 운영 호스트.
