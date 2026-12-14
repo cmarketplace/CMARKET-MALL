@@ -98,9 +98,24 @@ export const IS_SSO_CONFIGURED = Boolean(
  * 목록이 비면 **통과**다. 씨마켓이 code 를 내준 시점에 이미 그 판정을 끝냈고, 여기서 다시
  * 거절하면 「씨마켓은 열어 줬는데 몰이 막는」 상태가 된다 — 사용자에겐 원인이 안 보인다.
  */
-export function isAllowedGroup(groupCode: number | undefined | null): boolean {
-  if (SHOP_ALLOWED_GROUP_CODES.length === 0) return true
-  return typeof groupCode === 'number' && SHOP_ALLOWED_GROUP_CODES.includes(groupCode)
+export function isAllowedGroup(
+  groupCode: number | undefined | null,
+  allowed: readonly number[] = SHOP_ALLOWED_GROUP_CODES,
+): boolean {
+  if (allowed.length === 0) return true
+  return typeof groupCode === 'number' && allowed.includes(groupCode)
+}
+
+/**
+ * 실제로 쓸 입장 기관 목록 — 세모 관리자 «기본 정보 > 입장 기관»(`profile.allowedGroupCodes`)이 정해져 있으면 그것,
+ * `null` 이면 이 몰의 환경변수(`CMARKET_GROUP_CODES`).
+ *
+ * 세모가 응답하지 않을 때 `getMallConfig()` 의 profile 은 **마지막으로 받은 값**이므로, 세모 장애 중에도 마지막 목록이
+ * 유지되고 받은 적이 없으면 환경변수로 돌아간다(세모 `docs/storefront/mall-features.md` §1). 빈 목록은 환경변수와 같은
+ * 뜻(전체 허용)이다. 세모가 모양을 검사해 숫자만 넘기므로(`semo-config.ts`) 여기서는 숫자로 바꾸기만 한다.
+ */
+export function effectiveGroupCodes(profileCodes: readonly string[] | null): readonly number[] {
+  return profileCodes ? profileCodes.map(Number) : SHOP_ALLOWED_GROUP_CODES
 }
 
 /**

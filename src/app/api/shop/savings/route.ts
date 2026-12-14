@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import type { Product } from '@/components/Shop/product.data'
 import { fetchStorefrontPage, maskForViewer, SemoFeedError } from '@/lib/catalog'
 import { matchScore, MAX_PASTE_ROWS, nameTokens } from '@/lib/purchase-paste'
@@ -23,6 +24,8 @@ interface Row {
 }
 
 export async function POST(request: Request) {
+  const off = await featureOff('BUDGET_TOOLS')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인하면 몰 판매가로 계산할 수 있습니다.' }, { status: 401 })

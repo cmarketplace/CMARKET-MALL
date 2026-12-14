@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import Link from 'next/link'
 
 import ShopNav from '@/components/Shop/ShopNav'
@@ -6,6 +7,7 @@ import { isRequestStub, listMallRequests } from '@/lib/mall-requests'
 import { OrderError } from '@/lib/orders'
 import type { MallRequest } from '@/lib/request-types'
 import { getShopMember } from '@/lib/shop-member'
+import { featureEnabled } from '@/lib/semo-config'
 
 // 방금 보낸 요청이 바로 보여야 한다.
 export const dynamic = 'force-dynamic'
@@ -15,6 +17,8 @@ export const dynamic = 'force-dynamic'
  * 정본은 세모다. «요청 없음» 과 «못 불러옴» 을 같은 모양으로 그리지 않는다.
  */
 export default async function ShopRequestsPage() {
+  // 세모 몰 기능 스위치 `REQUEST_HUB` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('REQUEST_HUB'))) notFound()
   const member = await getShopMember()
 
   let requests: MallRequest[] = []

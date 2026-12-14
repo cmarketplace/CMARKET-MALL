@@ -16,7 +16,7 @@ import { getShopMember, type ShopMember } from '@/lib/shop-member'
 export async function requireReactionMember(): Promise<
   { member: ShopMember; response?: undefined } | { member?: undefined; response: NextResponse }
 > {
-  if (!reactionsEnabled()) {
+  if (!(await reactionsEnabled())) {
     return { response: NextResponse.json({ message: '없는 기능입니다.' }, { status: 404 }) }
   }
   const member = await getShopMember()
@@ -44,7 +44,7 @@ export function reactionErrorResponse(error: unknown, fallback: string): NextRes
  * 배지는 곁들이는 칸이라 목록을 막지 않는다.
  */
 export async function attachSocialProof(products: Product[], member: ShopMember | null): Promise<Product[]> {
-  if (!reactionsEnabled() || products.length === 0) return products
+  if (!(await reactionsEnabled()) || products.length === 0) return products
   try {
     const signals = await semoSignals(member?.memberKey ?? null, products.map(product => product.id))
     return products.map(product => {
@@ -62,7 +62,7 @@ export async function attachSocialProof(products: Product[], member: ShopMember 
  * (그때 목록은 추천순 그대로다).
  */
 export async function reorderRanking(): Promise<string[]> {
-  if (!reactionsEnabled()) return []
+  if (!(await reactionsEnabled())) return []
   try {
     return (await semoRanking(24)).map(entry => entry.itemId)
   } catch (error) {

@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import Link from 'next/link'
 
 import ShopNav from '@/components/Shop/ShopNav'
@@ -7,6 +8,7 @@ import { isSemoConfigured } from '@/lib/semo-api'
 import { semoListSubscriptions } from '@/lib/semo-subscriptions'
 import { getShopMember } from '@/lib/shop-member'
 import type { Subscription } from '@/lib/subscription-types'
+import { featureEnabled } from '@/lib/semo-config'
 
 // 방금 신청·변경한 구독이 바로 보여야 한다.
 export const dynamic = 'force-dynamic'
@@ -17,6 +19,8 @@ export const dynamic = 'force-dynamic'
  * 구독의 정본은 세모다. 여기서는 세션의 신원 키로 세모에 묻고 그대로 그린다.
  */
 export default async function ShopSubscriptionsPage() {
+  // 세모 몰 기능 스위치 `SUBSCRIPTIONS` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('SUBSCRIPTIONS'))) notFound()
   const member = await getShopMember()
 
   let subscriptions: Subscription[] = []

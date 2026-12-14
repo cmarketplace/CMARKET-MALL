@@ -1,9 +1,12 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import BudgetFiller, { type BudgetSeed } from '@/components/Shop/Hub/BudgetFiller'
 import { HubHeader } from '@/components/Shop/Requests/RequestKit'
 import { fetchCuration, fetchProductsByIds, maskProducts, SemoFeedError } from '@/lib/catalog'
 import { listOrders, OrderError } from '@/lib/orders'
 import { getShopMember } from '@/lib/shop-member'
+import { featureEnabled } from '@/lib/semo-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +19,8 @@ const MAX_ITEMS = 12
  * 그 경우 화면이 «주문 기록이 없어 MD 추천으로 채웠습니다» 를 적는다.
  */
 export default async function ShopBudgetPage({ searchParams }: { searchParams: Promise<{ amount?: string }> }) {
+  // 세모 몰 기능 스위치 `BUDGET_TOOLS` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('BUDGET_TOOLS'))) notFound()
   const { amount } = await searchParams
   const member = await getShopMember()
 

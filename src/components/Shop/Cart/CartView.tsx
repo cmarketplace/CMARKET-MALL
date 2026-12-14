@@ -28,8 +28,10 @@ interface CartViewProps {
 }
 
 export default function CartView({ products, isStub, customerType }: CartViewProps) {
-  const { removeFromCart } = useShop();
+  const { removeFromCart, features } = useShop();
   const isCompany = customerType === "COMPANY";
+  // 업체 조합 스위치(SUPPLIER_COMBINATION)가 꺼진 몰은 발주기관도 공급기업처럼 최저가 조합만 — 조합 카드·직접 고르기가 없다.
+  const lowestOnly = isCompany || !features.SUPPLIER_COMBINATION;
   const {
     cartItems,
     selected,
@@ -41,7 +43,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
     setMode,
     toggleSelect,
     setAllSelected,
-  } = useCartCombination({ lowestOnly: isCompany });
+  } = useCartCombination({ lowestOnly });
 
   /*
    * 담아 둔 값은 «담던 순간» 의 사본이다. 며칠 전에 담은 줄이 그대로 남아 있으면
@@ -55,7 +57,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
   const isEmpty = cartItems.length === 0;
   const allSelected = !isEmpty && selected.length === cartItems.length;
   // 고를 업체가 없으면(제한 고객·오퍼 하나뿐) 조합 카드는 의미가 없다. 공급기업은 고를 권한이 없다.
-  const hasChoices = !isCompany && cartItems.some(item => (item.product.offers ?? []).length > 1);
+  const hasChoices = !lowestOnly && cartItems.some(item => (item.product.offers ?? []).length > 1);
   const anonymous = !cartItems.some(item => (item.product.offers ?? []).some(offer => offer.supplierId));
   const assignedById = new Map(result.lines.map(line => [line.product.id, line]));
 

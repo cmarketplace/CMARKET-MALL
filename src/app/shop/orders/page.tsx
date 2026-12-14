@@ -13,6 +13,7 @@ import {
   type StorefrontOrder,
 } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
+import { getMallConfig } from '@/lib/semo-config'
 import { getShopMember } from '@/lib/shop-member'
 
 // 방금 낸 주문이 바로 보여야 한다. 캐시되면 담당자는 «주문이 안 됐다» 로 읽고 한 번 더 누른다.
@@ -26,7 +27,7 @@ export const dynamic = 'force-dynamic'
  * 단계까지는 여기서 바로 취소할 수 있다(선불은 취소 시 카드 승인 취소·포인트 반환).
  */
 export default async function ShopOrdersPage() {
-  const member = await getShopMember()
+  const [member, { features }] = await Promise.all([getShopMember(), getMallConfig()])
 
   let orders: StorefrontOrder[] = []
   let loadError: string | null = null
@@ -61,7 +62,7 @@ export default async function ShopOrdersPage() {
           <p className="text-muted mt-1 text-sm leading-6">
             주문한 건과 진행 상태입니다. 카드·포인트는 주문 때 결제됐고, 세금계산서 후불은 납품 검수 뒤 청구됩니다.
           </p>
-          {orders.length > 0 && (
+          {features.ORDER_CSV && orders.length > 0 && (
             // 인수인계용 — 담당자가 바뀌면 새 담당자는 이 목록을 몰에서 볼 수 없다.
             <a
               href="/api/shop/orders/export"
@@ -151,7 +152,7 @@ export default async function ShopOrdersPage() {
                         </strong>
                       </div>
 
-                      {CANCELABLE_STATUSES.includes(order.status) && (
+                      {features.ORDER_SELF_CANCEL && CANCELABLE_STATUSES.includes(order.status) && (
                         <CancelOrderButton orderNo={order.orderNo} prepaid={prepaid} />
                       )}
                     </div>

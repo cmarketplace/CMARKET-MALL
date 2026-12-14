@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import type { Product } from '@/components/Shop/product.data'
 import { fetchStorefrontPage, maskForViewer, SemoFeedError } from '@/lib/catalog'
 import { fetchLinkPreview } from '@/lib/link-preview'
@@ -15,6 +16,8 @@ import { getShopMember } from '@/lib/shop-member'
  * «같은 상품» 처럼 보이게 하지 않는다.
  */
 export async function GET(request: Request) {
+  const off = await featureOff('REQUEST_HUB')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

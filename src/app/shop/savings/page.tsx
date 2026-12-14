@@ -1,7 +1,10 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import SavingsCalculator from '@/components/Shop/Hub/SavingsCalculator'
 import { HubHeader } from '@/components/Shop/Requests/RequestKit'
 import { isStubCatalog } from '@/lib/catalog'
+import { featureEnabled } from '@/lib/semo-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,7 +12,9 @@ export const dynamic = 'force-dynamic'
  * 절감액 계산 — 작년 구매 내역(엑셀)을 붙여 넣으면 줄마다 몰 판매가를 찾아 차액을 보여 준다.
  * 붙여 넣은 내용은 저장하지 않는다(후보 검색에 품명만 쓴다).
  */
-export default function ShopSavingsPage() {
+export default async function ShopSavingsPage() {
+  // 세모 몰 기능 스위치 `BUDGET_TOOLS` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('BUDGET_TOOLS'))) notFound()
   return (
     <main className="min-h-screen bg-white">
       <ShopNav />

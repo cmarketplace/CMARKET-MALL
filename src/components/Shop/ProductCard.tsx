@@ -17,7 +17,7 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { cartItems, addToCart, removeFromCart, isBookmarked, toggleBookmark, reactionsEnabled } = useShop();
+  const { cartItems, addToCart, removeFromCart, isBookmarked, toggleBookmark, reactionsEnabled, canBookmark } = useShop();
 
   const isInCart = cartItems.some(item => item.product.id === product.id);
   const bookmarked = isBookmarked(product.id);
@@ -80,34 +80,36 @@ export default function ProductCard({ product }: ProductCardProps) {
           className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/35 via-black/10 to-transparent"
         />
 
-        {/* Bookmark */}
-        <button
-          type="button"
-          onClick={handleBookmarkClick}
-          aria-label={
-            reactionsEnabled
-              ? `${product.name} 찜 ${bookmarked ? "해제" : "하기"}`
-              : `${product.name} 북마크 ${bookmarked ? "해제" : "저장"}`
-          }
-          aria-pressed={bookmarked}
-          /* 보이는 크기는 32px 그대로 두고 `before` 로 터치 영역만 44px 로 넓힌다.
-           * 목록 한 화면에 이 버튼이 20개 넘게 깔리는데 32px 은 손가락으로 누르기에
-           * 작아 옆 카드로 잘못 들어갔다. 원을 키우면 사진 위 인상이 바뀌므로
-           * 시각 크기는 건드리지 않는다. */
-          className="absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white transition-colors duration-200 before:absolute before:-inset-1.5 before:content-[''] hover:bg-white/15"
-        >
-          {/* 반응 스위치가 켜지면 찜(하트·세모 저장), 꺼져 있으면 예전 북마크(브라우저 저장) 그대로 */}
-          {reactionsEnabled ? (
-            <Heart
-              size={18}
-              strokeWidth={1.8}
-              fill={bookmarked ? "currentColor" : "none"}
-              className={bookmarked ? "text-rose-500" : undefined}
-            />
-          ) : (
-            <Bookmark size={18} strokeWidth={1.8} fill={bookmarked ? "currentColor" : "none"} />
-          )}
-        </button>
+        {/* Bookmark — 북마크(BOOKMARKS)·찜(REACTIONS) 스위치가 둘 다 꺼져 있으면 없다 */}
+        {canBookmark && (
+          <button
+            type="button"
+            onClick={handleBookmarkClick}
+            aria-label={
+              reactionsEnabled
+                ? `${product.name} 찜 ${bookmarked ? "해제" : "하기"}`
+                : `${product.name} 북마크 ${bookmarked ? "해제" : "저장"}`
+            }
+            aria-pressed={bookmarked}
+            /* 보이는 크기는 32px 그대로 두고 `before` 로 터치 영역만 44px 로 넓힌다.
+             * 목록 한 화면에 이 버튼이 20개 넘게 깔리는데 32px 은 손가락으로 누르기에
+             * 작아 옆 카드로 잘못 들어갔다. 원을 키우면 사진 위 인상이 바뀌므로
+             * 시각 크기는 건드리지 않는다. */
+            className="absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white transition-colors duration-200 before:absolute before:-inset-1.5 before:content-[''] hover:bg-white/15"
+          >
+            {/* 반응 스위치가 켜지면 찜(하트·세모 저장), 꺼져 있으면 예전 북마크(브라우저 저장) 그대로 */}
+            {reactionsEnabled ? (
+              <Heart
+                size={18}
+                strokeWidth={1.8}
+                fill={bookmarked ? "currentColor" : "none"}
+                className={bookmarked ? "text-rose-500" : undefined}
+              />
+            ) : (
+              <Bookmark size={18} strokeWidth={1.8} fill={bookmarked ? "currentColor" : "none"} />
+            )}
+          </button>
+        )}
 
         {/* Add Cart */}
         <button

@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import RequestHub from '@/components/Shop/Hub/RequestHub'
 import { REQUEST_KINDS, type RequestKind } from '@/components/Shop/Hub/request-kinds'
@@ -8,6 +10,7 @@ import { kstToday } from '@/config/seasons'
 import { extractUrl } from '@/lib/link-shops'
 import { linkBuyEnabled } from '@/config/link-buy'
 import { isRequestStub } from '@/lib/mall-requests'
+import { featureEnabled } from '@/lib/semo-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +25,8 @@ export default async function ShopRequestPage({
 }: {
   searchParams: Promise<{ type?: string; service?: string; kit?: string; urgent?: string; item?: string; cats?: string; amount?: string; url?: string; qty?: string }>
 }) {
+  // 세모 몰 기능 스위치 `REQUEST_HUB` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('REQUEST_HUB'))) notFound()
   const params = await searchParams
   const kind: RequestKind = (REQUEST_KINDS as readonly string[]).includes(params.type ?? '')
     ? (params.type as RequestKind)
@@ -43,7 +48,7 @@ export default async function ShopRequestPage({
           initialUrl={extractUrl(params.url ?? '') ?? ''}
           initialQuantity={/^\d{1,7}$/.test(params.qty ?? '') ? (params.qty as string) : ''}
           stub={isRequestStub()}
-          linkBuy={linkBuyEnabled()}
+          linkBuy={await linkBuyEnabled()}
           initialLinkText={(params.url ?? '').slice(0, 2000)}
         />
       </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import { toErrorResponse } from '@/lib/api-errors'
 import { cancelOrder } from '@/lib/orders'
 import { getShopMember } from '@/lib/shop-member'
@@ -17,6 +18,8 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ orderNo: string }> },
 ) {
+  const off = await featureOff('ORDER_SELF_CANCEL')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

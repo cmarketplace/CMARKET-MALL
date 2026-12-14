@@ -19,6 +19,7 @@ import {
 import type { StubOrderLine } from '@/lib/postpaid-mall-stub'
 import { isQuoteValid, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { getQuote } from '@/lib/quotes'
+import { featureEnabled } from '@/lib/semo-config'
 
 /** 세모 주문 등록 대기(55초) + 앞뒤 처리 여유. Vercel 함수가 먼저 끊으면 몰이 결과를 전하지 못한다. */
 export const maxDuration = 60
@@ -240,7 +241,9 @@ export async function POST(request: Request) {
 
   // 견적번호 — 내 것이어야 하고, 유효기간 안이어야 한다. 아니면 주문을 세우지 않는다:
   // 만료된 견적 단가로 품의가 났는데 주문이 다른 값으로 서면 담당자가 설명할 길이 없다.
-  const quoteNo = typeof body.quoteNo === 'string' && body.quoteNo ? body.quoteNo.trim() : null
+  // 견적서 발급 스위치(QUOTE_DOCUMENT)가 꺼져 있으면 견적번호는 버리고 카탈로그 값으로 주문한다 — 화면도 같은 때 견적서를 쓰지 않는다.
+  const quoteNo =
+    typeof body.quoteNo === 'string' && body.quoteNo && (await featureEnabled('QUOTE_DOCUMENT')) ? body.quoteNo.trim() : null
   if (quoteNo) {
     try {
       const quote = await getQuote(member.memberKey, quoteNo)

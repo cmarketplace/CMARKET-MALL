@@ -15,6 +15,7 @@ import {
   subscribeActiveQuote,
 } from '@/lib/place-order'
 import { isQuoteValid } from '@/lib/quote-types'
+import { useShop } from '@/app/providers/ShopProvider'
 
 interface CartSummaryProps {
   result: CombinationResult
@@ -49,11 +50,14 @@ export default function CartSummary({
   anonymous = false,
   safeOnly = false,
 }: CartSummaryProps) {
-  const activeQuote = useSyncExternalStore(
+  // 견적서 발급 스위치(QUOTE_DOCUMENT)가 꺼져 있으면 견적서 단추도, 남아 있던 견적서 안내도 없다.
+  const quoteEnabled = useShop().features.QUOTE_DOCUMENT
+  const storedQuote = useSyncExternalStore(
     subscribeActiveQuote,
     getActiveQuoteSnapshot,
     getActiveQuoteServerSnapshot,
   )
+  const activeQuote = quoteEnabled ? storedQuote : null
   const [isQuoting, setIsQuoting] = useState(false)
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [needsLogin, setNeedsLogin] = useState(false)
@@ -205,14 +209,16 @@ export default function CartSummary({
       )}
 
       <div className="mt-6 flex flex-col gap-2.5">
-        <button
-          type="button"
-          onClick={handleQuote}
-          disabled={!hasSelection || isQuoting}
-          className="text-text hover:bg-bg w-full cursor-pointer rounded-full border border-border bg-white px-6 py-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isQuoting ? '견적서를 만드는 중…' : activeQuote && quoteStillValid ? '견적서 다시 발급' : '견적서 발급 · 가격 7일 잠금'}
-        </button>
+        {quoteEnabled && (
+          <button
+            type="button"
+            onClick={handleQuote}
+            disabled={!hasSelection || isQuoting}
+            className="text-text hover:bg-bg w-full cursor-pointer rounded-full border border-border bg-white px-6 py-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isQuoting ? '견적서를 만드는 중…' : activeQuote && quoteStillValid ? '견적서 다시 발급' : '견적서 발급 · 가격 7일 잠금'}
+          </button>
+        )}
         <Link
           href="/shop/checkout"
           aria-disabled={!hasSelection}

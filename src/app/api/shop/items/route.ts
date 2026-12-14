@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       const idList = ids.split(",").filter(Boolean);
       let items = await fetchProductsByIds(idList);
       // «링크로 바로 사기» 상품은 수량별 단가 근거(인터넷 판매가·배송비)를 오퍼에 붙인다 — 스위치가 꺼져 있으면 그대로.
-      if (linkBuyEnabled()) {
+      if (await linkBuyEnabled()) {
         const found = new Set(items.map(item => item.id));
         items = await attachLinkBasis([...items, ...stubLinkProducts(idList.filter(id => !found.has(id)))]);
       }
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
     };
 
     // «기관 재구매순» 은 반응 스위치가 켜졌을 때만 있는 정렬이다(꺼져 있으면 위에서 추천순으로 떨어진다).
-    if (params.get("sort") === "reorder" && reactionsEnabled()) {
+    if (params.get("sort") === "reorder" && (await reactionsEnabled())) {
       const items = await reorderFirst(query);
       const masked = await attachSocialProof(items.items.map(item => maskForViewer(item, tier)), member);
       return NextResponse.json({ items: masked, total: items.total });

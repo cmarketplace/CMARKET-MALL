@@ -93,14 +93,18 @@ export default function CheckoutView({
 }: CheckoutViewProps) {
   const router = useRouter()
   const isCompany = customerType === 'COMPANY'
+  const { linkBuyEnabled, features, profile } = useShop()
   // 공급기업은 장바구니에 남은 조합 방식·고른 업체를 쓰지 않는다 — 세모가 결제할 최저가 조합으로 그린다.
-  const { cartItems, result } = useCartCombination({ lowestOnly: isCompany })
+  // 업체 조합 스위치(SUPPLIER_COMBINATION)가 꺼진 몰에서는 발주기관도 최저가 조합이다.
+  const { cartItems, result } = useCartCombination({ lowestOnly: isCompany || !features.SUPPLIER_COMBINATION })
   const shipTo = useSyncExternalStore(subscribeShipTo, getShipToSnapshot, getShipToServerSnapshot)
-  const activeQuote = useSyncExternalStore(
+  const storedQuote = useSyncExternalStore(
     subscribeActiveQuote,
     getActiveQuoteSnapshot,
     getActiveQuoteServerSnapshot,
   )
+  // 견적서 발급 스위치(QUOTE_DOCUMENT)가 꺼져 있으면 남아 있던 견적서도 쓰지 않는다 — 서버도 견적번호를 버린다.
+  const activeQuote = features.QUOTE_DOCUMENT ? storedQuote : null
 
   const [route, setRoute] = useState<OrderRoute>('SAFE')
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
@@ -111,7 +115,6 @@ export default function CheckoutView({
   const [orderError, setOrderError] = useState<string | null>(null)
   /** 결제 직전 다시 읽은 링크 상품 가격 — 바뀌었으면 주문을 멈추고 알린다 */
   const [linkNotice, setLinkNotice] = useState<{ tone: 'changed' | 'info'; lines: string[] } | null>(null)
-  const { linkBuyEnabled } = useShop()
   const [needsLogin, setNeedsLogin] = useState(false)
   const orderKeyRef = useRef<string | null>(null)
 
@@ -328,7 +331,13 @@ export default function CheckoutView({
 
       <div className="container-shop py-10 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="text-text text-xl font-semibold tracking-[-0.03rem]">주문 방법 선택</h1>
+          <div>
+            <h1 className="text-text text-xl font-semibold tracking-[-0.03rem]">주문 방법 선택</h1>
+            {/* 세모 관리자 «기본 정보» 의 주문 안내 문구 — 없으면 아무것도 그리지 않는다 */}
+            {profile.orderGuide && (
+              <p className="text-muted mt-2 text-sm leading-6 whitespace-pre-line">{profile.orderGuide}</p>
+            )}
+          </div>
           {activeQuote && (
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${

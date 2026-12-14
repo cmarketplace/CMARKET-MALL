@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import GroupBuyHub from '@/components/Shop/Hub/GroupBuyHub'
 import { HubHeader } from '@/components/Shop/Requests/RequestKit'
@@ -7,6 +9,7 @@ import { isRequestStub, listMallRequests, tallyMallRequests } from '@/lib/mall-r
 import { OrderError } from '@/lib/orders'
 import type { MallRequest, MallRequestTally } from '@/lib/request-types'
 import { getShopMember } from '@/lib/shop-member'
+import { featureEnabled } from '@/lib/semo-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +20,8 @@ export const dynamic = 'force-dynamic'
  * «아무도 안 했다» 로 읽힌다. 내가 이미 참여한 품목은 내 요청에서 찾아 «참여함» 으로 세운다.
  */
 export default async function ShopGroupBuyPage() {
+  // 세모 몰 기능 스위치 `REQUEST_HUB` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('REQUEST_HUB'))) notFound()
   const today = kstToday()
   const campaign = currentCampaign(today)
   const member = await getShopMember()

@@ -9,8 +9,6 @@ import ProductPurchase from "@/components/Shop/ProductDetail/ProductPurchase";
 import ProductDetailTabs from "@/components/Shop/ProductDetail/ProductDetailTabs";
 import ProductReactionBar from "@/components/Shop/ProductDetail/ProductReactionBar";
 import ProductReviews from "@/components/Shop/ProductDetail/ProductReviews";
-import { linkBuyEnabled } from "@/config/link-buy";
-import { reactionsEnabled } from "@/config/reactions";
 import {
   fetchProductWithOffers,
   fetchRelatedProducts,
@@ -20,6 +18,7 @@ import {
   SemoFeedError,
 } from "@/lib/catalog";
 import { attachSocialProof } from "@/lib/reactions-server";
+import { getMallConfig } from "@/lib/semo-config";
 import { semoRecordView } from "@/lib/semo-reactions";
 import { getShopMember } from "@/lib/shop-member";
 import { attachLinkBasis } from "@/lib/semo-link-items";
@@ -40,6 +39,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
    */
   let loaded;
   let member;
+  const { features } = await getMallConfig();
   try {
     [loaded, member] = await Promise.all([fetchProductWithOffers(productId), getShopMember()]);
   } catch (error) {
@@ -51,22 +51,24 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   }
   if (!loaded) notFound();
   // «링크로 바로 사기» 상품이면 수량별 단가 근거를 오퍼에 붙인다(스위치가 꺼져 있으면 그대로).
-  if (linkBuyEnabled()) [loaded] = await attachLinkBasis([loaded]);
+  if (features.LINK_BUY) [loaded] = await attachLinkBasis([loaded]);
 
   const tier = member?.tier ?? null;
-  // 반응 스위치(SHOP_REACTIONS)가 꺼져 있으면 아래 셋은 아무것도 하지 않는다 — 화면이 지금과 같다.
-  const reactions = reactionsEnabled();
+  // 반응 스위치(REACTIONS)가 꺼져 있으면 아래 셋은 아무것도 하지 않는다 — 화면이 지금과 같다.
+  const reactions = features.REACTIONS;
   const [product] = await attachSocialProof([maskForViewer(loaded, tier)], member ?? null);
   if (reactions && member) {
     // 열람 기록(판매자 카드 «기관 N곳이 다시 봤어요» 의 원천) — 응답을 보낸 뒤에 남긴다.
     after(() => semoRecordView(member.memberKey, loaded.id));
   }
-  // 추천은 곁들이는 칸이다 — 못 받아도 상세는 떠야 한다.
-  const related = await fetchRelatedProducts(product.categoryId).catch((error: unknown) => {
-    if (!(error instanceof SemoFeedError)) throw error;
-    console.error("[shop/detail related]", error.message);
-    return [];
-  });
+  // 추천은 곁들이는 칸이다 — 못 받아도 상세는 떠야 한다. 추천 스위치(RECOMMENDATIONS)가 꺼져 있으면 부르지 않는다.
+  const related = features.RECOMMENDATIONS
+    ? await fetchRelatedProducts(product.categoryId).catch((error: unknown) => {
+        if (!(error instanceof SemoFeedError)) throw error;
+        console.error("[shop/detail related]", error.message);
+        return [];
+      })
+    : [];
   const products = maskProducts(related, tier).filter(item => item.id !== product.id);
 
   const detailSpecs = [
@@ -129,7 +131,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               product={product}
               isStub={isStubCatalog()}
               restricted={tier !== "FULL"}
-              canChooseSupplier={member?.customerType === "INSTITUTION"}
+              canChooseSupplier={member?.customerType === "INSTITUTION" && features.SUPPLIER_COMBINATION}
             />
           </div>
         </section>

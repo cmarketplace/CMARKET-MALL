@@ -11,7 +11,7 @@ export const maxDuration = 60
  * 고친 뒤 전후 값을 준다. 결제 화면은 바뀐 줄이 있으면 주문을 멈추고 알린다.
  */
 export async function POST(request: Request) {
-  if (!linkBuyEnabled()) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
+  if (!(await linkBuyEnabled())) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
   const member = await getShopMember()
   if (!member) return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })
 

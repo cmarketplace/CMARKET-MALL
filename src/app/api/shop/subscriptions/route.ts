@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import { toErrorResponse } from '@/lib/api-errors'
 import { semoCreateSubscription, semoListSubscriptions } from '@/lib/semo-subscriptions'
 import {
@@ -30,6 +31,8 @@ function text(value: unknown, max: number): string {
 }
 
 export async function POST(request: Request) {
+  const off = await featureOff('SUBSCRIPTIONS')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json(
@@ -85,6 +88,8 @@ export async function POST(request: Request) {
 
 /** 내 구독 목록. */
 export async function GET() {
+  const off = await featureOff('SUBSCRIPTIONS')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

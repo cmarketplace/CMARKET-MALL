@@ -12,7 +12,7 @@ export const maxDuration = 60
  * 스위치(`SHOP_LINK_BUY`)가 꺼져 있으면 404.
  */
 export async function POST(request: Request) {
-  if (!linkBuyEnabled()) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
+  if (!(await linkBuyEnabled())) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
   const member = await getShopMember()
   if (!member) return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })
 

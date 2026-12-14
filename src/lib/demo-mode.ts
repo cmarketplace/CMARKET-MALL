@@ -12,3 +12,15 @@ export function isDemoMode(): boolean {
   if (process.env.VERCEL_ENV === 'production') return false
   return Boolean(process.env.SHOP_DEMO_MEMBER?.trim())
 }
+
+/**
+ * 예시 카탈로그 강제(SHOP_DEMO_CATALOG=1)를 쓸지 — 데모 신원과 같은 이유로 **Vercel 운영 배포에서는 값이 있어도 끈다.**
+ *
+ * 켜지면 세모 키가 있어도 지어낸 예시 상품·단가가 몰에 깔린다. 운영 환경변수에 실수로 남으면 손님이 가짜 단가로
+ * 장바구니를 채운다(2026-12-14 몰 기능 스위치 설계 «데모 기능은 스위치가 아니다 — 운영 배포에서는 켜지지 않게 막는다»).
+ * 세모 키가 없을 때 예시 카탈로그로 도는 것은 이 값과 별개다(`catalog.ts` `isStubCatalog`).
+ */
+export function isDemoCatalog(): boolean {
+  if (process.env.VERCEL_ENV === 'production') return false
+  return process.env.SHOP_DEMO_CATALOG?.trim() === '1'
+}

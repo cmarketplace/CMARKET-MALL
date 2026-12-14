@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 
 import { toErrorResponse } from '@/lib/api-errors'
+import { featureOff } from '@/lib/feature-gate'
+import { featureEnabled } from '@/lib/semo-config'
 import { combine, type CombinationMode } from '@/lib/cart-combination'
 import { fetchProductsByIds, maskProducts } from '@/lib/catalog'
 import {
@@ -65,6 +67,10 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ message: '요청 본문을 읽지 못했습니다.' }, { status: 400 })
   }
+
+  // 구독 견적서는 정기구독 스위치, 장바구니 견적서는 견적서 발급 스위치를 따른다 — 꺼져 있으면 404.
+  const off = await featureOff(body.kind === 'SUBSCRIPTION' ? 'SUBSCRIPTIONS' : 'QUOTE_DOCUMENT')
+  if (off) return off
 
   try {
     if (body.kind === 'SUBSCRIPTION') {
@@ -132,14 +138,16 @@ export async function POST(request: Request) {
     }
 
     // 공급기업은 업체를 고르지 않는다 — 오래된 탭이 «직접 고르기» 를 보내도 최저가 조합으로 만든다.
+    // 업체 조합 스위치(SUPPLIER_COMBINATION)가 꺼진 몰에서는 발주기관도 같다(화면에 조합 카드가 없다).
     const isCompany = member.customerType === 'COMPANY'
+    const lowestOnly = isCompany || !(await featureEnabled('SUPPLIER_COMBINATION'))
     const result = combine(
       requested.map(line => ({
         product: byId.get(line.itemId)!,
         quantity: line.quantity,
-        offerId: isCompany ? null : line.offerId,
+        offerId: lowestOnly ? null : line.offerId,
       })),
-      isCompany ? 'best' : parseMode(body.mode),
+      lowestOnly ? 'best' : parseMode(body.mode),
     )
 
     const lines: QuoteLine[] = result.lines.map(line => ({
@@ -169,6 +177,8 @@ export async function POST(request: Request) {
 
 /** 내 견적서 목록. */
 export async function GET() {
+  const off = await featureOff('QUOTE_DOCUMENT')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })
