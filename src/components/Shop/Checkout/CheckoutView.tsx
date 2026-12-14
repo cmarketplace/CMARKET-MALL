@@ -40,7 +40,6 @@ import {
 } from '@/lib/place-order'
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { useShop } from '@/app/providers/ShopProvider'
-import { syncPrices } from '@/lib/cart'
 import { refreshLinkPrices } from '@/lib/link-items-client'
 import { readAtLabel } from '@/lib/link-items-types'
 
@@ -111,7 +110,7 @@ export default function CheckoutView({
   const [orderError, setOrderError] = useState<string | null>(null)
   /** 결제 직전 다시 읽은 링크 상품 가격 — 바뀌었으면 주문을 멈추고 알린다 */
   const [linkNotice, setLinkNotice] = useState<{ tone: 'changed' | 'info'; lines: string[] } | null>(null)
-  const { linkBuyEnabled } = useShop()
+  const { linkBuyEnabled, refreshCart } = useShop()
   const [needsLogin, setNeedsLogin] = useState(false)
   const orderKeyRef = useRef<string | null>(null)
 
@@ -202,7 +201,7 @@ export default function CheckoutView({
         const checked = await refreshLinkPrices(linkLines.map(line => line.product.id))
         const changed = (checked ?? []).filter(item => item.changed)
         if (changed.length > 0) {
-          await syncPrices()
+          await refreshCart()
           const nameOf = (itemId: string) => lines.find(line => line.product.id === itemId)?.product.name ?? '링크 상품'
           setLinkNotice({
             tone: 'changed',

@@ -10,14 +10,7 @@ import {
   type CombinationMode,
   type CombinationResult,
 } from '@/lib/cart-combination'
-import {
-  getCartPlanServerSnapshot,
-  getCartPlanSnapshot,
-  setCartMode,
-  setDeselectedIds,
-  subscribeCartPlan,
-  type CartPlan,
-} from '@/lib/cart-plan'
+import { cartPlanStoreFor, type CartPlan } from '@/lib/cart-plan'
 import type { CartLine } from '@/lib/cart'
 
 export interface CartCombination {
@@ -48,8 +41,10 @@ export interface CartCombination {
  * 화면 금액과 세모가 결제할 금액이 달라진다. 저장값은 지우지 않는다(계산에만 안 쓴다).
  */
 export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolean } = {}): CartCombination {
-  const { cartItems } = useShop()
-  const plan = useSyncExternalStore(subscribeCartPlan, getCartPlanSnapshot, getCartPlanServerSnapshot)
+  const { cartItems, cartOwner } = useShop()
+  // 계획(모드·뺀 줄)도 장바구니와 같은 사람의 것을 본다.
+  const planStore = cartPlanStoreFor(cartOwner)
+  const plan = useSyncExternalStore(planStore.subscribe, planStore.getSnapshot, planStore.getServerSnapshot)
 
   const selected = useMemo(
     () => cartItems.filter(line => !plan.deselectedIds.includes(line.product.id)),
@@ -94,14 +89,14 @@ export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolea
     result,
     byMode,
     canSingle,
-    setMode: setCartMode,
+    setMode: planStore.setMode,
     toggleSelect: productId =>
-      setDeselectedIds(
+      planStore.setDeselectedIds(
         plan.deselectedIds.includes(productId)
           ? plan.deselectedIds.filter(id => id !== productId)
           : [...plan.deselectedIds, productId],
       ),
     setAllSelected: all =>
-      setDeselectedIds(all ? [] : cartItems.map(line => line.product.id)),
+      planStore.setDeselectedIds(all ? [] : cartItems.map(line => line.product.id)),
   }
 }
