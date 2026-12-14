@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import { toErrorResponse } from '@/lib/api-errors'
 import { createMallRequest, listMallRequests } from '@/lib/mall-requests'
 import { validateRequestBody } from '@/lib/request-validate'
@@ -13,6 +14,8 @@ import { getShopMember } from '@/lib/shop-member'
  */
 
 export async function POST(request: Request) {
+  const off = await featureOff('REQUEST_HUB')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '요청을 보내려면 씨마켓 계정으로 로그인해 주세요.' }, { status: 401 })
@@ -40,6 +43,8 @@ export async function POST(request: Request) {
 
 /** 내 요청 목록. */
 export async function GET() {
+  const off = await featureOff('REQUEST_HUB')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

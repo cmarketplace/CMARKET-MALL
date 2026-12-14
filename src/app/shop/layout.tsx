@@ -1,8 +1,8 @@
 import { SessionProvider } from "next-auth/react";
 
 import { auth } from "@/auth";
-import { linkBuyEnabled } from "@/config/link-buy";
-import { reactionsEnabled } from "@/config/reactions";
+import { toDisplayProfile } from "@/lib/mall-config-types";
+import { getMallConfig } from "@/lib/semo-config";
 import { IS_SSO_CONFIGURED } from "@/lib/shop-auth";
 
 import { ShopProvider } from "../providers/ShopProvider";
@@ -26,12 +26,21 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   // 대신 미설정일 때 `null` 을 «이미 확인했고 비어 있다» 로 넘긴다. `undefined` 로 두면
   // 클라이언트가 `/api/auth/session` 을 부르는데, 설정이 없는 그 경로는 MissingSecret 으로
   // 떨어져 콘솔이 빨갛게 된다. `null` 이면 그 왕복 자체가 일어나지 않는다.
-  const session = IS_SSO_CONFIGURED ? await auth() : null;
+  const [session, mallConfig] = await Promise.all([IS_SSO_CONFIGURED ? auth() : null, getMallConfig()]);
+  // 브라우저로는 기능 스위치와 화면용 기본 정보만 — 입장 기관·접속 IP 는 서버에만 둔다.
+  const profile = toDisplayProfile(mallConfig.profile);
 
   return (
     <SessionProvider session={session}>
-      {/* 반응 스위치(SHOP_REACTIONS)는 서버 값이라 여기서 읽어 내려보낸다 — 기본 꺼짐 */}
-      <ShopProvider reactionsEnabled={reactionsEnabled()} linkBuyEnabled={linkBuyEnabled()}>{children}</ShopProvider>
+      {/* 몰 기능 스위치·기본 정보는 세모 관리자 값이라 서버에서 읽어 내려보낸다(semo-config.ts) */}
+      <ShopProvider features={mallConfig.features} profile={profile}>
+        {profile.notice && (
+          <p role="note" className="bg-primary px-4 py-2 text-center text-xs leading-5 font-semibold text-white">
+            {profile.notice}
+          </p>
+        )}
+        {children}
+      </ShopProvider>
     </SessionProvider>
   );
 }

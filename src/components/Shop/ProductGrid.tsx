@@ -106,7 +106,7 @@ export default function ProductGrid({
   hasMore = false,
   onLoadMore,
 }: ProductGridProps) {
-  const { bookmarkedIds, reactionsEnabled } = useShop();
+  const { bookmarkedIds, reactionsEnabled, canBookmark } = useShop();
   const sortOptions = reactionsEnabled ? [...SORT_OPTIONS, REORDER_OPTION] : SORT_OPTIONS;
 
   // 서버 모드에서는 정렬·북마크의 주인이 위(Shop)다 — 조건이 바뀌면 다시 받아야 하기 때문이다.
@@ -278,24 +278,26 @@ export default function ProductGrid({
             )}
           </div>
 
-          {/* Bookmarks only */}
-          <button
-            type="button"
-            onClick={() => setBookmarksOnly(!bookmarksOnly)}
-            aria-pressed={bookmarksOnly}
-            className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors ${
-              bookmarksOnly
-                ? "bg-highlight/30 text-highlight-strong"
-                : "bg-highlight-soft text-highlight-strong hover:bg-highlight/30"
-            }`}
-          >
-            {reactionsEnabled ? (
-              <Heart size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
-            ) : (
-              <Bookmark size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
-            )}
-            찜한 상품만
-          </button>
+          {/* Bookmarks only — 북마크·찜 스위치가 둘 다 꺼져 있으면 없다 */}
+          {canBookmark && (
+            <button
+              type="button"
+              onClick={() => setBookmarksOnly(!bookmarksOnly)}
+              aria-pressed={bookmarksOnly}
+              className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors ${
+                bookmarksOnly
+                  ? "bg-highlight/30 text-highlight-strong"
+                  : "bg-highlight-soft text-highlight-strong hover:bg-highlight/30"
+              }`}
+            >
+              {reactionsEnabled ? (
+                <Heart size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
+              ) : (
+                <Bookmark size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
+              )}
+              찜한 상품만
+            </button>
+          )}
         </div>
       </header>
 

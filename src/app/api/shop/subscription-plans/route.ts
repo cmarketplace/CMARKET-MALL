@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import { toErrorResponse } from '@/lib/api-errors'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
 import { getShopMember, payerMissing, semoPayerMemberId } from '@/lib/shop-member'
@@ -9,6 +10,8 @@ import { getShopMember, payerMissing, semoPayerMemberId } from '@/lib/shop-membe
  * 잔액을 다시 볼 때(충전 뒤) 이 라우트를 쓴다.
  */
 export async function GET() {
+  const off = await featureOff('SUBSCRIPTIONS')
+  if (off) return off
   try {
     const member = await getShopMember()
     const [plans, pointBalance] = await Promise.all([

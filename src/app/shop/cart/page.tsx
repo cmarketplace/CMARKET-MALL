@@ -1,6 +1,7 @@
 import CartView from "@/components/Shop/Cart/CartView";
 import type { Product } from "@/components/Shop/product.data";
 import { fetchStorefrontPage, isStubCatalog, maskProducts, SemoFeedError } from "@/lib/catalog";
+import { featureEnabled } from "@/lib/semo-config";
 import { getShopMember } from "@/lib/shop-member";
 
 export const dynamic = "force-dynamic";
@@ -21,12 +22,15 @@ export default async function CartPage() {
   // 보는 사람은 피드와 따로 읽는다 — 피드가 죽어도 조합 규칙(발주기관/공급기업)은 맞아야 한다.
   const member = await getShopMember();
 
-  try {
-    const page = await fetchStorefrontPage({ limit: RECOMMENDED_POOL });
-    products = maskProducts(page.items, member?.tier ?? null);
-  } catch (error) {
-    if (!(error instanceof SemoFeedError)) throw error;
-    console.error("[cart]", error.message);
+  // 추천 스위치(RECOMMENDATIONS)가 꺼져 있으면 피드를 부르지 않는다 — 빈 목록이면 캐러셀이 그려지지 않는다.
+  if (await featureEnabled("RECOMMENDATIONS")) {
+    try {
+      const page = await fetchStorefrontPage({ limit: RECOMMENDED_POOL });
+      products = maskProducts(page.items, member?.tier ?? null);
+    } catch (error) {
+      if (!(error instanceof SemoFeedError)) throw error;
+      console.error("[cart]", error.message);
+    }
   }
 
   // 조합 규칙은 보기 등급(tier)이 아니라 고객 유형이다 — 실명이 보이는 직원도 업체는 고르지 않는다.

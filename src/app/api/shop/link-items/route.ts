@@ -13,7 +13,7 @@ export const maxDuration = 60
  * + 판매 금액을 정하고, 여기서는 장바구니에 넣을 상품 모양으로 돌려준다. 가격은 세모가 읽은 값이다(손님 값은 보완용).
  */
 export async function POST(request: Request) {
-  if (!linkBuyEnabled()) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
+  if (!(await linkBuyEnabled())) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
   const member = await getShopMember()
   if (!member) return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })
 

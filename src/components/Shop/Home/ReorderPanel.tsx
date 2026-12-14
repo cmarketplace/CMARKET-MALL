@@ -9,6 +9,10 @@ interface ReorderPanelProps {
   orders: StorefrontOrder[]
   /** KST 이번 달 'YYYY-MM'. 서버가 넘긴다. */
   month: string
+  /** 월 예산 칸 — 예산 도구 스위치(BUDGET_TOOLS). */
+  showBudget: boolean
+  /** «구독으로 전환» 단추 — 정기구독 스위치(SUBSCRIPTIONS). */
+  showSubscribe: boolean
 }
 
 interface RepeatRow {
@@ -58,7 +62,7 @@ function detectRepeats(orders: StorefrontOrder[]): RepeatRow[] {
  * 지난 주문에서 «같은 걸 또 샀다» 를 찾아 구독 전환을 제안한다. 예산 칸은 이번 달 주문
  * 합계를 담당자가 적어 둔 월 예산과 견준다(예산은 브라우저에만 저장 — `BudgetWidget`).
  */
-export default function ReorderPanel({ viewerName, orders, month }: ReorderPanelProps) {
+export default function ReorderPanel({ viewerName, orders, month, showBudget, showSubscribe }: ReorderPanelProps) {
   if (!viewerName) {
     return (
       <section className="rounded-2xl bg-light-soft px-6 py-5">
@@ -95,7 +99,7 @@ export default function ReorderPanel({ viewerName, orders, month }: ReorderPanel
         </Link>
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+      <div className={`mt-5 grid gap-4 ${showBudget ? 'lg:grid-cols-2' : ''}`}>
         <div className="rounded-2xl border border-border p-5">
           <p className="text-muted text-xs font-semibold">반복 주문 감지</p>
           {repeats.length === 0 ? (
@@ -113,23 +117,27 @@ export default function ReorderPanel({ viewerName, orders, month }: ReorderPanel
                       {row.intervalDays ? ` · 약 ${row.intervalDays}일마다` : ''} · 마지막 {row.lastQuantity}개
                     </p>
                   </div>
-                  <Link
-                    href="#subscribe"
-                    className="text-primary hover:bg-blue-tint-2 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-                  >
-                    구독으로 전환
-                  </Link>
+                  {showSubscribe && (
+                    <Link
+                      href="#subscribe"
+                      className="text-primary hover:bg-blue-tint-2 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+                    >
+                      구독으로 전환
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <BudgetWidget month={month} spend={monthSpend} orderCount={monthOrders} />
+        {showBudget && <BudgetWidget month={month} spend={monthSpend} orderCount={monthOrders} />}
       </div>
-      <p className="text-muted mt-2 text-[11px]">
-        이번 달 사용 {won(monthSpend)}원은 취소되지 않은 주문의 청구 예정 금액 합계입니다.
-      </p>
+      {showBudget && (
+        <p className="text-muted mt-2 text-[11px]">
+          이번 달 사용 {won(monthSpend)}원은 취소되지 않은 주문의 청구 예정 금액 합계입니다.
+        </p>
+      )}
     </section>
   )
 }

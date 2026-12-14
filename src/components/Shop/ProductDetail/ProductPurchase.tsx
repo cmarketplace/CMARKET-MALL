@@ -56,7 +56,7 @@ export default function ProductPurchase({
 }: ProductPurchaseProps) {
   const [quantity, setQuantity] = useState(1);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
-  const { cartItems, addToCart, updateQuantity, chooseOffer } = useShop();
+  const { cartItems, addToCart, updateQuantity, chooseOffer, features } = useShop();
 
   const offers = product.offers ?? [];
   const benchmark = product.benchmark ?? null;
@@ -239,7 +239,8 @@ export default function ProductPurchase({
       </div>
 
       {/* ── 공급사별 표 ── */}
-      {!restricted && offers.length >= 2 && (
+      {/* 공급사별 단가 표 스위치(OFFER_TABLE)가 꺼져 있으면 표 없이 대표 단가만 */}
+      {features.OFFER_TABLE && !restricted && offers.length >= 2 && (
         <section className="mt-4">
           <OfferTable
             offers={offers}
@@ -296,14 +297,18 @@ export default function ProductPurchase({
       </button>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />
-        <Link
-          href="/shop#subscribe"
-          className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
-        >
-          <Repeat size={16} strokeWidth={1.8} />
-          정기배송으로
-        </Link>
+        {features.PRICE_WATCH && (
+          <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />
+        )}
+        {features.SUBSCRIPTIONS && (
+          <Link
+            href="/shop#subscribe"
+            className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
+          >
+            <Repeat size={16} strokeWidth={1.8} />
+            정기배송으로
+          </Link>
+        )}
       </div>
 
       {/* ── 입찰로 탈출하는 문 ── */}

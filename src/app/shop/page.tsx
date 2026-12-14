@@ -18,6 +18,7 @@ import {
 } from '@/lib/catalog'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
+import { getMallConfig } from '@/lib/semo-config'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
 import { getShopMember, payerMissing, semoPayerMemberId } from '@/lib/shop-member'
 import type { SubscriptionPlan } from '@/lib/subscription-types'
@@ -37,7 +38,7 @@ export default async function ShopHomePage() {
   const today = kstToday()
   const month = today.slice(0, 7)
 
-  const member = await getShopMember()
+  const [member, { features }] = await Promise.all([getShopMember(), getMallConfig()])
 
   let curation: Curation | null = null
   let feedFailed = false
@@ -68,7 +69,7 @@ export default async function ShopHomePage() {
   // 기관 맞춤 선반 — 발주기관(BUYER) 계정만. 씨마켓 공고 이력으로 «우리 기관 / 비슷한 유형 기관» 이
   // 자주 산 품목. 실패하거나 묶음에 없는 계정이면 선반 없이 그린다(섹션 단위 흡수).
   let shelves: Awaited<ReturnType<typeof fetchBuyerShelves>> = []
-  if (member?.role === 'BUYER') {
+  if (features.BUYER_SHELVES && member?.role === 'BUYER') {
     try {
       shelves = (await fetchBuyerShelves(member.memberId)).map(shelf => ({
         ...shelf,
@@ -80,8 +81,9 @@ export default async function ShopHomePage() {
     }
   }
 
+  // 주문 이력은 «우리 기관 재주문» 판에만 쓴다 — 다시 주문(REORDER)이 꺼져 있으면 읽지 않는다.
   let orders: StorefrontOrder[] = []
-  if (member) {
+  if (features.REORDER && member) {
     try {
       orders = (await listOrders(member.memberKey)).orders
     } catch (error) {
@@ -93,17 +95,19 @@ export default async function ShopHomePage() {
   // 정기구독 상품(세모) + 포인트 잔액 힌트. 실패해도 히어로는 예상 산식으로 뜬다 — 섹션 단위 흡수.
   let plans: SubscriptionPlan[] = []
   let pointBalance: number | null = null
-  try {
-    ;[plans, pointBalance] = await Promise.all([
-      semoListSubscriptionPlans(),
-      // 직원은 소속 회원의 잔액 — 소속이 없으면 읽을 잔액이 없다(힌트를 접는다).
-      member && !payerMissing(member)
-        ? semoPointBalance(member.memberKey, semoPayerMemberId(member))
-        : Promise.resolve(null),
-    ])
-  } catch (error) {
-    if (!(error instanceof OrderError)) throw error
-    console.error('[shop/home subscriptions]', error.status, error.message)
+  if (features.SUBSCRIPTIONS) {
+    try {
+      ;[plans, pointBalance] = await Promise.all([
+        semoListSubscriptionPlans(),
+        // 직원은 소속 회원의 잔액 — 소속이 없으면 읽을 잔액이 없다(힌트를 접는다).
+        member && !payerMissing(member)
+          ? semoPointBalance(member.memberKey, semoPayerMemberId(member))
+          : Promise.resolve(null),
+      ])
+    } catch (error) {
+      if (!(error instanceof OrderError)) throw error
+      console.error('[shop/home subscriptions]', error.status, error.message)
+    }
   }
 
   return (
@@ -131,7 +135,9 @@ export default async function ShopHomePage() {
           </div>
         )}
 
-        <SubscriptionHero loggedIn={Boolean(member)} plans={plans} pointBalance={pointBalance} />
+        {features.SUBSCRIPTIONS && (
+          <SubscriptionHero loggedIn={Boolean(member)} plans={plans} pointBalance={pointBalance} />
+        )}
 
         {feedFailed ? (
           <p role="alert" className="rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-6 text-[#B3261E]">
@@ -150,7 +156,15 @@ export default async function ShopHomePage() {
           )
         )}
 
-        <ReorderPanel viewerName={member?.displayName ?? null} orders={orders} month={month} />
+        {features.REORDER && (
+          <ReorderPanel
+            viewerName={member?.displayName ?? null}
+            orders={orders}
+            month={month}
+            showBudget={features.BUDGET_TOOLS}
+            showSubscribe={features.SUBSCRIPTIONS}
+          />
+        )}
 
         {categoryCount > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-light-soft px-6 py-5">

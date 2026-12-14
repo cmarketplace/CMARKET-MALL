@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 
 import { auth } from '@/auth'
-import { IS_SSO_CONFIGURED, isAllowedGroup } from '@/lib/shop-auth'
+import { effectiveGroupCodes, IS_SSO_CONFIGURED, isAllowedGroup } from '@/lib/shop-auth'
 import { isDemoMode } from '@/lib/demo-mode'
+import { clientIpOf, ipAllowed } from '@/lib/ip-allowlist'
+import { getMallConfig } from '@/lib/semo-config'
 
 /**
  * 몰의 문 — «/shop 전체와 /api/shop 전체» 를 지킨다 (2026-09-07 결정. 그 전엔 «내 기록» 두
@@ -18,8 +20,11 @@ import { isDemoMode } from '@/lib/demo-mode'
  * 세션 검증은 이 도메인이 직접 발급한 서명 세션(Auth.js JWT)이다. 씨마켓 쿠키를 읽는
  * 방식이 아니다 — 씨마켓과 이 몰은 다른 등록 도메인이라 그 쿠키가 여기로 전송될 경로가
  * 애초에 없다.
+ *
+ * 입장 기관은 세모 관리자 «기본 정보 > 입장 기관» 이 있으면 그것, 없으면 `CMARKET_GROUP_CODES`(`effectiveGroupCodes`).
+ * 요청마다 정해지므로 게이트를 요청 단위로 만든다.
  */
-const gate = auth((request) => {
+const gateFor = (allowedGroupCodes: readonly number[]) => auth((request) => {
   const session = request.auth
 
   if (!session?.user) {
@@ -35,8 +40,8 @@ const gate = auth((request) => {
     return NextResponse.redirect(loginUrl)
   }
 
-  if (!isAllowedGroup(session.user.groupCode)) {
-    // 씨마켓은 열어 줬는데 이 몰이 `CMARKET_GROUP_CODES` 로 더 좁혀 둔 경우다(선택값).
+  if (!isAllowedGroup(session.user.groupCode, allowedGroupCodes)) {
+    // 씨마켓은 열어 줬는데 이 몰이 세모 «입장 기관» 또는 `CMARKET_GROUP_CODES` 로 더 좁혀 둔 경우다(선택값).
     // 로그인 반복으로 몰지 않고 사유를 보여준다.
     return NextResponse.redirect(new URL('/login?error=not_allowed', request.nextUrl.origin))
   }
@@ -51,8 +56,21 @@ const gate = auth((request) => {
  *   화면을 눌러 보는 임시 통로다(`shop-member.ts`). 운영 환경변수에는 절대 넣지 않는다.
  * - **운영**: 내 기록 화면만 닫는다(열람은 애초에 matcher 밖이라 계속 열려 있다).
  * - **로컬**: 통과 — `auth()` 는 AUTH_SECRET 없이는 요청 자체를 던져 화면이 500 이 된다.
+ *
+ * 그보다 먼저 **접속 IP**(세모 «기본 정보 > 접속 IP», `ip-allowlist.ts`)를 본다. 세모가 값을 준 적이 없으면(null) 제한이 없고,
+ * 세모가 잠깐 죽어도 마지막으로 받은 목록이 그대로 걸린다(`getMallConfig` 의 profile).
  */
-export default function proxy(...args: Parameters<typeof gate>) {
+export default async function proxy(...args: Parameters<ReturnType<typeof gateFor>>) {
+  const [request] = args
+  const { profile } = await getMallConfig()
+
+  if (!ipAllowed(clientIpOf(request.headers), profile.allowedIps)) {
+    if (request.nextUrl.pathname.startsWith('/api/')) {
+      return NextResponse.json({ message: '허용된 장소에서만 이용할 수 있습니다.' }, { status: 403 })
+    }
+    return NextResponse.redirect(new URL('/login?error=ip_not_allowed', request.nextUrl.origin))
+  }
+
   // 데모 신원 — 문을 연다. «누가» 는 shop-member.ts 가 채우고, 실세션이 있으면
   // 언제나 실세션이 이긴다.
   if (isDemoMode()) {
@@ -60,14 +78,13 @@ export default function proxy(...args: Parameters<typeof gate>) {
   }
 
   if (!IS_SSO_CONFIGURED) {
-    const [request] = args
     if (process.env.NODE_ENV === 'production') {
       return NextResponse.redirect(new URL('/login?error=not_configured', request.nextUrl.origin))
     }
     return NextResponse.next()
   }
 
-  return gate(...args)
+  return gateFor(effectiveGroupCodes(profile.allowedGroupCodes))(...args)
 }
 
 export const config = {

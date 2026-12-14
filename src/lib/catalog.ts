@@ -1,6 +1,7 @@
 import type { CatalogOffer, PriceTier, Product } from '@/components/Shop/product.data'
 import { upcomingSeasons, type SeasonEvent } from '@/config/seasons'
 import { stubCategories, stubPage, stubProduct } from '@/lib/catalog-stub'
+import { isDemoCatalog } from '@/lib/demo-mode'
 import { bestOffer, unitPriceAt } from '@/lib/offer-pricing'
 import { isSemoConfigured } from '@/lib/semo-api'
 import * as semo from '@/lib/semo-feed'
@@ -22,10 +23,10 @@ export type {
  * 다만 스텁일 때 «예시 데이터» 표식을 달 수 있게 `isStubCatalog()` 만 내준다.
  *
  * `SHOP_DEMO_CATALOG=1` 이면 키가 있어도 스텁을 쓴다 — 세모 `c-point` 스토어프론트에
- * 승인 품목이 0건인 동안 화면을 채워 보는 용도다. **운영 환경변수에는 넣지 않는다.**
+ * 승인 품목이 0건인 동안 화면을 채워 보는 용도다. **Vercel 운영 배포에서는 값이 있어도 무시한다**(`isDemoCatalog`).
  */
 export function isStubCatalog(): boolean {
-  return !isSemoConfigured() || process.env.SHOP_DEMO_CATALOG === '1'
+  return !isSemoConfigured() || isDemoCatalog()
 }
 
 export async function fetchStorefrontCategories() {

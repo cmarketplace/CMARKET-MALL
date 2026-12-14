@@ -20,6 +20,7 @@ import {
   subscribe,
   toggleBookmarkId,
 } from '@/lib/bookmarks'
+import { allFeatures, type MallDisplayProfile, type MallFeatures } from '@/lib/mall-config-types'
 import {
   ensureWishesLoaded,
   getWishError,
@@ -42,12 +43,29 @@ interface ShopContextValue {
   isBookmarked: (productId: string) => boolean
   toggleBookmark: (productId: string) => void
   /**
-   * 반응 스위치(`SHOP_REACTIONS`) — 켜지면 찜이 하트·세모 저장으로 바뀌고 배지·후기·내 찜이 보인다.
-   * 꺼져 있으면(기본) 지금 화면 그대로: 북마크(브라우저 저장)·배지 없음.
+   * 몰 기능 스위치 — 세모 관리자에서 몰마다 켜고 끈다(서버 `semo-config.ts` 가 읽어 레이아웃이 내려 준다).
+   * 화면은 이 값으로 진입점을 감추고, 같은 스위치로 서버 라우트도 거절한다.
    */
+  features: MallFeatures
+  /** 몰 기본 정보 중 화면용 칸(이름·로고·공지·연락처·주문 안내). 칸마다 null 이면 `tenant.ts` 값을 쓴다. */
+  profile: MallDisplayProfile
+  /** `features.REACTIONS` — 켜지면 찜이 하트·세모 저장으로 바뀌고 배지·후기·내 찜이 보인다. 꺼지면 북마크(브라우저 저장)·배지 없음. */
   reactionsEnabled: boolean
-  /** 링크로 바로 사기 스위치(`SHOP_LINK_BUY`) — 켜지면 결제 직전에 링크 상품 가격을 다시 읽는다 */
+  /** `features.LINK_BUY` — 켜지면 결제 직전에 링크 상품 가격을 다시 읽는다 */
   linkBuyEnabled: boolean
+  /** 상품 카드의 저장 단추를 그릴지 — 찜(REACTIONS) 또는 북마크(BOOKMARKS) 중 하나라도 켜져 있으면. */
+  canBookmark: boolean
+}
+
+/** 레이아웃 밖(혹은 값을 못 받았을 때)의 기본값 — 전부 꺼짐·몰 기본 정보 없음. */
+const NO_FEATURES = allFeatures(false)
+const NO_PROFILE: MallDisplayProfile = {
+  displayName: null,
+  logoUrl: null,
+  notice: null,
+  contactPhone: null,
+  contactEmail: null,
+  orderGuide: null,
 }
 
 const ShopContext = createContext<ShopContextValue | null>(null)
@@ -56,13 +74,16 @@ const noError = () => null
 
 export function ShopProvider({
   children,
-  reactionsEnabled = false,
-  linkBuyEnabled = false,
+  features = NO_FEATURES,
+  profile = NO_PROFILE,
 }: {
   children: React.ReactNode
-  reactionsEnabled?: boolean
-  linkBuyEnabled?: boolean
+  features?: MallFeatures
+  profile?: MallDisplayProfile
 }) {
+  const reactionsEnabled = features.REACTIONS
+  const linkBuyEnabled = features.LINK_BUY
+  const canBookmark = reactionsEnabled || features.BOOKMARKS
   // 장바구니·북마크 둘 다 새로고침과 다른 탭에 남아야 해서 localStorage 를 외부 스토어로
   // 구독한다. 자세한 이유는 src/lib/cart.ts, src/lib/bookmarks.ts 주석 참고.
   const cartItems = useSyncExternalStore(
@@ -104,8 +125,11 @@ export function ShopProvider({
         bookmarkedIds,
         isBookmarked,
         toggleBookmark: reactionsEnabled ? productId => void toggleWish(productId) : toggleBookmarkId,
+        features,
+        profile,
         reactionsEnabled,
         linkBuyEnabled,
+        canBookmark,
       }}
     >
       {children}

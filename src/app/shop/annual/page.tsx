@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import AnnualContractHub from '@/components/Shop/Hub/AnnualContractHub'
 import { HubHeader } from '@/components/Shop/Requests/RequestKit'
@@ -5,6 +7,7 @@ import { currentAnnualRound } from '@/config/annual-contracts'
 import { daysUntil, ddayLabel, kstToday } from '@/config/seasons'
 import { isRequestStub } from '@/lib/mall-requests'
 import { benchmarkBasisLabel, BENCHMARK_METHOD_NOTE, getPriceBenchmark } from '@/lib/price-benchmark'
+import { featureEnabled } from '@/lib/semo-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +16,8 @@ export const dynamic = 'force-dynamic'
  * 낙찰 단가(설정의 `unitPrice`)가 있으면 몰 안이라 그대로 보여 준다(랜딩에는 안 그린다).
  */
 export default async function ShopAnnualContractPage() {
+  // 세모 몰 기능 스위치 `REQUEST_HUB` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('REQUEST_HUB'))) notFound()
   const today = kstToday()
   const round = currentAnnualRound(today)
   const benchmark = getPriceBenchmark()

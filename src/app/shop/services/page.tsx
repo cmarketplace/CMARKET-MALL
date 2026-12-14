@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import ServicesHub from '@/components/Shop/Hub/ServicesHub'
 import { HubHeader } from '@/components/Shop/Requests/RequestKit'
@@ -5,6 +7,7 @@ import { findService } from '@/config/office-services'
 import { SUBSCRIPTION_PLANS } from '@/config/subscriptions'
 import { kstToday } from '@/config/seasons'
 import { isRequestStub } from '@/lib/mall-requests'
+import { featureEnabled } from '@/lib/semo-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +22,8 @@ export default async function ShopServicesPage({
 }: {
   searchParams: Promise<{ service?: string; group?: string }>
 }) {
+  // 세모 몰 기능 스위치 `REQUEST_HUB` 가 꺼져 있으면 이 화면은 없다.
+  if (!(await featureEnabled('REQUEST_HUB'))) notFound()
   const { service } = await searchParams
   const preselected = findService(service)?.key ?? null
 

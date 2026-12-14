@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
+import { useShop } from "@/app/providers/ShopProvider";
+
 import type { Product } from "../product.data";
 import RecommendedProducts from "./RecommendedProducts";
 
@@ -25,6 +27,9 @@ export default function ProductDetailTabs({
   detailSpecs,
   reviewsSection,
 }: ProductDetailTabsProps) {
+  // 세모 관리자 «기본 정보» 의 주문 안내·담당자 연락처. 없으면 원래 문구 그대로.
+  const { profile } = useShop();
+  const contacts = [profile.contactPhone, profile.contactEmail].filter((value): value is string => Boolean(value));
   const hasSpecifications = detailSpecs.length > 0;
   const hasRecommendations = products.some(item => item.id !== product.id);
   const hasReviews = Boolean(reviewsSection);
@@ -227,8 +232,8 @@ export default function ProductDetailTabs({
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl bg-bg p-5">
               <p className="text-xs font-semibold text-primary">납품 안내</p>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                주문 확정 후 승인 공급사를 통해 납기 일정이 안내됩니다.
+              <p className="mt-2 text-sm leading-6 whitespace-pre-line text-muted">
+                {profile.orderGuide ?? "주문 확정 후 승인 공급사를 통해 납기 일정이 안내됩니다."}
               </p>
             </div>
             <div className="rounded-xl bg-bg p-5">
@@ -236,6 +241,9 @@ export default function ProductDetailTabs({
               <p className="mt-2 text-sm leading-6 text-muted">
                 규격 및 대량 구매 문의는 주문 요청 시 함께 남겨주세요.
               </p>
+              {contacts.length > 0 && (
+                <p className="mt-1 text-sm leading-6 font-semibold text-text">담당자 {contacts.join(" · ")}</p>
+              )}
             </div>
           </div>
         </section>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import { toErrorResponse } from '@/lib/api-errors'
 import { semoGetSubscription, semoUpdateSubscription } from '@/lib/semo-subscriptions'
 import { getShopMember } from '@/lib/shop-member'
@@ -8,6 +9,8 @@ type Params = { params: Promise<{ id: string }> }
 
 /** 구독 1건(주기별 결제 기록 포함). 남의 구독은 세모가 404 로 답한다. */
 export async function GET(_request: Request, { params }: Params) {
+  const off = await featureOff('SUBSCRIPTIONS')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })
@@ -22,6 +25,8 @@ export async function GET(_request: Request, { params }: Params) {
 
 /** 인원·주기 변경 — 다음 주기부터. */
 export async function PATCH(request: Request, { params }: Params) {
+  const off = await featureOff('SUBSCRIPTIONS')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

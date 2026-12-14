@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { featureOff } from '@/lib/feature-gate'
 import { toErrorResponse } from '@/lib/api-errors'
 import { semoSubscriptionAction } from '@/lib/semo-subscriptions'
 import { getShopMember } from '@/lib/shop-member'
@@ -11,6 +12,8 @@ const ACTIONS: readonly SubscriptionAction[] = ['pause', 'resume', 'cancel']
 
 /** 일시정지·재개·해지. 세모가 소유(세션 memberKey)까지 맞춰 처리한다. */
 export async function POST(request: Request, { params }: Params) {
+  const off = await featureOff('SUBSCRIPTIONS')
+  if (off) return off
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

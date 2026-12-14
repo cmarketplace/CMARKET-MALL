@@ -7,6 +7,7 @@ import { ChevronLeft, Heart, ReceiptText, ShoppingCart } from 'lucide-react'
 
 import { TENANT } from '@/config/tenant'
 import { useShop } from '@/app/providers/ShopProvider'
+import type { MallFeatureKey } from '@/lib/mall-config-types'
 
 import ShopUserMenu from './ShopUserMenu'
 
@@ -16,25 +17,28 @@ interface ShopNavProps {
 }
 
 /** 몰 안의 두 번째 줄 — 홈·전체 상품·정기구독·사무실 관리·공동구매·연간 계약·구해드림·시즌·절감액·주문·요청·내 구독. */
-const SHOP_LINKS: { href: string; label: string; match: (pathname: string) => boolean }[] = [
+/** `feature` 가 있는 칸은 세모 몰 기능 스위치가 켜졌을 때만 보인다(꺼지면 그 화면·API 도 404). */
+const SHOP_LINKS: { href: string; label: string; match: (pathname: string) => boolean; feature?: MallFeatureKey }[] = [
   { href: '/shop', label: '홈', match: pathname => pathname === '/shop' },
   { href: '/shop/products', label: '전체 상품', match: pathname => pathname.startsWith('/shop/products') },
   // 의무구매 제도별 상품(법적 구매) — 상품 목록의 «법적 구매» 탭으로 바로 연다
   { href: '/shop/products?program=any', label: '법적 구매', match: () => false },
-  { href: '/shop#subscribe', label: '정기구독', match: () => false },
-  { href: '/shop/services', label: '사무실 관리', match: pathname => pathname.startsWith('/shop/services') },
-  { href: '/shop/group-buy', label: '공동구매', match: pathname => pathname.startsWith('/shop/group-buy') },
-  { href: '/shop/annual', label: '연간 단가계약', match: pathname => pathname.startsWith('/shop/annual') },
-  { href: '/shop/request', label: '구해드림·꾸러미', match: pathname => pathname === '/shop/request' },
+  { href: '/shop#subscribe', label: '정기구독', match: () => false, feature: 'SUBSCRIPTIONS' },
+  { href: '/shop/services', label: '사무실 관리', match: pathname => pathname.startsWith('/shop/services'), feature: 'REQUEST_HUB' },
+  { href: '/shop/group-buy', label: '공동구매', match: pathname => pathname.startsWith('/shop/group-buy'), feature: 'REQUEST_HUB' },
+  { href: '/shop/annual', label: '연간 단가계약', match: pathname => pathname.startsWith('/shop/annual'), feature: 'REQUEST_HUB' },
+  { href: '/shop/request', label: '구해드림·꾸러미', match: pathname => pathname === '/shop/request', feature: 'REQUEST_HUB' },
   { href: '/shop#season', label: '시즌', match: () => false },
-  { href: '/shop/savings', label: '절감액 계산', match: pathname => pathname.startsWith('/shop/savings') },
+  { href: '/shop/savings', label: '절감액 계산', match: pathname => pathname.startsWith('/shop/savings'), feature: 'BUDGET_TOOLS' },
   { href: '/shop/orders', label: '주문 내역', match: pathname => pathname.startsWith('/shop/orders') },
-  { href: '/shop/subscriptions', label: '내 구독', match: pathname => pathname.startsWith('/shop/subscriptions') },
-  { href: '/shop/requests', label: '내 요청', match: pathname => pathname.startsWith('/shop/requests') },
+  { href: '/shop/subscriptions', label: '내 구독', match: pathname => pathname.startsWith('/shop/subscriptions'), feature: 'SUBSCRIPTIONS' },
+  { href: '/shop/requests', label: '내 요청', match: pathname => pathname.startsWith('/shop/requests'), feature: 'REQUEST_HUB' },
 ]
 
 export default function ShopNav({ showBack = false }: ShopNavProps) {
-  const { cartCount, reactionsEnabled } = useShop()
+  const { cartCount, reactionsEnabled, features, profile } = useShop()
+  // 세모 관리자 «기본 정보» 의 몰 이름·로고가 있으면 그것, 없으면 tenant.ts 값.
+  const shopName = profile.displayName ?? TENANT.shopName
   const router = useRouter()
   const pathname = usePathname()
 
@@ -65,7 +69,7 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
             </button>
           ) : (
             <Link href="/" className="text-muted-strong hover:text-primary flex min-h-11 items-center truncate rounded-lg text-base font-semibold transition-colors">
-              {TENANT.shopName}
+              {shopName}
             </Link>
           )}
         </div>
@@ -76,18 +80,23 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
         <Link
           href="/shop"
           className="flex min-h-11 min-w-11 items-center justify-center"
-          aria-label={`${TENANT.shopName} 홈`}
+          aria-label={`${shopName} 홈`}
         >
-          {/* 씨마켓 로고를 그대로 쓴다. C-POINT 전용 로고가 나오면 이 파일과
-            * public/images 만 갈아 끼운다 — 지금 없는 마크를 지어내지 않는다. */}
-          <Image
-            src="/images/cmarket-logo.png"
-            alt={TENANT.orgName}
-            width={525}
-            height={105}
-            priority
-            className="h-auto w-[104px] sm:w-[118px]"
-          />
+          {/* 세모 관리자에서 올린 로고가 있으면 그것(외부 주소라 next/image 의 허용 호스트 설정 없이 그린다),
+            * 없으면 씨마켓 로고를 그대로 쓴다 — 지금 없는 마크를 지어내지 않는다. */}
+          {profile.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- 세모 관리자가 올린 로고는 호스트가 정해져 있지 않다
+            <img src={profile.logoUrl} alt={shopName} className="h-auto max-h-10 w-[104px] object-contain sm:w-[118px]" />
+          ) : (
+            <Image
+              src="/images/cmarket-logo.png"
+              alt={TENANT.orgName}
+              width={525}
+              height={105}
+              priority
+              className="h-auto w-[104px] sm:w-[118px]"
+            />
+          )}
         </Link>
 
         {/* Navigation */}
@@ -135,7 +144,7 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
       </nav>
       <div className="container-shop">
         <nav aria-label="쇼핑몰 메뉴" className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {SHOP_LINKS.map(link => {
+          {SHOP_LINKS.filter(link => !link.feature || features[link.feature]).map(link => {
             const active = link.match(pathname)
             return (
               <Link
