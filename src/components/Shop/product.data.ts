@@ -6,6 +6,11 @@ export interface PriceTier {
   price: number;
   /** 이 구간의 부가세 포함 단가(세모 `grossPrice`). 없으면 null/없음 — 그때는 `price` 로 계산한다. */
   grossPrice?: number | null;
+  /**
+   * 이 구간의 과세 구분. 공급사 계정용 익명 오퍼(`viewer-mask.ts`)가 «그 구간을 이긴 업체» 의 값을 싣는다.
+   * 없으면(undefined) 오퍼의 과세 구분을 쓴다.
+   */
+  taxCategory?: TaxCategory | null;
 }
 
 /** 세모 과세 구분. EXEMPT·ZERO_RATED 는 부가세 0 이다. */
