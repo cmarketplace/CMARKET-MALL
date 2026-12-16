@@ -83,9 +83,10 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       <ShopNav showBack />
 
       <div className="container-shop pb-24 pt-6">
-        <section className="grid gap-10 lg:grid-cols-[minmax(0,.9fr)_minmax(460px,1.1fr)] lg:gap-14 xl:gap-20">
-          <div>
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-light-soft">
+        <section className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,.9fr)_minmax(460px,1.1fr)] lg:gap-14 xl:gap-20">
+          <div className="min-w-0">
+            {/* 오른쪽 구매 칸이 길다 — 넓은 화면에서는 사진이 따라 내려와 왼쪽이 비지 않게 한다. */}
+            <div className="relative aspect-square overflow-hidden rounded-xl bg-light-soft lg:sticky lg:top-32">
               <Image
                 src={product.img}
                 alt={product.name}
@@ -97,7 +98,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             </div>
           </div>
 
-          <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase text-primary">{product.tag}</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-highlight-soft px-2.5 py-1 text-xs font-semibold text-highlight-strong">
@@ -106,7 +107,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               </span>
             </div>
 
-            <h1 className="mt-5 max-w-2xl text-2xl font-semibold leading-[1.3] text-text sm:text-3xl">
+            <h1 className="mt-5 max-w-2xl text-2xl font-semibold leading-[1.3] text-text break-keep wrap-anywhere sm:text-3xl">
               {product.name}
             </h1>
 

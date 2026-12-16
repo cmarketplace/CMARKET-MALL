@@ -40,13 +40,13 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 const SLIDER_MAX = 100;
 
 /**
- * 상세의 구매 칸 — 가격 밴드 · 수량 · 대표 오퍼 · 공급사별 표 · 담기.
+ * 상세의 구매 칸 — 가격 밴드 · 수량 · 대표 오퍼 · 공급사별 카드 · 담기.
  *
  * 축은 «수량» 하나다. 수량이 바뀌면 밴드의 점이 움직이고, 1위 업체가 바뀌고, 합계가
- * 바뀐다. 손님이 표에서 다른 업체를 누르면 «직접 고른 공급사» 로 담긴다 — 그 선택은
+ * 바뀐다. 손님이 카드에서 다른 업체를 누르면 «직접 고른 공급사» 로 담긴다 — 그 선택은
  * 장바구니 줄(`offerId`)에 실려 결제까지 간다.
  *
- * 오퍼가 하나뿐이거나(한 곳) 아직 안 내려오면 밴드·표 없이 예전처럼 단가 한 줄이다.
+ * 오퍼가 하나뿐이거나(한 곳) 아직 안 내려오면 밴드·카드 없이 예전처럼 단가 한 줄이다.
  */
 export default function ProductPurchase({
   product,
@@ -82,8 +82,9 @@ export default function ProductPurchase({
     }
   };
 
-  const toggleOffer = canChooseSupplier
-    ? (offerId: string) => setSelectedOfferId(current => (current === offerId ? null : offerId))
+  // null 이면 자동 선정(수량 기준 최저가)으로 되돌린다.
+  const selectOffer = canChooseSupplier
+    ? (offerId: string | null) => setSelectedOfferId(offerId)
     : undefined;
 
   return (
@@ -110,7 +111,7 @@ export default function ProductPurchase({
               benchmark={benchmark}
               bestOfferId={auto?.offerId ?? null}
               selectedOfferId={picked?.offerId ?? null}
-              onSelect={toggleOffer}
+              onSelect={selectOffer}
             />
           </div>
 
@@ -159,8 +160,8 @@ export default function ProductPurchase({
 
       {/* ── 대표 오퍼 ── */}
       <div className="mt-4 rounded-xl bg-blue-tint-2 px-5 py-5">
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0 flex-1 basis-60">
             <p className="text-primary text-xs font-semibold">
               {restricted || !chosen
                 ? TENANT.priceLabel
@@ -177,7 +178,7 @@ export default function ProductPurchase({
             )}
             {chosen && !restricted && (
               <>
-                <p className="text-text mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold">
+                <p className="text-text mt-1 flex flex-wrap items-center gap-2 text-lg leading-snug font-semibold break-keep wrap-anywhere">
                   {supplierLabel(chosen)}
                   {chosen.trustScore !== null && (
                     <span className="bg-highlight-soft text-highlight-strong rounded-full px-2 py-0.5 text-[11px] font-semibold">
@@ -194,7 +195,7 @@ export default function ProductPurchase({
                   {auto && (
                     <li>
                       {quantity}개 기준{" "}
-                      {chosen.offerId === auto.offerId
+                      {unitPrice === unitPriceAt(auto, quantity)
                         ? "최저 단가"
                         : `최저 대비 +${won(unitPrice - unitPriceAt(auto, quantity))}원`}
                       {benchmark && unitPrice < benchmark.medianPrice && (
@@ -224,7 +225,7 @@ export default function ProductPurchase({
               </>
             )}
           </div>
-          <div className="shrink-0 text-right">
+          <div className="ml-auto shrink-0 text-right">
             <div className="flex items-end justify-end">
               <strong className="text-3xl font-semibold leading-none text-text sm:text-[38px]">
                 {won(totalPrice)}
@@ -238,27 +239,54 @@ export default function ProductPurchase({
         </div>
       </div>
 
-      {/* ── 공급사별 표 ── */}
+      {/* ── 공급사별 카드 ── */}
       {!restricted && offers.length >= 2 && (
-        <section className="mt-4">
+        <div className="mt-6">
           <OfferTable
             offers={offers}
             quantity={quantity}
             bestOfferId={auto?.offerId ?? null}
             selectedOfferId={picked?.offerId ?? null}
-            onSelect={toggleOffer}
+            onSelect={selectOffer}
           />
           <p className="text-muted mt-2 text-[11px] leading-relaxed">
-            추이는 공급사가 몰에 등록한 단가의 월별 변동입니다.{" "}
+            {offers.some(offer => offer.trend.length >= 2) && "추이는 공급사가 몰에 등록한 단가의 월별 변동입니다. "}
             {canChooseSupplier
               ? "업체를 고르지 않으면 수량 기준 최저가로 담기고, 세모 자동매칭과 같은 업체가 잡힙니다."
               : "이 계정의 주문은 업체를 고르지 않습니다 — 수량 기준 최저가 공급사로 씨마켓이 대신 구매합니다."}
           </p>
-        </section>
+        </div>
       )}
 
+      {/* ── 실행 ── */}
+      <button
+        type="button"
+        onClick={handleAddToCart}
+        className={`mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
+          isInCart ? "bg-highlight-soft text-highlight-strong" : "bg-primary text-white hover:bg-primary-dark"
+        }`}
+      >
+        {isInCart ? <Check size={18} strokeWidth={1.5} /> : <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" />}
+        {isInCart
+          ? `장바구니에 담김 · 수량 ${quantity}개로 변경`
+          : chosen && picked
+            ? "직접 고른 공급사로 장바구니 담기"
+            : "장바구니 담기"}
+      </button>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />
+        <Link
+          href="/shop#subscribe"
+          className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
+        >
+          <Repeat size={16} strokeWidth={1.8} />
+          정기배송으로
+        </Link>
+      </div>
+
       {/* ── 신뢰 3줄 ── */}
-      <div className="mt-4 space-y-2">
+      <div className="mt-5 grid gap-2 sm:grid-cols-3">
         <div className="flex items-center gap-3 rounded-xl bg-accent/30 px-4 py-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
             <DetailStatusIcon variant="supplier" className="h-5 w-5" />
@@ -279,37 +307,10 @@ export default function ProductPurchase({
         </div>
       </div>
 
-      {/* ── 실행 ── */}
-      <button
-        type="button"
-        onClick={handleAddToCart}
-        className={`mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
-          isInCart ? "bg-highlight-soft text-highlight-strong" : "bg-primary text-white hover:bg-primary-dark"
-        }`}
-      >
-        {isInCart ? <Check size={18} strokeWidth={1.5} /> : <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" />}
-        {isInCart
-          ? `장바구니에 담김 · 수량 ${quantity}개로 변경`
-          : chosen && picked
-            ? `${supplierLabel(chosen)} 로 장바구니 담기`
-            : "장바구니 담기"}
-      </button>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />
-        <Link
-          href="/shop#subscribe"
-          className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
-        >
-          <Repeat size={16} strokeWidth={1.8} />
-          정기배송으로
-        </Link>
-      </div>
-
       {/* ── 입찰로 탈출하는 문 ── */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 py-3">
         <p className="text-muted text-xs leading-5">
-          이 가격보다 더 받고 싶다면 같은 품목을 씨마켓 공고로 올릴 수 있습니다.
+          더 낮은 가격을 받고 싶다면 같은 품목을 씨마켓 공고로 올릴 수 있습니다.
         </p>
         <a
           href={TENANT.bidRegisterUrl}
