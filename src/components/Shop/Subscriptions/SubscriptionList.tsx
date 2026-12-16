@@ -10,6 +10,7 @@ import {
   CYCLE_STATUS_LABEL,
   SUBSCRIPTION_STATUS_HINT,
   SUBSCRIPTION_STATUS_LABEL,
+  monthlyPayableOf,
   type Subscription,
   type SubscriptionCycle,
 } from '@/lib/subscription-types'
@@ -137,9 +138,9 @@ function SubscriptionCard({ subscription }: { subscription: Subscription }) {
           </dd>
         </div>
         <div>
-          <dt className="text-muted text-xs">월 예상(공급가액)</dt>
+          <dt className="text-muted text-xs">월 예상(부가세 포함)</dt>
           <dd className="text-text font-medium tabular-nums">
-            {estimate.monthlySupply !== null ? `${won(estimate.monthlySupply)}원` : '-'}
+            {monthlyPayableOf(subscription) !== null ? `${won(monthlyPayableOf(subscription) ?? 0)}원` : '-'}
           </dd>
         </div>
         <div>

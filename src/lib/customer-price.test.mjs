@@ -196,3 +196,11 @@ test("«최저 대비» — 공급가가 같은 두 업체 중 포함가 업체�
   assert.equal(extraOverLowest(auto, auto), null);
   assert.equal(extraOverLowest(6100, 6001), 99);
 });
+
+test("조합 카드 금액 = 장바구니 청구 총액(부가세 포함) — 예: A4 23,900원 1개 + 배송비 3,000원 = 29,590원", async () => {
+  const { combinationAmounts } = await import("./cart-combination.ts");
+  const line = { unitPrice: 23900, unitGrossPrice: null, taxFree: false, quantity: 1 };
+  assert.equal(combinationAmounts({ lines: [line], shipping: 3000 }).total, 29590);
+  // 같은 품목을 배송비 없이 한 곳에서 사면 26,290원 — 차이 3,300원(배송비 3,000 + 부가세 300)
+  assert.equal(combinationAmounts({ lines: [line], shipping: 0 }).total, 26290);
+});

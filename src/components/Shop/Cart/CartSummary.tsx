@@ -4,8 +4,7 @@ import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
-import { calculateCartAmounts } from '@/lib/cart-amounts'
-import type { CombinationInput, CombinationMode, CombinationResult } from '@/lib/cart-combination'
+import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -59,15 +58,7 @@ export default function CartSummary({
   const [needsLogin, setNeedsLogin] = useState(false)
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
-  const amounts = calculateCartAmounts(
-    result.lines.map(line => ({
-      unitPrice: line.unitPrice,
-      unitGrossPrice: line.unitGrossPrice,
-      taxFree: line.taxFree,
-      quantity: line.quantity,
-    })),
-    { shipping: result.shipping },
-  )
+  const amounts = combinationAmounts(result)
   const hasSelection = result.lines.length > 0
   const n = result.supplierCount
   const quoteStillValid = activeQuote ? isQuoteValid(activeQuote) : false

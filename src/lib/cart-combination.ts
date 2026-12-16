@@ -1,5 +1,5 @@
 import type { CatalogOffer, Product } from '@/components/Shop/product.data'
-import { lineSupply } from '@/lib/cart-amounts'
+import { calculateCartAmounts, lineSupply, type CartAmounts } from '@/lib/cart-amounts'
 import {
   bestOffer,
   customerUnitPriceAt,
@@ -141,6 +141,22 @@ function finish(mode: CombinationMode, lines: AssignedLine[]): CombinationResult
     shipping: groups.reduce((sum, group) => sum + group.shippingFee, 0),
     supplierCount: groups.length,
   }
+}
+
+/**
+ * 이 조합의 공급가액·부가세·청구 총액 — 장바구니 요약(`CartSummary`)과 같은 줄·같은 함수다.
+ * 조합 카드의 금액과 «N원 더 쌉니다» 는 이 `total`(부가세 포함)로 말한다. 묶음을 고르는 순서는 공급가 그대로.
+ */
+export function combinationAmounts(result: Pick<CombinationResult, 'lines' | 'shipping'>): CartAmounts {
+  return calculateCartAmounts(
+    result.lines.map(line => ({
+      unitPrice: line.unitPrice,
+      unitGrossPrice: line.unitGrossPrice,
+      taxFree: line.taxFree,
+      quantity: line.quantity,
+    })),
+    { shipping: result.shipping },
+  )
 }
 
 /**

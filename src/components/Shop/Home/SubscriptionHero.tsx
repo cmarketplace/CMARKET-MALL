@@ -30,6 +30,7 @@ import {
   type SubscribeResult,
   type SubscriptionPlan,
 } from '@/lib/subscription-types'
+import { customerUnitPrice } from '@/lib/cart-amounts'
 
 interface SubscriptionHeroProps {
   loggedIn: boolean
@@ -86,7 +87,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
     const frequencyIndex = frequency[plan.key] ?? plan.defaultFrequency
     return { plan, people, frequencyIndex, preview: previewSubscription(plan, people, frequencyIndex) }
   })
-  const total = rows.reduce((sum, row) => sum + (row.preview?.monthlySupply ?? 0), 0)
+  const total = rows.reduce((sum, row) => sum + (row.preview?.monthlyPayable ?? 0), 0)
   const minPeople = Math.min(...plans.map(plan => plan.minPeople))
   const maxPeople = Math.max(...plans.map(plan => plan.maxPeople))
 
@@ -140,7 +141,6 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             {rows.map(({ plan, people, frequencyIndex, preview }) => {
               const Icon = iconFor(plan.key)
               const result = results[plan.key]
-              const taxNote = plan.perPerson.priceTaxType === 'INCLUSIVE' ? '부가세 포함' : '부가세 별도'
               return (
                 <article key={plan.key} className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-[0_8px_24px_-12px_rgba(1,35,80,0.25)]">
                   <span className="bg-blue-tint-2 text-primary flex h-9 w-9 items-center justify-center rounded-lg">
@@ -173,13 +173,13 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                   </div>
                   <div className="border-bg mt-auto border-t border-dashed pt-3">
                     <p className="text-muted text-[11px]">
-                      {people}명 기준 월 예상 · {taxNote}
+                      {people}명 기준 월 예상 · 부가세 포함
                     </p>
                     {preview ? (
                       <>
-                        <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(preview.monthlySupply)}원</p>
+                        <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(preview.monthlyPayable)}원</p>
                         <p className="text-muted text-[11px]">
-                          1회 {won(preview.cycleSupply)}원 · {plan.frequencies[frequencyIndex]?.label}
+                          1회 {won(preview.cyclePayable)}원 · {plan.frequencies[frequencyIndex]?.label}
                         </p>
                       </>
                     ) : (
@@ -294,12 +294,8 @@ function SubscribeDialog({
 
   const preview = previewSubscription(plan, people, frequencyIndex)
   const frequency = plan.frequencies[frequencyIndex]
-  // 첫 회 결제액 미리보기 — 부가세는 세모가 과세 합계에서 한 번 뽑지만, 여기서는 10% 로 어림한다.
-  const firstPayable = preview
-    ? plan.perPerson.priceTaxType === 'INCLUSIVE'
-      ? preview.cycleSupply
-      : Math.round(preview.cycleSupply * 1.1)
-    : null
+  // 첫 회 결제액 미리보기 — 세모 회차 예상(`estimate.cyclePayable`)과 같은 계산(`previewSubscription`)
+  const firstPayable = preview ? preview.cyclePayable : null
   const short = pointBalance !== null && firstPayable !== null && pointBalance < firstPayable
 
   const field = (key: keyof OrderShipTo) => (event: React.ChangeEvent<HTMLInputElement>) =>
@@ -354,7 +350,7 @@ function SubscribeDialog({
         </h2>
         <p className="text-muted mt-1 text-sm">
           {people}명 · {frequency?.label}
-          {preview && ` · 1회 ${won(preview.cycleSupply)}원`}
+          {preview && ` · 1회 ${won(preview.cyclePayable)}원(부가세 포함)`}
         </p>
 
         <fieldset className="mt-5 space-y-3">
@@ -456,7 +452,8 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
   const people = clampPeople(Number.parseInt(peopleDraft, 10))
   const estimates = SUBSCRIPTION_PLANS.map(plan => ({
     plan,
-    monthly: estimateMonthly(plan, people, frequency[plan.key] ?? plan.defaultFrequency),
+    // 예시 산식(config/subscriptions.ts)은 공급가액이다 — 고객에게는 같은 함수로 부가세 포함가로 보인다.
+    monthly: customerUnitPrice({ unitPrice: estimateMonthly(plan, people, frequency[plan.key] ?? plan.defaultFrequency) }),
   }))
   const total = estimates.reduce((sum, row) => sum + row.monthly, 0)
   const bundleSave = Math.round((total * BUNDLE_DISCOUNT_RATE) / 1000) * 1000
@@ -561,7 +558,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                     })}
                   </div>
                   <div className="border-bg mt-auto border-t border-dashed pt-3">
-                    <p className="text-muted text-[11px]">{people}명 기준 월 예상 · 부가세 별도</p>
+                    <p className="text-muted text-[11px]">{people}명 기준 월 예상 · 부가세 포함</p>
                     <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(monthly)}원</p>
                   </div>
                   {quote ? (

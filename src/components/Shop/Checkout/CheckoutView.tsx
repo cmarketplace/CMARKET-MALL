@@ -481,8 +481,8 @@ export default function CheckoutView({
                     {[
                       [
                         '상품·배송 합계',
-                        `${won(amounts.supply + amounts.shipping)}원`,
-                        `${won(amounts.supply + amounts.shipping)}원 · 두 경로 같은 가격`,
+                        `${won(amounts.total)}원(부가세 포함)`,
+                        `${won(amounts.total)}원(부가세 포함) · 두 경로 같은 가격`,
                       ],
                       ['계약 상대', `${TENANT.orgName} 1곳`, `공급사 ${n}곳`],
                       ['세금계산서', '1장', `${n}장`],

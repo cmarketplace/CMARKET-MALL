@@ -6,7 +6,8 @@ import { X } from "lucide-react";
 import { useShop } from "@/app/providers/ShopProvider";
 import type { AssignedLine, CombinationMode } from "@/lib/cart-combination";
 import { readAtLabel } from "@/lib/link-items-types";
-import { customerUnitPriceAt, effectiveOffers, productPriceNote, rankOffers, supplierLabel } from "@/lib/offer-pricing";
+import { customerPriceNote } from "@/lib/cart-amounts";
+import { customerUnitPriceAt, effectiveOffers, rankOffers, supplierLabel } from "@/lib/offer-pricing";
 import QuantityStepper from "../QuantityStepper";
 
 interface CartItemProps {
@@ -108,7 +109,7 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
       <div className="text-right sm:w-28">
         <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
         <span className="text-muted text-[11px]">
-          {won(customerUnitPrice)}원 × {quantity} · {productPriceNote(offer.link ? {} : product)}
+          {won(customerUnitPrice)}원 × {quantity} · {customerPriceNote(line.taxFree)}
         </span>
       </div>
 
