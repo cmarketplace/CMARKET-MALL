@@ -8,7 +8,7 @@ import { CreditCard, FileText } from 'lucide-react'
 import ShopNav from '@/components/Shop/ShopNav'
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
-import { calculateCartAmounts } from '@/lib/cart-amounts'
+import { calculateCartAmounts, lineSupply } from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
   DEAL_TYPE_LABEL,
@@ -713,7 +713,7 @@ export default function CheckoutView({
                     </p>
                   </div>
                   <strong className="text-text self-end font-semibold tabular-nums">
-                    {won(unitPriceOf(line) * line.quantity)}원
+                    {won(lineSupply({ unitPrice: unitPriceOf(line), unitGrossPrice: grossOf(line), taxFree: taxFreeOf(line), quantity: line.quantity }))}원
                   </strong>
                 </li>
               ))}

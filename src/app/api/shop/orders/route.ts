@@ -95,7 +95,7 @@ function parseLines(raw: unknown): StubOrderLine[] | null {
       unitPrice,
       // 스텁만 쓴다(세모 모드는 세모가 카탈로그로 재확정). 정수가 아니면 «없음» 으로 공급가액 계산.
       unitGrossPrice:
-        typeof line.unitGrossPrice === 'number' && Number.isSafeInteger(line.unitGrossPrice) && line.unitGrossPrice >= 0
+        typeof line.unitGrossPrice === 'number' && Number.isSafeInteger(line.unitGrossPrice) && line.unitGrossPrice > 0
           ? line.unitGrossPrice
           : null,
       taxFree: line.taxFree === true,

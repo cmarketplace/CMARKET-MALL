@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { calculateCartAmounts, supplyFromGross, lineTotal } = await import("./cart-amounts.ts");
+const { calculateCartAmounts, supplyFromGross, lineTotal, lineSupply } = await import("./cart-amounts.ts");
 
 /**
  * 세모 `calculateStorefrontOrderAmounts` 를 그대로 옮긴 것(2026-12-16 main 기준).
@@ -95,8 +95,8 @@ test("supplyFromGross 는 Math.round(X / 1.1) 과 같다(부동소수 오차 없
   assert.equal(supplyFromGross(1_100), 1_000);
 });
 
-test("포함가가 정수가 아니거나 음수면 공급가액으로 계산한다", () => {
-  for (const bad of [6_000.5, -1, Number.NaN, "6000"]) {
+test("포함가가 0·소수·음수·문자면 공급가액으로 계산한다(0원 줄이 생기지 않게)", () => {
+  for (const bad of [0, 6_000.5, -1, Number.NaN, "6000"]) {
     const amounts = calculateCartAmounts([{ unitPrice: 5_455, unitGrossPrice: bad, quantity: 100 }]);
     assert.equal(amounts.total, 600_050, String(bad));
   }
@@ -111,4 +111,13 @@ test("줄 합계는 포함 줄이면 포함가 × 수량", () => {
   assert.equal(lineTotal({ unitPrice: 5_455, unitGrossPrice: 6_000, quantity: 100 }), 600_000);
   assert.equal(lineTotal({ unitPrice: 5_455, quantity: 100 }), 545_500);
   assert.equal(lineTotal({ unitPrice: 7_000, unitGrossPrice: 7_000, quantity: 2, taxFree: true }), 14_000);
+});
+
+test("줄 공급가액은 포함 줄이면 포함가 × 수량에서 역산 — 요약 공급가액과 같다", () => {
+  const line = { unitPrice: 5_455, unitGrossPrice: 6_000, quantity: 100 };
+  assert.equal(lineSupply(line), 545_455);
+  assert.equal(lineSupply(line), calculateCartAmounts([line]).supply);
+  assert.equal(lineSupply({ unitPrice: 5_455, quantity: 100 }), 545_500);
+  assert.equal(lineSupply({ unitPrice: 98_200, unitGrossPrice: 98_200, quantity: 3, taxFree: true }), 294_600);
+  assert.equal(lineSupply({ unitPrice: 5_455, unitGrossPrice: 0, quantity: 100 }), 545_500);
 });

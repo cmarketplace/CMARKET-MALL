@@ -74,11 +74,14 @@ export function lineUnitPrice(line: AmountLine): number {
   return line.unitPrice ?? line.product?.basePrice ?? 0
 }
 
-/** 포함가로 계산할 줄인가 — 과세이고 정수 포함가가 있을 때만. */
+/**
+ * 포함가로 계산할 줄인가 — 과세이고 0보다 큰 정수 포함가가 있을 때만(KCL 몰과 같은 규칙).
+ * 0원을 받으면 그 줄이 공짜가 되므로 «포함가 없음» 으로 보고 공급가액으로 계산한다.
+ */
 function grossOf(line: AmountLine): number | null {
   if (line.taxFree) return null
   const gross = line.unitGrossPrice
-  return typeof gross === 'number' && Number.isSafeInteger(gross) && gross >= 0 ? gross : null
+  return typeof gross === 'number' && Number.isSafeInteger(gross) && gross > 0 ? gross : null
 }
 
 /**
@@ -87,6 +90,16 @@ function grossOf(line: AmountLine): number | null {
  */
 export function lineTotal(line: AmountLine): number {
   return (grossOf(line) ?? lineUnitPrice(line)) * line.quantity
+}
+
+/**
+ * 한 줄의 **공급가액** 금액(화면 줄 금액·엑셀). 포함 줄은 포함가 × 수량에서 역산한다 —
+ * 공급가 단가(5,455) × 100 = 545,500 으로 그리면 요약의 공급가액(545,455)과 45원 달라 보인다.
+ * 여러 포함 줄의 합은 요약(합계에서 한 번 역산)과 몇 원 다를 수 있다. 청구액은 요약이 기준이다.
+ */
+export function lineSupply(line: AmountLine): number {
+  const gross = grossOf(line)
+  return gross !== null ? supplyFromGross(gross * line.quantity) : lineUnitPrice(line) * line.quantity
 }
 
 /** 과세 표준 → 부가세 (사사오입). 씨마켓 `vatFromSupply` 와 같다. */

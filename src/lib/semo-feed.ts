@@ -118,9 +118,9 @@ const strings = (values: unknown): string[] =>
 const num = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
-/** 원 단위 정수 포함가만 받는다. 소수·음수·문자는 «없음» — 그때는 공급가액으로 계산한다. */
+/** 0보다 큰 원 단위 정수 포함가만 받는다. 0·소수·음수·문자는 «없음» — 그때는 공급가액으로 계산한다. */
 const grossOf = (value: unknown): number | null =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 
 /**
  * 과세 구분. 세모 주문 계산(`toTaxCategory`)과 같게 EXEMPT·ZERO_RATED 가 아니면 모두 과세다 —
