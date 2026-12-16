@@ -367,8 +367,9 @@ export default function CheckoutView({
           )}
         </div>
 
-        <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
-          <div>
+        {/* grid-cols-1 + 왼쪽 칸 min-w-0 — 없으면 휴대폰(390px)에서 비교표(min-w 520px)가 칸을 밀어 화면이 옆으로 넘친다 */}
+        <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
             {/* ── 공급기업: 경로 선택 없음 · 씨마켓 구매대행 안내 ── */}
             {isCompany && (
               <section
