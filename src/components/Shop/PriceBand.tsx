@@ -24,6 +24,9 @@ const won = (n: number) => n.toLocaleString('ko-KR')
  *
  * 점 색은 브랜드 파랑 하나다(공급사별 색을 나눠 봐야 «어느 점이 누구» 는 라벨이 말한다).
  * 자동 선정 오퍼는 크게, 손으로 고른 오퍼는 진한 링으로 구분한다.
+ *
+ * 이름은 **지금 담기는 업체 하나만** 밴드 아래에 온전히 적는다. 점마다 이름을 달면 값이 비슷한 업체끼리
+ * 글자가 겹쳐, 예전에는 앞 네 글자로 잘라 달았다(«한빛오피»). 나머지 이름은 아래 공급사 카드가 말한다.
  */
 export default function PriceBand({
   offers,
@@ -44,56 +47,72 @@ export default function PriceBand({
   const medianLabelShift =
     medianPos > 70 ? '-translate-x-full' : medianPos < 30 ? 'translate-x-0' : '-translate-x-1/2'
 
+  const active =
+    priced.find(({ offer }) => offer.offerId === selectedOfferId) ??
+    priced.find(({ offer }) => offer.offerId === bestOfferId) ??
+    priced[0]
+  const activePos = bandPosition(active.price, range)
+  // 이름표 폭은 밴드의 60% 까지라, 가운데(30~70%)에 놓아도 양 끝을 넘지 않는다.
+  const activeLabelShift =
+    activePos > 70
+      ? '-translate-x-full text-right'
+      : activePos < 30
+        ? 'translate-x-0 text-left'
+        : '-translate-x-1/2 text-center'
+
   return (
-    <div className="relative mx-2 h-[72px]">
+    // 기준선이 없으면 선 위 글자 자리(16px)만큼 위로 당긴다.
+    <div className={`mx-2 ${benchmark ? '' : '-mt-4'}`}>
+      <div className="relative h-[52px]">
+        {/* 트랙 */}
+        <div aria-hidden="true" className="bg-bg-secondary absolute inset-x-0 top-[34px] h-2 rounded-full" />
 
-      {/* 트랙 */}
-      <div aria-hidden="true" className="bg-bg-secondary absolute inset-x-0 top-[34px] h-2 rounded-full" />
-
-      {/* 낙찰가 기준선 */}
-      {benchmark && (
-        <div
-          className="absolute top-[22px] h-8 w-0.5 -translate-x-1/2 bg-text"
-          style={{ left: `${medianPos}%` }}
-        >
-          <span className={`text-text absolute -top-4 left-1/2 ${medianLabelShift} text-[11px] font-semibold whitespace-nowrap`}>
-            낙찰가 중앙값 {won(benchmark.medianPrice)}원
-          </span>
-        </div>
-      )}
-
-      {/* 공급사 점 */}
-      {priced.map(({ offer, price }) => {
-        const isBest = offer.offerId === bestOfferId
-        const isSelected = offer.offerId === selectedOfferId && !isBest
-        const size = isBest ? 'h-[22px] w-[22px] top-[27px]' : 'h-[16px] w-[16px] top-[30px]'
-        const ring = isBest
-          ? 'ring-4 ring-blue-tint-2'
-          : isSelected
-            ? 'ring-4 ring-highlight-soft bg-highlight'
-            : ''
-        return (
-          <button
-            key={offer.offerId}
-            type="button"
-            onClick={onSelect ? () => onSelect(offer.offerId) : undefined}
-            title={`${supplierLabel(offer)} ${won(price)}원`}
-            aria-label={`${supplierLabel(offer)} ${won(price)}원${isBest ? ' (자동 선정)' : ''}`}
-            className={`absolute -translate-x-1/2 rounded-full border-2 border-white bg-primary transition-[left] duration-300 ${size} ${ring} ${onSelect ? 'cursor-pointer' : 'cursor-default'}`}
-            style={{ left: `${bandPosition(price, range)}%` }}
+        {/* 낙찰가 기준선 */}
+        {benchmark && (
+          <div
+            className="absolute top-[22px] h-8 w-0.5 -translate-x-1/2 bg-text"
+            style={{ left: `${medianPos}%` }}
           >
-            <span
-              className={`absolute top-full left-1/2 mt-1.5 -translate-x-1/2 text-[11px] whitespace-nowrap ${
-                isBest ? 'text-text font-semibold' : 'text-muted'
-              }`}
-            >
-              {offer.supplierName ? offer.supplierName.slice(0, 4) : `공급처 ${offer.priceRank}`}
-              {' '}
-              {won(price)}
+            <span className={`text-text absolute -top-4 left-1/2 ${medianLabelShift} text-[11px] font-semibold whitespace-nowrap`}>
+              낙찰가 중앙값 {won(benchmark.medianPrice)}원
             </span>
-          </button>
-        )
-      })}
+          </div>
+        )}
+
+        {/* 공급사 점 */}
+        {priced.map(({ offer, price }) => {
+          const isBest = offer.offerId === bestOfferId
+          const isSelected = offer.offerId === selectedOfferId && !isBest
+          const size = isBest ? 'h-[22px] w-[22px] top-[27px]' : 'h-[16px] w-[16px] top-[30px]'
+          // 값이 같으면 점이 포개진다 — 지금 담기는 업체의 점을 위에 둔다.
+          const layer = offer.offerId === active.offer.offerId ? 'z-10' : ''
+          const ring = isBest
+            ? 'ring-4 ring-blue-tint-2'
+            : isSelected
+              ? 'ring-4 ring-highlight-soft bg-highlight'
+              : ''
+          return (
+            <button
+              key={offer.offerId}
+              type="button"
+              onClick={onSelect ? () => onSelect(offer.offerId) : undefined}
+              title={`${supplierLabel(offer)} ${won(price)}원`}
+              aria-label={`${supplierLabel(offer)} ${won(price)}원${isBest ? ' (자동 선정)' : ''}`}
+              className={`absolute -translate-x-1/2 rounded-full border-2 border-white bg-primary transition-[left] duration-300 ${size} ${layer} ${ring} ${onSelect ? 'cursor-pointer' : 'cursor-default'}`}
+              style={{ left: `${bandPosition(price, range)}%` }}
+            />
+          )
+        })}
+      </div>
+
+      {/* 지금 담기는 업체 — 길면 줄을 바꾸고 자르지 않는다 */}
+      <p
+        aria-hidden="true"
+        className={`text-text relative w-max max-w-[60%] text-xs leading-[1.45] font-semibold break-keep transition-[left] duration-300 ${activeLabelShift}`}
+        style={{ left: `${activePos}%` }}
+      >
+        {supplierLabel(active.offer)} <span className="whitespace-nowrap">{won(active.price)}원</span>
+      </p>
     </div>
   )
 }
