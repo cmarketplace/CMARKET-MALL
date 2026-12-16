@@ -8,20 +8,15 @@ interface GradeBadgeProps {
 }
 
 /**
- * 낙찰가 대비 등급 배지 — A/B/C.
+ * 낙찰가 대비 등급 배지 — A(싸다) · B(비슷하다)만 그린다.
  *
- * 색은 씨마켓 토큰 안에서만 고른다: A 는 민트(성공), B 는 파랑(중립), C 는 오류 톤.
- * 기준값이 없으면 아무것도 그리지 않는다 — 배지가 없는 것이 «모른다» 는 뜻이다.
+ * 색은 씨마켓 토큰 안에서만 고른다: A 는 민트(성공), B 는 파랑(중립).
+ * C(낙찰가보다 비쌈)와 기준값이 없을 때는 아무것도 그리지 않는다 — 몰이 제 상품에 «비싸다» 고 써 붙이지 않는다.
  */
 export default function GradeBadge({ grade, detail = false, className = '' }: GradeBadgeProps) {
-  if (!grade) return null
+  if (!grade || grade === 'C') return null
 
-  const tone =
-    grade === 'A'
-      ? 'bg-highlight-soft text-highlight-strong'
-      : grade === 'B'
-        ? 'bg-blue-tint-2 text-primary'
-        : 'bg-[#FDECEC] text-[#B3261E]'
+  const tone = grade === 'A' ? 'bg-highlight-soft text-highlight-strong' : 'bg-blue-tint-2 text-primary'
 
   const copy = GRADE_COPY[grade]
 
