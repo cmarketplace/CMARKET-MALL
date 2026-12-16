@@ -86,7 +86,7 @@ function assignLine(input: CombinationInput, offer: CatalogOffer): AssignedLine 
   const cheapest = bestOffer(offers, input.quantity) ?? offer
   const unitPrice = unitPriceAt(offer, input.quantity)
   const unitGrossPrice = grossUnitPriceAt(offer, input.quantity)
-  const taxFree = isTaxFree(offer, input.product)
+  const taxFree = isTaxFree(offer, input.product, input.quantity)
   return {
     product: input.product,
     quantity: input.quantity,

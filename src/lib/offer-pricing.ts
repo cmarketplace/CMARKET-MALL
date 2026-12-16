@@ -41,20 +41,46 @@ export function unitPriceAt(offer: CatalogOffer, quantity: number): number {
  */
 export function grossUnitPriceAt(offer: CatalogOffer, quantity: number): number | null {
   if (offer.link) return null
-  let price = offer.price
-  let gross: number | null = offer.grossPrice ?? null
-  for (const tier of offer.tiers) {
-    if (quantity >= tier.minQuantity && tier.price < price) {
-      price = tier.price
-      gross = tier.grossPrice ?? null
-    }
-  }
-  return gross
+  const tier = appliedTier(offer, quantity)
+  return tier ? (tier.grossPrice ?? null) : (offer.grossPrice ?? null)
 }
 
-/** 이 오퍼(없으면 상품)가 면세·영세인가. 값이 없으면 과세 — 세모 주문 계산과 같다. */
-export function isTaxFree(offer: CatalogOffer, product?: Pick<Product, 'taxCategory'>): boolean {
-  const category = offer.taxCategory ?? product?.taxCategory ?? null
+/**
+ * 수량 `quantity` 에서 적용되는 구간(없으면 null = 기본 단가). 공급가는 `unitPriceAt` 과 같은 값이다.
+ *
+ * 공급가가 같은 구간이 뒤에 또 있으면 **뒤 구간**을 고른다 — 공사 계정용 익명 오퍼(`viewer-mask.ts`)는
+ * 공급가가 같아도 이긴 업체가 바뀌면 포함가·과세 구분이 다른 구간을 싣는다. 세모 피드는 구간을 싣지 않으므로
+ * (원천 없음) 일반 오퍼에는 영향이 없다.
+ */
+function appliedTier(offer: CatalogOffer, quantity: number): CatalogOffer['tiers'][number] | null {
+  let price = offer.price
+  let applied: CatalogOffer['tiers'][number] | null = null
+  for (const tier of offer.tiers) {
+    if (quantity >= tier.minQuantity && tier.price <= price) {
+      price = tier.price
+      applied = tier
+    }
+  }
+  return applied
+}
+
+/**
+ * 수량 `quantity` 에서의 과세 구분 — 적용된 구간이 과세 구분을 실었으면 그 값(익명 오퍼의 «그 구간을 이긴 업체»),
+ * 아니면 오퍼의 값. 모르면 null.
+ */
+export function taxCategoryAt(offer: CatalogOffer, quantity: number): CatalogOffer['taxCategory'] | null {
+  const tier = appliedTier(offer, quantity)
+  if (tier && tier.taxCategory !== undefined) return tier.taxCategory ?? null
+  return offer.taxCategory ?? null
+}
+
+/**
+ * 이 오퍼(없으면 상품)가 면세·영세인가. 값이 없으면 과세 — 세모 주문 계산과 같다.
+ * 수량을 주면 그 수량에서 적용되는 구간의 과세 구분을 본다(`taxCategoryAt`).
+ */
+export function isTaxFree(offer: CatalogOffer, product?: Pick<Product, 'taxCategory'>, quantity?: number): boolean {
+  const category =
+    (quantity === undefined ? (offer.taxCategory ?? null) : taxCategoryAt(offer, quantity)) ?? product?.taxCategory ?? null
   return category === 'EXEMPT' || category === 'ZERO_RATED'
 }
 
