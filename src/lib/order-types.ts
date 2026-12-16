@@ -91,8 +91,13 @@ export function isPrepaid(method: PaymentMethod | null | undefined): boolean {
  *
  * 순서가 곧 화면 순서이고 첫 번째가 기본 선택이다.
  */
-export function allowedPaymentMethods(customerType: CustomerType, route: OrderRoute): PaymentMethod[] {
-  if (customerType === "COMPANY") return ["CARD", "POINT"];
+export function allowedPaymentMethods(
+  customerType: CustomerType,
+  route: OrderRoute,
+  /** `SHOP_POINT_CHARGE` 가 켜진 몰 — 기업은 포인트로만 결제한다(모자라면 카드로 충전). */
+  companyPaysByPoints = false,
+): PaymentMethod[] {
+  if (customerType === "COMPANY") return companyPaysByPoints ? ["POINT"] : ["CARD", "POINT"];
   if (route === "DIRECT") return ["TAX_INVOICE"];
   return ["TAX_INVOICE", "CARD", "POINT"];
 }

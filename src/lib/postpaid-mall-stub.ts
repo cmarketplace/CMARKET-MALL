@@ -11,10 +11,12 @@ import {
   type OrderPaymentInput,
   type OrderRoute,
   type OrderShipTo,
+  type PaymentCard,
   type PaymentMethod,
   type PaymentOptions,
   type StorefrontOrder,
 } from '@/lib/order-types'
+import type { PointChargeInput, PointChargeReceipt } from '@/lib/point-charge'
 
 /**
  * 몰 스텁 주문 원장 — **세모 키가 없는 로컬·데모의 임시 뼈대다. 정본이 아니다.**
@@ -37,6 +39,16 @@ interface StubState {
   /** clientOrderKey → orderNo. 재시도 멱등성의 축. */
   orderKeys: Record<string, string>
   orderSeq: number
+  /** 기업 주문자의 예시 지갑 — 충전·주문·취소가 잔액에 남는다. 처음 쓸 때 생긴다. */
+  wallets?: Record<string, StubWallet>
+}
+
+interface StubWallet {
+  balance: number
+  /** 데모 등록 창(`/api/demo/card-register`)을 연 적이 있다. */
+  cardRegistered: boolean
+  /** 충전 키 → 충전 금액. 같은 키는 다시 충전하지 않는다. */
+  charges: Record<string, number>
 }
 
 export class PostpaidMallError extends Error {
@@ -160,27 +172,92 @@ function assertPayer(memberKey: string, payerMemberId: string | null): void {
 const STUB_DECLINED_CARD_ID = 99
 const STUB_CARD_PASSWORD = '123456'
 const STUB_POINT_BALANCE = 105_000
+const STUB_BONUS_BALANCE = 5_000
+
+const STUB_CARDS: PaymentCard[] = [
+  { id: 12, cardNickname: '법인 신한 (예시)', maskedCardNumber: '5432-****-****-1234', requiresPassword: false },
+  {
+    id: STUB_DECLINED_CARD_ID,
+    cardNickname: '거절 카드 (예시 · 비밀번호 123456)',
+    maskedCardNumber: '9999-****-****-0000',
+    requiresPassword: true,
+  },
+]
+const STUB_REGISTERED_CARD: PaymentCard = {
+  id: 13,
+  cardNickname: '새로 등록한 카드 (예시)',
+  maskedCardNumber: '4009-****-****-5678',
+  requiresPassword: false,
+}
+
+/** 기업 지갑 — 발주기관은 충전하지 않으므로 예전처럼 잔액이 늘 같다. */
+function stubWalletOf(state: StubState, memberKey: string): StubWallet {
+  state.wallets ??= {}
+  return (state.wallets[memberKey] ??= { balance: STUB_POINT_BALANCE, cardRegistered: false, charges: {} })
+}
 
 export function stubPaymentOptions(memberKey: string, payerMemberId: string | null): PaymentOptions {
   assertPayer(memberKey, payerMemberId)
-  const company = stubCustomerType(memberKey) === 'COMPANY'
-  return {
-    cards: [
-      { id: 12, cardNickname: '법인 신한 (예시)', maskedCardNumber: '5432-****-****-1234', requiresPassword: false },
-      {
-        id: STUB_DECLINED_CARD_ID,
-        cardNickname: '거절 카드 (예시 · 비밀번호 123456)',
-        maskedCardNumber: '9999-****-****-0000',
-        requiresPassword: true,
+  if (stubCustomerType(memberKey) !== 'COMPANY') {
+    return {
+      cards: STUB_CARDS,
+      points: {
+        balance: STUB_POINT_BALANCE,
+        bonusBalance: 0,
+        paidBalance: STUB_POINT_BALANCE,
+        settlementBalance: 0,
       },
+    }
+  }
+  const wallet = stubWalletOf(loadState(), memberKey)
+  const bonusBalance = Math.min(STUB_BONUS_BALANCE, wallet.balance)
+  return {
+    // `SHOP_STUB_NO_CARDS=1` — 카드가 없는 기업이 주문 중에 카드를 등록하는 흐름을 눌러 본다(로컬 전용).
+    cards: [
+      ...(process.env.SHOP_STUB_NO_CARDS?.trim() === '1' ? [] : STUB_CARDS),
+      ...(wallet.cardRegistered ? [STUB_REGISTERED_CARD] : []),
     ],
     points: {
-      balance: STUB_POINT_BALANCE,
-      bonusBalance: company ? 5_000 : 0,
-      paidBalance: company ? 100_000 : STUB_POINT_BALANCE,
+      balance: wallet.balance,
+      bonusBalance,
+      paidBalance: wallet.balance - bonusBalance,
       settlementBalance: 0,
     },
   }
+}
+
+/** 데모 카드 등록 창이 부른다 — 예시 카드 한 장이 목록에 생긴다. */
+export function stubRegisterCard(memberKey: string): void {
+  const state = loadState()
+  stubWalletOf(state, memberKey).cardRegistered = true
+  saveState(state)
+}
+
+/** 카드 충전 — 씨마켓이 거절하는 경우를 같은 상태코드·문구로 재현한다. 같은 키는 한 번만 충전한다. */
+export function stubChargePoints(
+  memberKey: string,
+  payerMemberId: string | null,
+  input: PointChargeInput,
+): PointChargeReceipt {
+  assertPayer(memberKey, payerMemberId)
+  const state = loadState()
+  const wallet = stubWalletOf(state, memberKey)
+  const done = wallet.charges[input.chargeKey]
+  if (done !== undefined) return { status: 'DUPLICATE', amount: done, balance: wallet.balance }
+
+  const card = stubPaymentOptions(memberKey, payerMemberId).cards.find(row => row.id === input.cardId)
+  if (!card) throw new PostpaidMallError(400, '카드를 찾을 수 없어요.')
+  if (card.requiresPassword && input.cardPassword !== STUB_CARD_PASSWORD) {
+    throw new PostpaidMallError(400, '결제 확인 비밀번호가 맞지 않아요.')
+  }
+  if (card.id === STUB_DECLINED_CARD_ID) {
+    throw new PostpaidMallError(402, '결제가 거절됐어요: 8327 은행잔액부족')
+  }
+
+  wallet.balance += input.amount
+  wallet.charges[input.chargeKey] = input.amount
+  saveState(state)
+  return { status: 'CHARGED', amount: input.amount, balance: wallet.balance }
 }
 
 /* ── 주문 ────────────────────────────────────────────────────────────── */
@@ -263,7 +340,8 @@ export function stubPlaceOrder(input: {
       throw new PostpaidMallError(402, '결제가 완료되지 않았습니다: 결제가 거절됐어요: 8327 은행잔액부족')
     }
   }
-  if (paymentMethod === 'POINT' && amounts.total > STUB_POINT_BALANCE) {
+  const wallet = customerType === 'COMPANY' ? stubWalletOf(state, input.memberId) : null
+  if (paymentMethod === 'POINT' && amounts.total > (wallet?.balance ?? STUB_POINT_BALANCE)) {
     throw new PostpaidMallError(
       402,
       `포인트 잔액이 부족합니다(결제액 ${amounts.total.toLocaleString('ko-KR')}원). 충전하거나 카드로 결제해 주세요.`,
@@ -319,6 +397,7 @@ export function stubPlaceOrder(input: {
     items,
   }
 
+  if (paymentMethod === 'POINT' && wallet) wallet.balance -= amounts.total
   state.orders.push(order)
   if (input.clientOrderKey) state.orderKeys[input.clientOrderKey] = orderNo
 
@@ -355,7 +434,10 @@ export function stubCancelOrder(memberId: string, orderNo: string): StorefrontOr
     )
   }
 
-  // 선불이면 실연동에서는 세모가 승인 취소·포인트 반환까지 한다 — 스텁은 상태만 닫는다.
+  // 선불이면 실연동에서는 세모가 승인 취소·포인트 반환까지 한다 — 스텁은 기업 포인트만 되돌린다.
+  if (order.paymentMethod === 'POINT' && order.customerType === 'COMPANY') {
+    stubWalletOf(state, memberId).balance += order.totalPayable
+  }
   order.status = 'CANCELED'
   order.canceledAt = new Date().toISOString()
 

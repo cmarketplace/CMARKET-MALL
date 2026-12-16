@@ -15,6 +15,7 @@ import type {
   PaymentOptions,
   StorefrontOrder,
 } from '@/lib/order-types'
+import type { PointChargeInput, PointChargeReceipt } from '@/lib/point-charge'
 import type { StorefrontQuote } from '@/lib/quote-types'
 
 export interface PlacedOrder {
@@ -27,12 +28,21 @@ export interface PlacedOrder {
  * 생긴다. `crypto.randomUUID` 는 보안 컨텍스트(https·localhost)에서만 있다.
  */
 export function newOrderKey(): string {
+  return randomKey('cart')
+}
+
+/** 충전 1회를 가리키는 키 — 결과를 모르면 같은 키로 다시 보내야 카드가 한 번만 승인된다. */
+export function newChargeKey(): string {
+  return randomKey('chg')
+}
+
+function randomKey(prefix: string): string {
   const random =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : Math.random().toString(36).slice(2)
 
-  return `cart-${Date.now().toString(36)}-${random}`
+  return `${prefix}-${Date.now().toString(36)}-${random}`
 }
 
 export interface OrderLineInput {
@@ -140,6 +150,37 @@ export async function fetchPaymentOptions(): Promise<PaymentOptions> {
     throw new Error(payload?.message ?? '결제수단을 불러오지 못했습니다.')
   }
   return { cards: payload.cards, points: payload.points }
+}
+
+/** 서버가 답한 충전 실패. 상태로 «확정된 거절» 과 «결과 모름» 을 가른다(`point-charge.ts` `keepsChargeKey`). */
+export class PointChargeError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message)
+    this.name = 'PointChargeError'
+  }
+}
+
+/** 저장카드로 포인트를 충전한다. 연결이 끊기면 fetch 가 던진다 — 그때도 «결과 모름» 이다. */
+export async function chargePoints(input: PointChargeInput): Promise<PointChargeReceipt> {
+  const response = await fetch('/api/shop/point-charges', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+
+  if (response.status === 401) throw new LoginRequiredError()
+
+  const payload = await readPayload<PointChargeReceipt & { message?: string }>(response)
+  if (!response.ok || !payload || typeof payload.balance !== 'number') {
+    throw new PointChargeError(
+      payload?.message ?? '포인트를 충전하지 못했습니다.',
+      response.ok ? 502 : response.status,
+    )
+  }
+  return payload
 }
 
 export async function cancelOrder(orderNo: string): Promise<StorefrontOrder> {

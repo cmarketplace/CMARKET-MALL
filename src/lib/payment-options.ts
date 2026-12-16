@@ -1,7 +1,9 @@
 import type { PaymentOptions } from '@/lib/order-types'
-import { stubPaymentOptions } from '@/lib/postpaid-mall-stub'
+import type { PointChargeInput, PointChargeReceipt } from '@/lib/point-charge'
+import { stubChargePoints, stubPaymentOptions } from '@/lib/postpaid-mall-stub'
 import { isSemoConfigured } from '@/lib/semo-api'
 import { semoGetPaymentOptions } from '@/lib/semo-payment-options'
+import { semoChargePoints } from '@/lib/semo-point-charges'
 
 /**
  * 결제수단 — **세모 → 씨마켓으로 가는 이음새.** (`orders.ts`·`quotes.ts` 와 같은 모양)
@@ -18,4 +20,14 @@ export async function getPaymentOptions(
 ): Promise<PaymentOptions> {
   if (isSemoConfigured()) return semoGetPaymentOptions(memberKey, payerMemberId)
   return stubPaymentOptions(memberKey, payerMemberId)
+}
+
+/** 저장카드로 포인트 충전 — 승인액이 그대로 씨마켓 지갑에 예치된다. 같은 키는 카드를 한 번만 승인한다. */
+export async function chargePoints(
+  memberKey: string,
+  payerMemberId: string | null,
+  input: PointChargeInput,
+): Promise<PointChargeReceipt> {
+  if (isSemoConfigured()) return semoChargePoints(memberKey, payerMemberId, input)
+  return stubChargePoints(memberKey, payerMemberId, input)
 }

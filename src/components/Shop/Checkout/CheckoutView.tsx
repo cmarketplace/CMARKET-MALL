@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { CreditCard, FileText } from 'lucide-react'
 
 import ShopNav from '@/components/Shop/ShopNav'
+import PointChargeDialog, { type OrderOutcome } from '@/components/Shop/Checkout/PointChargeDialog'
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
 import { calculateCartAmounts } from '@/lib/cart-amounts'
@@ -38,6 +39,7 @@ import {
   subscribeShipTo,
   toOrderLine,
 } from '@/lib/place-order'
+import { shipToProblem } from '@/lib/ship-to'
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { useShop } from '@/app/providers/ShopProvider'
 import { syncPrices } from '@/lib/cart'
@@ -56,6 +58,11 @@ interface CheckoutViewProps {
   paysWithAffiliate: boolean
   /** 결제 명의를 정할 수 없는 사유(소속 회원이 없는 직원). 있으면 결제수단을 읽지 않고 이 말을 보여 준다. */
   payerBlockedMessage: string | null
+  /**
+   * 기업은 포인트로만 결제하고 모자라면 주문 확정 때 카드로 충전한다(`SHOP_POINT_CHARGE`). 꺼져 있으면 null —
+   * 예전처럼 카드·포인트 중에 고른다. `registerUrl` 은 씨마켓의 카드 등록 창이다.
+   */
+  pointCharge: { registerUrl: string | null } | null
 }
 
 /** idle = 아직 안 읽음(카드·포인트를 고른 순간 읽기 시작한다) → ready | error. */
@@ -81,6 +88,8 @@ const formatDate = (iso: string) =>
  *   공급기업  경로 선택 없음(안전결제 고정) · 카드·포인트 선불만 · 업체 조합 없음 —
  *            세모가 최저가 공급사로 확정하고 «씨마켓 구매대행» 으로 남긴다. 씨마켓 직원 계정도
  *            여기다(2026-09-16) — 소속 회원의 카드·포인트로 결제한다.
+ *            `pointCharge` 가 켜지면 포인트 하나뿐이다: 대금이 씨마켓에 예치된 뒤 주문이 접수된다(2026-12-16).
+ *            잔액이 모자라면 주문 확정 때 이 화면 위에 충전 창이 뜬다(`PointChargeDialog`).
  *
  * 카드·포인트는 **주문 등록과 같은 요청에서** 씨마켓이 승인한다. 거절되면 주문은 남지 않고
  * 세모가 보낸 사유(카드 거절·잔액 부족·연동 미설정)가 그대로 이 화면에 뜬다.
@@ -90,6 +99,7 @@ export default function CheckoutView({
   customerType,
   paysWithAffiliate,
   payerBlockedMessage,
+  pointCharge,
 }: CheckoutViewProps) {
   const router = useRouter()
   const isCompany = customerType === 'COMPANY'
@@ -109,11 +119,13 @@ export default function CheckoutView({
   const [cardPassword, setCardPassword] = useState('')
   const [isPlacing, setIsPlacing] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
+  const [chargeOpen, setChargeOpen] = useState(false)
   /** 결제 직전 다시 읽은 링크 상품 가격 — 바뀌었으면 주문을 멈추고 알린다 */
   const [linkNotice, setLinkNotice] = useState<{ tone: 'changed' | 'info'; lines: string[] } | null>(null)
   const { linkBuyEnabled } = useShop()
   const [needsLogin, setNeedsLogin] = useState(false)
   const orderKeyRef = useRef<string | null>(null)
+  const orderButtonRef = useRef<HTMLButtonElement>(null)
 
   const lines = result.lines
   const n = result.supplierCount
@@ -142,7 +154,7 @@ export default function CheckoutView({
   const effectiveRoute: OrderRoute = isCompany || (route === 'DIRECT' && !directAvailable) ? 'SAFE' : route
 
   // 고를 수 있는 결제수단은 고객 유형 × 경로가 정한다. 경로를 바꿔 지금 고른 수단이 사라지면 첫 번째로.
-  const methods = allowedPaymentMethods(customerType, effectiveRoute)
+  const methods = allowedPaymentMethods(customerType, effectiveRoute, pointCharge !== null)
   const paymentMethod: PaymentMethod =
     chosenMethod && methods.includes(chosenMethod) ? chosenMethod : methods[0]
   const prepaid = isPrepaid(paymentMethod)
@@ -185,11 +197,39 @@ export default function CheckoutView({
     (selectedCard !== null && (!selectedCard.requiresPassword || /^\d{6}$/.test(cardPassword)))
   const pointShortage = points ? Math.max(0, amounts.total - points.balance) : 0
 
+  const paysByCharge = isCompany && pointCharge !== null
+
   const setField = (field: keyof OrderShipTo) => (value: string) =>
     setShipTo({ ...shipTo, [field]: field === 'tel' ? value || null : value })
 
+  const loadPaymentOptions = async (): Promise<PaymentOptions> => {
+    const data = await fetchPaymentOptions()
+    setPaymentOptions({ status: 'ready', data })
+    return data
+  }
+
+  /** 주문할 만큼 포인트가 있나. 모자라면 충전 창을 띄우고 false — 화면에 적힌 잔액이 옛것일 수 있어 다시 읽고 정한다. */
+  const hasEnoughPoints = async (): Promise<boolean> => {
+    if (points && pointShortage === 0) return true
+    try {
+      const data = await loadPaymentOptions()
+      if (data.points.balance >= amounts.total) return true
+      setChargeOpen(true)
+    } catch (error) {
+      if (error instanceof LoginRequiredError) setNeedsLogin(true)
+      else setOrderError(error instanceof Error ? error.message : '포인트 잔액을 불러오지 못했습니다.')
+    }
+    return false
+  }
+
   const handleOrder = async () => {
     if (lines.length === 0 || isPlacing || !cardReady || payBlocked) return
+    // 기업은 주문 직전에 카드로 충전한다 — 주소 때문에 거절될 주문이면 카드를 긁기 전에 알린다.
+    const addressProblem = paysByCharge ? shipToProblem(shipTo) : null
+    if (addressProblem) {
+      setOrderError(addressProblem)
+      return
+    }
     setOrderError(null)
     setNeedsLogin(false)
     setIsPlacing(true)
@@ -226,6 +266,18 @@ export default function CheckoutView({
         )
       }
     }
+
+    // 주문 키가 남아 있으면 앞 주문의 결과를 아직 모르는 것이다 — 그 주문이 포인트를 이미 썼을 수 있어 충전을 권하지
+    // 않고 같은 키로 먼저 묻는다.
+    if (paysByCharge && !orderKeyRef.current && !(await hasEnoughPoints())) {
+      setIsPlacing(false)
+      return
+    }
+    if ((await submitOrder()) === 'shortage') setChargeOpen(true)
+  }
+
+  const submitOrder = async (): Promise<OrderOutcome> => {
+    setIsPlacing(true)
     orderKeyRef.current ??= newOrderKey()
 
     try {
@@ -248,11 +300,12 @@ export default function CheckoutView({
       orderKeyRef.current = null
       setActiveQuote(null)
       router.push(`/shop/order-complete?orderNo=${encodeURIComponent(order.orderNo)}`)
+      return 'placed'
     } catch (error) {
       setIsPlacing(false)
       if (error instanceof LoginRequiredError) {
         setNeedsLogin(true)
-        return
+        return 'failed'
       }
       // 확정된 거절(4xx: 카드 거절·잔액 부족·규칙 위반)만 새 주문 키로 간다 — 세모가 그 주문을 접었다
       // (같은 키는 «이미 취소된 주문 키» 로 거절된다). 시간 초과·연결 끊김·5xx 는 결제가 이미 됐거나
@@ -266,12 +319,28 @@ export default function CheckoutView({
       if (error instanceof OrderSubmitError && error.code === QUOTE_UNUSABLE_CODE) {
         setActiveQuote(null)
       }
+      // 세모가 잔액 부족이라고 답했다 — 잔액을 다시 읽어 충전 창에서 이어 간다. 못 읽으면 아래 문구로 남긴다.
+      if (paysByCharge && error instanceof OrderSubmitError && error.status === 402) {
+        const refreshed = await loadPaymentOptions().catch(() => null)
+        if (refreshed) return 'shortage'
+      }
       setOrderError(
         error instanceof OrderSubmitError
           ? error.message
           : '연결이 끊겨 결제 결과를 확인하지 못했습니다. 주문 내역에서 먼저 확인해 주세요. 없으면 다시 누르세요 — 같은 주문으로 이어집니다.',
       )
+      return 'failed'
     }
+  }
+
+  /** 충전 창에서 이어지는 주문 — 거절이 확정되면 충전한 포인트가 남아 있음을 함께 알린다. */
+  const orderAfterCharge = async (): Promise<OrderOutcome> => {
+    const outcome = await submitOrder()
+    // 주문 키가 남아 있으면 결과를 모르는 것이라 «포인트가 남았다» 고 말하지 않는다.
+    if (outcome === 'failed' && orderKeyRef.current === null) {
+      setOrderError(current => current && `${current} 충전한 포인트는 그대로 있으니 다시 충전하지 않아도 됩니다.`)
+    }
+    return outcome
   }
 
   const inputClass =
@@ -359,15 +428,17 @@ export default function CheckoutView({
                 <p className="text-muted mt-2 text-xs leading-5">
                   {paysWithAffiliate ? '직원' : '공급기업'} 계정의 주문은 {TENANT.orgName}이 최저가 공급사에게서 사서
                   판매하는 «{DEAL_TYPE_LABEL.CMARKET_AGENCY}»입니다. 계약·세금계산서 상대는{' '}
-                  {TENANT.safePaymentCounterpart} 한 곳이고, 공급사는 {TENANT.orgName}이 정합니다(업체 선택 없음). 결제는
-                  카드 또는 {TENANT.orgName} 포인트 선불이며 후불은 고를 수 없습니다.
+                  {TENANT.safePaymentCounterpart} 한 곳이고, 공급사는 {TENANT.orgName}이 정합니다(업체 선택 없음).{' '}
+                  {paysByCharge
+                    ? `결제는 ${TENANT.orgName} 포인트로 합니다. 포인트가 모자라면 주문을 확정할 때 카드로 충전하고, 대금이 ${TENANT.orgName}에 예치되면 주문이 접수됩니다.`
+                    : `결제는 카드 또는 ${TENANT.orgName} 포인트 선불이며 후불은 고를 수 없습니다.`}
                   {paysWithAffiliate && ' 카드·포인트는 소속 회원의 것으로 결제됩니다.'}
                 </p>
                 <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                   {[
                     ['계약 상대', summary.counterpart],
                     ['세금계산서', summary.invoice],
-                    ['결제', '주문 시 카드 또는 포인트로 선불'],
+                    ['결제', paysByCharge ? '주문 시 포인트로 선불 (모자라면 카드로 충전)' : '주문 시 카드 또는 포인트로 선불'],
                     ['문제 생기면', summary.support],
                   ].map(([label, value]) => (
                     <div key={label} className="contents">
@@ -624,6 +695,11 @@ export default function CheckoutView({
                     <p className="text-muted mt-3 text-xs leading-5">
                       보너스 → 충전 → 판매대금 순으로 차감됩니다. 취소하면 같은 순서로 돌아옵니다.
                     </p>
+                    {paysByCharge && pointShortage > 0 && (
+                      <p className="bg-blue-tint text-muted-strong mt-3 rounded-xl px-4 py-3 text-xs leading-5">
+                        주문을 확정하면 모자란 {won(pointShortage)}P를 카드로 충전하는 창이 열립니다.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -761,6 +837,7 @@ export default function CheckoutView({
             )}
 
             <button
+              ref={orderButtonRef}
               type="button"
               onClick={handleOrder}
               disabled={isPlacing || !cardReady || payBlocked}
@@ -787,6 +864,33 @@ export default function CheckoutView({
           </aside>
         </div>
       </div>
+
+      {chargeOpen && pointCharge && paymentOptions.status === 'ready' && (
+        <PointChargeDialog
+          orderTotal={amounts.total}
+          options={paymentOptions.data}
+          paysWithAffiliate={paysWithAffiliate}
+          registerUrl={pointCharge.registerUrl}
+          onRefresh={loadPaymentOptions}
+          onCharged={receipt =>
+            setPaymentOptions(current =>
+              current.status === 'ready'
+                ? {
+                    status: 'ready',
+                    data: { ...current.data, points: { ...current.data.points, balance: receipt.balance } },
+                  }
+                : current,
+            )
+          }
+          onOrder={orderAfterCharge}
+          onLoginRequired={() => setNeedsLogin(true)}
+          onClose={() => {
+            setChargeOpen(false)
+            // 창이 뜰 때 주문 버튼이 «접수 중» 으로 잠겨 있어 브라우저가 초점을 돌려줄 곳을 잃는다.
+            orderButtonRef.current?.focus()
+          }}
+        />
+      )}
     </main>
   )
 }
