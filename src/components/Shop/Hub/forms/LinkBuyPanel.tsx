@@ -17,6 +17,7 @@ import {
 } from '@/lib/link-items-types'
 
 import { Field, inputClass } from '../../Requests/RequestKit'
+import { customerUnitPrice } from '@/lib/cart-amounts'
 
 const won = (n: number) => n.toLocaleString('ko-KR')
 const digits = (value: string) => value.replace(/\D/g, '').slice(0, 10)
@@ -260,7 +261,7 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
                   {cheaper.spec ? <span className="text-muted font-normal"> · {cheaper.spec}</span> : null}
                 </Link>
                 <span className="text-text shrink-0 tabular-nums font-semibold">
-                  {won(cheaper.price)}원<span className="text-muted text-xs font-normal"> (부가세 별도)</span>
+                  {won(customerUnitPrice({ unitPrice: cheaper.price }))}원<span className="text-muted text-xs font-normal"> (부가세 포함)</span>
                 </span>
               </div>
               <p className="text-muted mt-1 text-xs">같은 제품이 맞으면 이쪽이 더 싸고 빨리 옵니다.</p>
@@ -362,8 +363,11 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
             {price && (
               <div className="bg-light-soft mt-4 rounded-xl p-4">
                 <p className="text-text text-lg font-semibold tabular-nums">
-                  단가 {won(price.unitPrice)}원 × {won(price.quantity)}개 = {won(price.lineTotal)}원
-                  <span className="text-muted ml-1 text-xs font-normal">{price.includeVat ? '(부가세 포함)' : '(부가세 별도)'}</span>
+                  {/* 고객에게 보이는 단가는 부가세 포함가다. 별도가 업체의 합계는 장바구니에서 부가세를 한 번 계산해 확정한다. */}
+                  {price.includeVat
+                    ? `단가 ${won(price.unitPrice)}원 × ${won(price.quantity)}개 = ${won(price.lineTotal)}원`
+                    : `단가 ${won(price.unitInclusive)}원 × ${won(price.quantity)}개`}
+                  <span className="text-muted ml-1 text-xs font-normal">(부가세 포함)</span>
                 </p>
                 <ul className="text-muted mt-2 space-y-0.5 text-xs leading-5">
                   <li>

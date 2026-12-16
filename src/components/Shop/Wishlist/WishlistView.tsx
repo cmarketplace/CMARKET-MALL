@@ -8,6 +8,7 @@ import { formatKDateTime } from "@/lib/kdate";
 import type { ReactionAlert, WishlistEntry } from "@/lib/reaction-types";
 
 import ProductCard from "../ProductCard";
+import { customerUnitPrice } from "@/lib/cart-amounts";
 
 interface WishlistPayload {
   items: WishlistEntry[];
@@ -18,9 +19,12 @@ const won = (value: number) => `${Math.round(value).toLocaleString("ko-KR")}원`
 
 /** 찜할 때 값과 지금 값의 차이 — 정확한 숫자만 말한다(반올림·과장 없음). */
 function PriceSince({ entry }: { entry: WishlistEntry }) {
-  const then = entry.priceAtWish;
-  const now = entry.product.basePrice;
-  if (then === null || !now || then === now) return null;
+  // 찜할 때 값(세모가 적은 공급가액)과 지금 값을 같은 축에서 견준 뒤, 차이는 고객 단가(부가세 포함)로 말한다.
+  if (entry.priceAtWish === null || !entry.product.basePrice || entry.priceAtWish === entry.product.basePrice) return null;
+  const taxFree = entry.product.taxCategory === "EXEMPT" || entry.product.taxCategory === "ZERO_RATED";
+  const then = customerUnitPrice({ unitPrice: entry.priceAtWish, taxFree });
+  const now = customerUnitPrice({ unitPrice: entry.product.basePrice, taxFree });
+  if (then === now) return null;
   const diff = Math.abs(then - now);
   return now < then ? (
     <p className="text-highlight-strong mt-1 text-xs font-semibold">찜할 때보다 {won(diff)} 내렸어요</p>

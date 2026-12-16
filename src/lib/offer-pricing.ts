@@ -1,5 +1,6 @@
 import type { CatalogOffer, MarketBenchmark, Product } from '@/components/Shop/product.data'
 import { quoteLinkPrice } from '@/config/link-errand'
+import { customerPriceNote, customerUnitPrice, vatFromSupply } from '@/lib/cart-amounts'
 
 /**
  * 공급사별 단가 계산 — **순수 함수만** 둔다(React·저장소·부수효과 없음).
@@ -55,6 +56,75 @@ export function grossUnitPriceAt(offer: CatalogOffer, quantity: number): number 
 export function isTaxFree(offer: CatalogOffer, product?: Pick<Product, 'taxCategory'>): boolean {
   const category = offer.taxCategory ?? product?.taxCategory ?? null
   return category === 'EXEMPT' || category === 'ZERO_RATED'
+}
+
+/* ── 고객에게 보이는 단가(부가세 포함) ─────────────────────────────── */
+
+/**
+ * 수량 `quantity` 에서 이 오퍼의 **고객 단가(부가세 포함)**. 목록·상세·공급사 카드·가격 막대·장바구니·
+ * 견적서가 모두 이 값을 찍는다(대표 2026-12-16 «고객에게는 포함가로»).
+ *
+ * 순위·장바구니 조합·주문은 그대로 공급가액(`unitPriceAt`)으로 돈다 — 보이는 값만 바꾼다.
+ * 링크 상품은 업체 가격이 이미 포함가면(`includeVat`) 그대로, 아니면 공급가액에 부가세를 더한다.
+ */
+export function customerUnitPriceAt(
+  offer: CatalogOffer,
+  quantity: number,
+  product?: Pick<Product, 'taxCategory'>,
+): number {
+  const unitPrice = unitPriceAt(offer, quantity)
+  if (offer.link) return offer.link.includeVat ? unitPrice : unitPrice + vatFromSupply(unitPrice)
+  return customerUnitPrice({
+    unitPrice,
+    unitGrossPrice: grossUnitPriceAt(offer, quantity),
+    taxFree: isTaxFree(offer, product),
+  })
+}
+
+/** 구간 단가 한 칸의 고객 단가 — «10개부터 N원» 표시용 */
+export function customerTierPrice(
+  offer: CatalogOffer,
+  tier: CatalogOffer['tiers'][number],
+  product?: Pick<Product, 'taxCategory'>,
+): number {
+  return customerUnitPrice({ unitPrice: tier.price, unitGrossPrice: tier.grossPrice, taxFree: isTaxFree(offer, product) })
+}
+
+/** 목록 상품의 대표 단가(최저가 오퍼)를 고객 단가로 */
+export function productCustomerPrice(product: Pick<Product, 'basePrice' | 'grossPrice' | 'taxCategory'>): number {
+  return customerUnitPrice({
+    unitPrice: product.basePrice,
+    unitGrossPrice: product.grossPrice,
+    taxFree: product.taxCategory === 'EXEMPT' || product.taxCategory === 'ZERO_RATED',
+  })
+}
+
+/** 목록 상품의 가장 비싼 오퍼(`maxPrice`, 공급가액)를 고객 단가 축으로 — 포함가를 모르므로 ×1.1 */
+export function productCustomerMaxPrice(product: Pick<Product, 'maxPrice' | 'taxCategory'>): number | null {
+  if (product.maxPrice === null || product.maxPrice === undefined) return null
+  return customerUnitPrice({
+    unitPrice: product.maxPrice,
+    taxFree: product.taxCategory === 'EXEMPT' || product.taxCategory === 'ZERO_RATED',
+  })
+}
+
+/** 상품의 단가 옆 말(«부가세 포함» · «면세») */
+export function productPriceNote(product: Pick<Product, 'taxCategory'>): '부가세 포함' | '면세' {
+  return customerPriceNote(product.taxCategory === 'EXEMPT' || product.taxCategory === 'ZERO_RATED')
+}
+
+/**
+ * 낙찰가 중앙값을 고객 단가 축(부가세 포함)으로. 세모 `benchmark.medianPrice` 는 **공급가액 단가**라
+ * 포함가 옆에 그대로 두면 10% 싸 보여 등급·«N원 저렴» 이 틀어진다. 면세 상품은 그대로.
+ */
+export function customerMedianPrice(
+  benchmark: MarketBenchmark,
+  product?: Pick<Product, 'taxCategory'>,
+): number {
+  return customerUnitPrice({
+    unitPrice: benchmark.medianPrice,
+    taxFree: product?.taxCategory === 'EXEMPT' || product?.taxCategory === 'ZERO_RATED',
+  })
 }
 
 /**
@@ -146,14 +216,15 @@ export const GRADE_COPY: Record<PriceGrade, { short: string; long: string }> = {
   C: { short: '낙찰가보다 비싸다', long: '최근 낙찰가 중앙값보다 비쌉니다 — 공고로 올리는 편이 나을 수 있습니다' },
 }
 
-/** 밴드의 양 끝. 기준선까지 담고, 점이 끝에 붙지 않게 여유를 둔다. */
+/** 밴드의 양 끝(고객 단가 축 — 부가세 포함). 기준선까지 담고, 점이 끝에 붙지 않게 여유를 둔다. */
 export function bandRange(
   offers: readonly CatalogOffer[],
   quantity: number,
   benchmark: MarketBenchmark | null | undefined,
+  product?: Pick<Product, 'taxCategory'>,
 ): { min: number; max: number } {
-  const prices = offers.map(offer => unitPriceAt(offer, quantity))
-  if (benchmark) prices.push(benchmark.medianPrice)
+  const prices = offers.map(offer => customerUnitPriceAt(offer, quantity, product))
+  if (benchmark) prices.push(customerMedianPrice(benchmark, product))
   const lo = Math.min(...prices)
   const hi = Math.max(...prices)
   const pad = Math.max((hi - lo) * 0.12, Math.round(lo * 0.015), 1)

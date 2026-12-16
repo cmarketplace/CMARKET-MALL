@@ -10,12 +10,15 @@ import GradeBadge from "@/components/Shop/GradeBadge";
 import PriceBand from "@/components/Shop/PriceBand";
 import {
   bestOffer,
+  customerMedianPrice,
+  customerUnitPriceAt,
   findOffer,
   nextThresholdHint,
   priceGrade,
+  productCustomerPrice,
+  productPriceNote,
   supplierLabel,
   trendDirection,
-  unitPriceAt,
 } from "@/lib/offer-pricing";
 import type { Product } from "../product.data";
 import QuantityStepper from "../QuantityStepper";
@@ -63,9 +66,14 @@ export default function ProductPurchase({
   const auto = bestOffer(offers, quantity);
   const picked = canChooseSupplier ? findOffer(offers, selectedOfferId) : null;
   const chosen = picked ?? auto;
-  const unitPrice = chosen ? unitPriceAt(chosen, quantity) : product.basePrice;
+  // 고객에게 보이는 단가는 부가세 포함가다(`customerUnitPriceAt`). 낙찰가 중앙값(공급가액)도 같은 축으로 올려 견준다.
+  const priceOf = (offer: (typeof offers)[number]) => customerUnitPriceAt(offer, quantity, product);
+  const unitPrice = chosen ? priceOf(chosen) : productCustomerPrice(product);
+  const autoPrice = auto ? priceOf(auto) : productCustomerPrice(product);
   const totalPrice = unitPrice * quantity;
-  const grade = priceGrade(auto ? unitPriceAt(auto, quantity) : product.basePrice, benchmark);
+  const median = benchmark ? customerMedianPrice(benchmark, product) : null;
+  const grade = priceGrade(autoPrice, median !== null && benchmark ? { ...benchmark, medianPrice: median } : null);
+  const priceNote = productPriceNote(product);
   const hint = nextThresholdHint(offers, quantity);
 
   const isInCart = cartItems.some(item => item.product.id === product.id);
@@ -112,6 +120,7 @@ export default function ProductPurchase({
               bestOfferId={auto?.offerId ?? null}
               selectedOfferId={picked?.offerId ?? null}
               onSelect={selectOffer}
+              product={product}
             />
           </div>
 
@@ -120,8 +129,8 @@ export default function ProductPurchase({
               <span aria-hidden="true" className="bg-primary inline-block h-2.5 w-2.5 rounded-full" />
               공급사 등록 단가 {offers.length}곳
               {offers.length >= 2 && (
-                <> · 최저 {won(Math.min(...offers.map(o => unitPriceAt(o, quantity))))}원 ~ 최고{" "}
-                {won(Math.max(...offers.map(o => unitPriceAt(o, quantity))))}원</>
+                <> · 최저 {won(Math.min(...offers.map(priceOf)))}원 ~ 최고{" "}
+                {won(Math.max(...offers.map(priceOf)))}원 · {priceNote}</>
               )}
             </span>
             {benchmark && (
@@ -195,11 +204,11 @@ export default function ProductPurchase({
                   {auto && (
                     <li>
                       {quantity}개 기준{" "}
-                      {unitPrice === unitPriceAt(auto, quantity)
+                      {unitPrice === autoPrice
                         ? "최저 단가"
-                        : `최저 대비 +${won(unitPrice - unitPriceAt(auto, quantity))}원`}
-                      {benchmark && unitPrice < benchmark.medianPrice && (
-                        <> · 낙찰가 중앙값보다 {won(benchmark.medianPrice - unitPrice)}원 저렴</>
+                        : `최저 대비 +${won(unitPrice - autoPrice)}원`}
+                      {median !== null && unitPrice < median && (
+                        <> · 낙찰가 중앙값보다 {won(median - unitPrice)}원 저렴</>
                       )}
                     </li>
                   )}
@@ -233,7 +242,7 @@ export default function ProductPurchase({
               <span className="ml-1.5 text-lg font-semibold leading-none text-text">원</span>
             </div>
             <p className="mt-2 text-xs text-muted">
-              단가 {won(unitPrice)}원 × {quantity}개 · 부가세 별도
+              단가 {won(unitPrice)}원 × {quantity}개 · {priceNote}
             </p>
           </div>
         </div>
@@ -248,6 +257,7 @@ export default function ProductPurchase({
             bestOfferId={auto?.offerId ?? null}
             selectedOfferId={picked?.offerId ?? null}
             onSelect={selectOffer}
+            product={product}
           />
           <p className="text-muted mt-2 text-[11px] leading-relaxed">
             {offers.some(offer => offer.trend.length >= 2) && "추이는 공급사가 몰에 등록한 단가의 월별 변동입니다. "}
@@ -275,7 +285,7 @@ export default function ProductPurchase({
       </button>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />
+        <PriceWatchButton productId={product.id} currentPrice={autoPrice} />
         <Link
           href="/shop#subscribe"
           className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"

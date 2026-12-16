@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { useShop } from "@/app/providers/ShopProvider";
 import type { AssignedLine, CombinationMode } from "@/lib/cart-combination";
 import { readAtLabel } from "@/lib/link-items-types";
-import { effectiveOffers, rankOffers, supplierLabel, unitPriceAt } from "@/lib/offer-pricing";
+import { customerUnitPriceAt, effectiveOffers, productPriceNote, rankOffers, supplierLabel } from "@/lib/offer-pricing";
 import QuantityStepper from "../QuantityStepper";
 
 interface CartItemProps {
@@ -27,9 +27,10 @@ const won = (n: number) => n.toLocaleString("ko-KR");
  */
 export default function CartItem({ line, mode, selected, onToggleSelect }: CartItemProps) {
   const { updateQuantity, removeFromCart, chooseOffer } = useShop();
-  const { product, quantity, offer, unitPrice, lineTotal, cheapestUnitPrice } = line;
+  // 고객에게는 부가세 포함 단가와 «단가 × 수량» 을 보인다. 공급가액·부가세·합계는 요약(`CartSummary`)이 정한다.
+  const { product, quantity, offer, customerUnitPrice, cheapestCustomerUnitPrice } = line;
 
-  const extra = (unitPrice - cheapestUnitPrice) * quantity;
+  const extra = (customerUnitPrice - cheapestCustomerUnitPrice) * quantity;
   const offers = rankOffers(effectiveOffers(product), quantity);
   const metaLine = [
     product.tag,
@@ -77,7 +78,7 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
           >
             {offers.map(candidate => (
               <option key={candidate.offerId} value={candidate.offerId}>
-                {supplierLabel(candidate)} · {won(unitPriceAt(candidate, quantity))}원
+                {supplierLabel(candidate)} · {won(customerUnitPriceAt(candidate, quantity, product))}원
               </option>
             ))}
           </select>
@@ -105,8 +106,10 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
       </div>
 
       <div className="text-right sm:w-28">
-        <strong className="text-text block text-sm font-semibold sm:text-base">{won(lineTotal)}원</strong>
-        <span className="text-muted text-[11px]">{won(unitPrice)}원 × {quantity}</span>
+        <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
+        <span className="text-muted text-[11px]">
+          {won(customerUnitPrice)}원 × {quantity} · {productPriceNote(offer.link ? {} : product)}
+        </span>
       </div>
 
       <button

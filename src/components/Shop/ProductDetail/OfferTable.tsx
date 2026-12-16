@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { Check } from 'lucide-react'
 
 import Sparkline from '@/components/Shop/Sparkline'
-import type { CatalogOffer } from '@/components/Shop/product.data'
+import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { offerBadges } from '@/lib/mandatory'
-import { rankOffers, supplierLabel, unitPriceAt } from '@/lib/offer-pricing'
+import { customerTierPrice, customerUnitPriceAt, productPriceNote, rankOffers, supplierLabel } from '@/lib/offer-pricing'
 
 interface OfferTableProps {
   offers: readonly CatalogOffer[]
@@ -19,6 +19,8 @@ interface OfferTableProps {
    * 실명·단가는 보기 등급대로 보인다.
    */
   onSelect?: (offerId: string | null) => void
+  /** 면세 여부(`taxCategory`) — 단가를 고객 단가(부가세 포함·면세 그대로)로 보이는 데 쓴다 */
+  product?: Pick<Product, 'taxCategory'>
 }
 
 const won = (n: number) => n.toLocaleString('ko-KR')
@@ -41,11 +43,14 @@ export default function OfferTable({
   bestOfferId,
   selectedOfferId,
   onSelect,
+  product,
 }: OfferTableProps) {
   const [expanded, setExpanded] = useState(false)
 
   const ranked = rankOffers(offers, quantity)
-  const lowest = ranked.length > 0 ? unitPriceAt(ranked[0], quantity) : 0
+  // 보이는 단가는 고객 단가(부가세 포함)다. 순위는 세모 자동매칭과 같게 공급가액으로 매긴다(`rankOffers`).
+  const priceOf = (offer: CatalogOffer) => customerUnitPriceAt(offer, quantity, product)
+  const lowest = ranked.length > 0 ? Math.min(...ranked.map(priceOf)) : 0
   // 고른 업체가 접힌 자리에 있으면(수량이 바뀌어 순위가 밀린 경우) 펼친다 — 고른 것이 안 보이면 안 된다.
   const selectedHidden = ranked.findIndex(offer => offer.offerId === selectedOfferId) >= COLLAPSED_COUNT
   const showAll = expanded || selectedHidden
@@ -66,13 +71,15 @@ export default function OfferTable({
             자동 선정으로 되돌리기
           </button>
         ) : (
-          <span className="text-muted py-1 text-xs">{won(quantity)}개 기준 낮은 가격순</span>
+          <span className="text-muted py-1 text-xs">
+            {won(quantity)}개 기준 낮은 가격순 · {productPriceNote(product ?? {})}
+          </span>
         )}
       </div>
 
       <ul className="mt-2 space-y-2">
         {visible.map(offer => {
-          const unit = unitPriceAt(offer, quantity)
+          const unit = priceOf(offer)
           const isBest = offer.offerId === bestOfferId
           const isSelected = offer.offerId === selectedOfferId
           // 지금 담기는 업체 — 직접 고른 곳, 없으면 자동 선정.
@@ -132,7 +139,9 @@ export default function OfferTable({
                   {facts.length > 0 && <p className="text-muted mt-1.5 text-xs leading-5">{facts.join(' · ')}</p>}
                   {offer.tiers.length > 0 && (
                     <p className="text-muted text-xs leading-5">
-                      {offer.tiers.map(tier => `${won(tier.minQuantity)}개부터 ${won(tier.price)}원`).join(' · ')}
+                      {offer.tiers
+                        .map(tier => `${won(tier.minQuantity)}개부터 ${won(customerTierPrice(offer, tier, product))}원`)
+                        .join(' · ')}
                     </p>
                   )}
                 </div>

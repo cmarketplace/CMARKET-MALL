@@ -10,7 +10,14 @@ import GradeBadge from "./GradeBadge";
 import Price from "./Price";
 import SocialProofBadge from "./SocialProofBadge";
 import { useShop } from "@/app/providers/ShopProvider";
-import { bandPosition, priceGrade } from "@/lib/offer-pricing";
+import {
+  bandPosition,
+  customerMedianPrice,
+  priceGrade,
+  productCustomerMaxPrice,
+  productCustomerPrice,
+  productPriceNote,
+} from "@/lib/offer-pricing";
 
 interface ProductCardProps {
   product: Product;
@@ -23,14 +30,18 @@ export default function ProductCard({ product }: ProductCardProps) {
   const bookmarked = isBookmarked(product.id);
 
   // 목록 카드의 작은 밴드 — 최저가(점)와 낙찰가 중앙값(선). 기준값이 없으면 안 그린다.
+  // 고객 단가(부가세 포함)와 낙찰가 중앙값(공급가액)을 같은 축에 올려 견준다 — 축이 다르면 등급이 틀어진다.
   const benchmark = product.benchmark ?? null;
-  const grade = priceGrade(product.basePrice, benchmark);
-  const bandRangeOf = benchmark
-    ? {
-        min: Math.min(product.basePrice, benchmark.medianPrice),
-        max: Math.max(product.maxPrice ?? product.basePrice, benchmark.medianPrice),
-      }
-    : null;
+  const price = productCustomerPrice(product);
+  const median = benchmark ? customerMedianPrice(benchmark, product) : null;
+  const grade = priceGrade(price, median !== null && benchmark ? { ...benchmark, medianPrice: median } : null);
+  const bandRangeOf =
+    median !== null
+      ? {
+          min: Math.min(price, median),
+          max: Math.max(productCustomerMaxPrice(product) ?? price, median),
+        }
+      : null;
   const miniRange = bandRangeOf
     ? {
         min: bandRangeOf.min - Math.max((bandRangeOf.max - bandRangeOf.min) * 0.15, bandRangeOf.min * 0.02),
@@ -164,16 +175,16 @@ export default function ProductCard({ product }: ProductCardProps) {
           <div aria-hidden="true" className="bg-bg-secondary relative mt-3 h-1.5 rounded-full">
             <span
               className="bg-primary absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white"
-              style={{ left: `${bandPosition(product.basePrice, miniRange)}%` }}
+              style={{ left: `${bandPosition(price, miniRange)}%` }}
             />
             <span
               className="bg-text absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${bandPosition(benchmark.medianPrice, miniRange)}%` }}
+              style={{ left: `${bandPosition(median ?? 0, miniRange)}%` }}
             />
           </div>
         )}
 
-        <Price price={product.basePrice} className="mt-2.5" />
+        <Price price={price} note={productPriceNote(product)} className="mt-2.5" />
 
         {/*
           여러 곳이 대는 상품이면 지금 값이 «그중 최저가» 라는 사실을 목록에서 알린다.

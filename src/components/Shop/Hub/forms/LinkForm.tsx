@@ -16,6 +16,7 @@ import { extractUrl, LINK_SHOPS, shopOf } from '@/lib/link-shops'
 import type { LinkPreview } from '@/lib/link-preview'
 
 import { Field, inputClass, RequestFormFrame, RequestReceived, useContactDraft, useRequestSubmit } from '../../Requests/RequestKit'
+import { productCustomerPrice, productPriceNote } from '@/lib/offer-pricing'
 
 const won = (n: number) => n.toLocaleString('ko-KR')
 
@@ -226,7 +227,7 @@ export default function LinkForm({
                       {product.name}
                     </Link>
                     <span className="text-text shrink-0 tabular-nums">
-                      {won(product.basePrice)}원<span className="text-muted text-xs"> (부가세 별도)</span>
+                      {won(productCustomerPrice(product))}원<span className="text-muted text-xs"> ({productPriceNote(product)})</span>
                     </span>
                   </li>
                 ))}

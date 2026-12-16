@@ -2,6 +2,7 @@ import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { lineSupply } from '@/lib/cart-amounts'
 import {
   bestOffer,
+  customerUnitPriceAt,
   effectiveOffers,
   findOffer,
   grossUnitPriceAt,
@@ -51,6 +52,14 @@ export interface AssignedLine {
   lineTotal: number
   /** 이 줄에서 가능한 최저 단가. «최저 대비 +N원» 의 기준. */
   cheapestUnitPrice: number
+  /**
+   * 고객에게 보이는 단가(부가세 포함, `customerUnitPriceAt`). 장바구니 줄은 «이 값 × 수량» 을 보인다.
+   * 세모가 과세 줄에 포함가를 실어 보내면 이 값 × 수량의 합이 요약 합계(`calculateCartAmounts`)와 같다.
+   * 몰이 ×1.1 한 값은 표시에만 쓰고 합계에 넣지 않는다 — 합계는 세모 주문서와 같은 `cart-amounts` 하나다.
+   */
+  customerUnitPrice: number
+  /** 이 줄에서 가능한 최저 고객 단가(부가세 포함) */
+  cheapestCustomerUnitPrice: number
 }
 
 export interface SupplierGroup {
@@ -88,6 +97,8 @@ function assignLine(input: CombinationInput, offer: CatalogOffer): AssignedLine 
     // 포함 줄은 포함가 × 수량에서 공급가액을 역산한다(`lineSupply`) — 요약의 공급가액과 같은 축
     lineTotal: lineSupply({ unitPrice, unitGrossPrice, taxFree, quantity: input.quantity }),
     cheapestUnitPrice: unitPriceAt(cheapest, input.quantity),
+    customerUnitPrice: customerUnitPriceAt(offer, input.quantity, input.product),
+    cheapestCustomerUnitPrice: customerUnitPriceAt(cheapest, input.quantity, input.product),
   }
 }
 

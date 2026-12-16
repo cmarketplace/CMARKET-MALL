@@ -135,7 +135,7 @@ export default function CartSummary({
                   </span>
                 </span>
                 <span className="text-muted shrink-0 tabular-nums">
-                  {won(group.supply)}원{group.shippingFee > 0 ? ` +배송 ${won(group.shippingFee)}` : ''}
+                  공급가 {won(group.supply)}원{group.shippingFee > 0 ? ` +배송 ${won(group.shippingFee)}` : ''}
                 </span>
               </li>
             ))}
@@ -144,7 +144,7 @@ export default function CartSummary({
 
         <div className="border-bg space-y-2 border-t border-dashed pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-muted">상품 금액</span>
+            <span className="text-muted">공급가액</span>
             <span className="text-text font-medium tabular-nums">{won(amounts.supply)}원</span>
           </div>
           <div className="flex items-center justify-between">
