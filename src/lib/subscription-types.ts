@@ -2,12 +2,17 @@
  * 정기구독의 모양과 어휘 — **클라이언트에서도 쓸 수 있는 부분**만 모았다(`order-types.ts` 와 같은 분리).
  *
  * 구독의 정본은 세모다(`/external/storefronts/{slug}/subscriptions`). 구독은 «카탈로그 오퍼의 조합을
- * 주기마다 주문» 하는 것이고, 매 주기의 주문은 보통 몰 주문(씨마켓 안전결제 · 포인트)으로 선다 —
- * 대표 결정 D4(2026-09-14): **정기구독은 포인트로 자동 결제.**
+ * 주기마다 주문» 하는 것이고, 매 주기의 주문은 보통 몰 주문으로 선다. 결제는 고객 유형을 따른다
+ * (대표 결정 2026-12-16): **기업·직원은 씨마켓 포인트 자동 결제, 발주기관은 공급사와 직접 거래(후불).**
  *
  * 단가는 세모가 정한다. 화면의 «월 예상» 은 세모가 준 지금 단가로 그린 미리보기이고, 실제 청구는
  * 주기마다 서는 주문이 정한다.
  */
+
+import type { CustomerType, OrderRoute } from '@/lib/order-types'
+
+/** 구독을 무엇으로 내나 — 포인트 자동 결제 / 공급사가 세금계산서로 청구(후불). */
+export type SubscriptionBilling = 'POINT' | 'INVOICE'
 
 export type SubscriptionStatus = 'ACTIVE' | 'PAUSED' | 'CANCELED' | 'PAYMENT_FAILED'
 export type SubscriptionCycleStatus = 'PENDING' | 'ORDERED' | 'FAILED' | 'SKIPPED'
@@ -48,7 +53,7 @@ export interface SubscriptionPlan {
 export interface SubscriptionEstimate {
   cycleSupply: number | null
   cycleVat: number | null
-  /** 한 주기에 포인트로 빠지는 금액(공급가액 + 부가세). */
+  /** 한 주기에 내는 금액(공급가액 + 부가세). */
   cyclePayable: number | null
   monthlySupply: number | null
 }
@@ -73,6 +78,8 @@ export interface SubscriptionShipTo {
 export interface Subscription {
   id: string
   status: SubscriptionStatus
+  /** 다음 주기 주문의 거래 경로. 이 칸이 없는 세모는 모두 포인트로 결제하던 때의 것이다. */
+  route?: OrderRoute
   plan: { key: string; name: string }
   people: number
   frequency: SubscriptionFrequency & { index: number }
@@ -95,7 +102,8 @@ export interface Subscription {
 export interface SubscribeResult {
   subscription: Subscription
   firstCycle: {
-    status: 'ORDERED' | 'FAILED'
+    /** PROCESSING = 결과를 아직 모른다 — 세모가 같은 주문을 다시 확인한다. 다시 신청하면 안 된다. */
+    status: 'ORDERED' | 'FAILED' | 'PROCESSING'
     orderNo: string | null
     failureReason: string | null
     /** 402 = 포인트 부족. */
@@ -105,26 +113,73 @@ export interface SubscribeResult {
 
 export type SubscriptionAction = 'pause' | 'resume' | 'cancel'
 
-export const SUBSCRIPTION_STATUS_LABEL: Record<SubscriptionStatus, string> = {
-  ACTIVE: '결제 중',
-  PAYMENT_FAILED: '결제 실패 · 재시도 예정',
-  PAUSED: '일시정지',
-  CANCELED: '해지됨',
+/** 지금 신청하면 무엇으로 내나. */
+export function subscriptionBillingFor(customerType: CustomerType): SubscriptionBilling {
+  return customerType === 'COMPANY' ? 'POINT' : 'INVOICE'
 }
 
-export const SUBSCRIPTION_STATUS_HINT: Record<SubscriptionStatus, string> = {
-  ACTIVE: '결제일 아침 9시에 씨마켓 포인트로 자동 결제되고, 그 주기의 주문이 섭니다.',
-  PAYMENT_FAILED:
-    '포인트가 부족해 결제하지 못했습니다. 충전해 두시면 내일 아침 9시에 다시 시도합니다(3회 실패 시 일시정지).',
-  PAUSED: '정지 중에는 결제하지 않습니다. 재개하면 지나간 결제일은 건너뛰고 다음 아침에 한 번 결제합니다.',
-  CANCELED: '해지된 구독입니다. 이미 선 주문은 주문 내역에서 그대로 볼 수 있습니다.',
+/** 이미 있는 구독을 무엇으로 내나 — 세모가 준 값만 믿는다. */
+export function subscriptionBillingOf(subscription: Pick<Subscription, 'route'>): SubscriptionBilling {
+  return subscription.route === 'DIRECT' ? 'INVOICE' : 'POINT'
 }
 
-export const CYCLE_STATUS_LABEL: Record<SubscriptionCycleStatus, string> = {
-  PENDING: '결제 예정',
-  ORDERED: '주문 완료',
-  FAILED: '결제 실패',
-  SKIPPED: '건너뜀',
+const CANCELED_HINT = '해지된 구독입니다. 이미 선 주문은 주문 내역에서 그대로 볼 수 있습니다.'
+
+/** 내 구독 화면의 말 — 후불 구독에 «결제», «충전» 이라고 하면 담당자가 할 일을 잘못 안다. */
+export const SUBSCRIPTION_LIST_COPY: Record<
+  SubscriptionBilling,
+  {
+    status: Record<SubscriptionStatus, string>
+    hint: Record<SubscriptionStatus, string>
+    cycleStatus: Record<SubscriptionCycleStatus, string>
+    nextDate: string
+    cycleAmount: string
+    history: string
+    historyEmpty: string
+    historyDate: string
+  }
+> = {
+  POINT: {
+    status: {
+      ACTIVE: '결제 중',
+      PAYMENT_FAILED: '결제 실패 · 재시도 예정',
+      PAUSED: '일시정지',
+      CANCELED: '해지됨',
+    },
+    hint: {
+      ACTIVE: '결제일 아침 9시에 씨마켓 포인트로 자동 결제되고, 그 주기의 주문이 섭니다.',
+      PAYMENT_FAILED:
+        '포인트가 부족해 결제하지 못했습니다. 충전해 두시면 내일 아침 9시에 다시 시도합니다(3회 실패 시 일시정지).',
+      PAUSED: '정지 중에는 결제하지 않습니다. 재개하면 지나간 결제일은 건너뛰고 다음 아침에 한 번 결제합니다.',
+      CANCELED: CANCELED_HINT,
+    },
+    cycleStatus: { PENDING: '결제 예정', ORDERED: '주문 완료', FAILED: '결제 실패', SKIPPED: '건너뜀' },
+    nextDate: '다음 결제일',
+    cycleAmount: '1회 결제 예상(포인트)',
+    history: '결제 기록',
+    historyEmpty: '아직 결제 기록이 없습니다.',
+    historyDate: '결제 예정',
+  },
+  INVOICE: {
+    status: {
+      ACTIVE: '이용 중',
+      PAYMENT_FAILED: '주문 실패 · 재시도 예정',
+      PAUSED: '일시정지',
+      CANCELED: '해지됨',
+    },
+    hint: {
+      ACTIVE: '주문일 아침 9시에 주문이 자동으로 섭니다. 대금은 공급사가 보낸 세금계산서로 내시면 됩니다.',
+      PAYMENT_FAILED: '주문을 넣지 못했습니다. 내일 아침 9시에 다시 시도합니다(3회 실패 시 일시정지).',
+      PAUSED: '정지 중에는 주문하지 않습니다. 재개하면 지나간 주문일은 건너뛰고 다음 아침에 한 번 주문합니다.',
+      CANCELED: CANCELED_HINT,
+    },
+    cycleStatus: { PENDING: '주문 예정', ORDERED: '주문 완료', FAILED: '주문 실패', SKIPPED: '건너뜀' },
+    nextDate: '다음 주문일',
+    cycleAmount: '1회 예상(후불)',
+    history: '주문 기록',
+    historyEmpty: '아직 주문 기록이 없습니다.',
+    historyDate: '주문 예정',
+  },
 }
 
 /**

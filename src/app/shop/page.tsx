@@ -20,7 +20,7 @@ import type { StorefrontOrder } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
 import { getShopMember, payerMissing, semoPayerMemberId } from '@/lib/shop-member'
-import type { SubscriptionPlan } from '@/lib/subscription-types'
+import { subscriptionBillingFor, type SubscriptionPlan } from '@/lib/subscription-types'
 
 // «누가 보는가»(재주문 판)와 D-day 가 요청마다 다르다.
 export const dynamic = 'force-dynamic'
@@ -90,14 +90,14 @@ export default async function ShopHomePage() {
     }
   }
 
-  // 정기구독 상품(세모) + 포인트 잔액 힌트. 실패해도 히어로는 예상 산식으로 뜬다 — 섹션 단위 흡수.
+  // 정기구독 상품(세모) + 포인트 잔액 힌트(포인트로 내는 기업·직원만 — 발주기관 구독은 후불이다). 실패해도 히어로는 예상 산식으로 뜬다 — 섹션 단위 흡수.
   let plans: SubscriptionPlan[] = []
   let pointBalance: number | null = null
   try {
     ;[plans, pointBalance] = await Promise.all([
       semoListSubscriptionPlans(),
       // 직원은 소속 회원의 잔액 — 소속이 없으면 읽을 잔액이 없다(힌트를 접는다).
-      member && !payerMissing(member)
+      member?.customerType === 'COMPANY' && !payerMissing(member)
         ? semoPointBalance(member.memberKey, semoPayerMemberId(member))
         : Promise.resolve(null),
     ])
@@ -131,7 +131,12 @@ export default async function ShopHomePage() {
           </div>
         )}
 
-        <SubscriptionHero loggedIn={Boolean(member)} plans={plans} pointBalance={pointBalance} />
+        <SubscriptionHero
+          loggedIn={Boolean(member)}
+          billing={member ? subscriptionBillingFor(member.customerType) : null}
+          plans={plans}
+          pointBalance={pointBalance}
+        />
 
         {feedFailed ? (
           <p role="alert" className="rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-6 text-[#B3261E]">

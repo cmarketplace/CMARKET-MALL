@@ -73,7 +73,7 @@ export async function semoListSubscriptionPlans(): Promise<SubscriptionPlan[]> {
 }
 
 /**
- * 포인트 잔액 힌트 — 결제수단 조회(`payment-options`)의 포인트 합만 뽑는다. 결제창 전체는 S6 몫이라
+ * 포인트 잔액 힌트(포인트로 내는 기업·직원 구독만) — 결제수단 조회(`payment-options`)의 포인트 합만 뽑는다. 결제창 전체는 S6 몫이라
  * 여기서는 «구독 첫 결제가 들어갈 만큼 있는가» 만 본다. 못 읽으면 null(화면은 힌트를 접는다).
  * 직원은 소속 회원의 잔액이다(`payerMemberId`, 회원은 null).
  */
