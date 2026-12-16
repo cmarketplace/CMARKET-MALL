@@ -99,8 +99,8 @@ export function customerUnitPriceAt(
   product?: Pick<Product, 'taxCategory'>,
 ): number {
   const unitPrice = unitPriceAt(offer, quantity)
-  const taxFree = isTaxFree(offer, product)
-  // 면세 판단은 장바구니 합계(`cart-combination` → `calculateCartAmounts`)와 같은 `isTaxFree` 하나다 —
+  const taxFree = isTaxFree(offer, product, quantity)
+  // 면세 판단은 장바구니 합계(`cart-combination` → `calculateCartAmounts`)와 같은 `isTaxFree`(수량 포함) 하나다 —
   // 링크 상품이라도 면세면 부가세를 더하지 않는다(단가와 합계가 갈리지 않게).
   if (offer.link) return offer.link.includeVat || taxFree ? unitPrice : unitPrice + vatFromSupply(unitPrice)
   return customerUnitPrice({ unitPrice, unitGrossPrice: grossUnitPriceAt(offer, quantity), taxFree })
@@ -121,7 +121,11 @@ export function customerTierPrice(
   tier: CatalogOffer['tiers'][number],
   product?: Pick<Product, 'taxCategory'>,
 ): number {
-  return customerUnitPrice({ unitPrice: tier.price, unitGrossPrice: tier.grossPrice, taxFree: isTaxFree(offer, product) })
+  return customerUnitPrice({
+    unitPrice: tier.price,
+    unitGrossPrice: tier.grossPrice,
+    taxFree: isTaxFree(offer, product, tier.minQuantity),
+  })
 }
 
 /** 목록 상품의 대표 단가(최저가 오퍼)를 고객 단가로 */
