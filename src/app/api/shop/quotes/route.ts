@@ -11,7 +11,7 @@ import {
 import { createQuote, listQuotes } from '@/lib/quotes'
 import type { QuoteLine } from '@/lib/quote-types'
 import { getShopMember } from '@/lib/shop-member'
-import type { OrderRoute } from '@/lib/order-types'
+import { orderRouteFor } from '@/lib/order-types'
 
 /**
  * 견적서 발급 — «견적서 먼저, 주문은 결재 후».
@@ -30,7 +30,6 @@ const MAX_LINES = 200
 
 interface CartQuoteBody {
   kind?: 'CART'
-  route?: unknown
   mode?: unknown
   items?: unknown
 }
@@ -40,10 +39,6 @@ interface SubscriptionQuoteBody {
   planKey?: unknown
   people?: unknown
   frequencyIndex?: unknown
-}
-
-function parseRoute(raw: unknown): OrderRoute | null {
-  return raw === 'SAFE' || raw === 'DIRECT' ? raw : null
 }
 
 function parseMode(raw: unknown): CombinationMode {
@@ -156,7 +151,8 @@ export async function POST(request: Request) {
     const quote = await createQuote({
       memberId: member.memberKey,
       kind: 'CART',
-      route: isCompany ? 'SAFE' : parseRoute(body.route),
+      // 경로는 고객 유형이 정한다 — 주문과 같은 값이라 견적서의 계약 상대가 주문과 어긋나지 않는다.
+      route: orderRouteFor(member.customerType),
       lines,
       shipping: result.shipping,
       subscription: null,

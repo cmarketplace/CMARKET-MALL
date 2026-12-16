@@ -114,7 +114,7 @@ export default function OfferTable({
                   {selectable && (
                     <td className="py-3 whitespace-nowrap">
                       <span className="text-muted text-xs">
-                        {offer.directPurchase ? '안전결제 · 직접 구매' : '안전결제만'}
+                        {offer.directPurchase ? '직접 계약 · 후불' : '직접 계약 불가'}
                       </span>
                     </td>
                   )}

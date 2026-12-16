@@ -64,7 +64,7 @@ export function viewerTierOf(
 /**
  * 고객 유형 — «어떻게 살 수 있는가» 의 축. 세모 `open-mall-order-terms` 와 같은 판정이다.
  *
- *   BUYER     발주기관(INSTITUTION). 경로 2개(안전결제·직접 구매) · 후불 포함 · 업체 조합 선택.
+ *   BUYER     발주기관(INSTITUTION). 공급사와 직접 계약 · 공급사별 후불(2026-12-16) · 업체 조합 선택.
  *   SUPPLIER  공급기업(COMPANY). 안전결제만 · 카드·포인트 선불만 · 업체 선택 없음(세모가 최저가로 확정).
  *   EMPLOYEE  공급기업(COMPANY) — 2026-09-16 대표 결정 «씨마켓 직원 계정도 주문할 수 있어야 함. 다만 기관이
  *             아니기 때문에 기업과 같이 선불만 가능.» 보기(`viewerTierOf`)는 그대로 두고 주문만 기업 규칙이다.

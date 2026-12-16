@@ -10,7 +10,7 @@ import {
   semoPayerMemberId,
 } from '@/lib/shop-member'
 import {
-  allowedPaymentMethods,
+  orderRouteFor,
   type CustomerType,
   type OrderPaymentInput,
   type OrderRoute,
@@ -38,7 +38,7 @@ export const maxDuration = 60
  *   3) **금액** — 스텁 단계에서는 화면 스냅샷 단가·배송비를 받아 서버가 합산하고,
  *      세모 연동 후에는 단가 자체를 받지 않는다(카탈로그·견적서가 재확정).
  *   4) **경로·결제수단** — 세모 규칙(`order-types.ts` `allowedPaymentMethods`)을 여기서
- *      먼저 거른다. 공급기업은 안전결제 + 카드·포인트 선불만, 직접 구매는 후불만. 서버(세모)가
+ *      먼저 거른다. 공급기업은 안전결제 + 카드·포인트 선불만, 발주기관은 직접 구매 + 후불만. 서버(세모)가
  *      최종 판정이지만, 여기서 같은 문구로 400 을 내면 «화면은 막았는데 API 는 통과» 가 없다.
  *   5) **카드 결제 입력** — 결제창에서 고른 씨마켓 저장카드 id(+잠금 카드면 비밀번호 6자리).
  *      몰은 저장·로그하지 않고 세모로 넘긴다.
@@ -116,10 +116,6 @@ function parseShipTo(raw: unknown): OrderShipTo | string {
   return shipToProblem(shipTo) ?? shipTo
 }
 
-function parseRoute(raw: unknown): OrderRoute {
-  return raw === 'DIRECT' ? 'DIRECT' : 'SAFE'
-}
-
 function parsePaymentMethod(raw: unknown): PaymentMethod | null {
   return raw === 'CARD' || raw === 'POINT' || raw === 'TAX_INVOICE' ? raw : null
 }
@@ -136,20 +132,20 @@ function parsePayment(raw: unknown): OrderPaymentInput | null | string {
 }
 
 /**
- * 세모 `resolveOpenMallOrderTerms` 와 같은 표로 경로·결제수단을 확정한다.
- * 규칙 밖의 조합은 세모가 내는 것과 같은 문구로 400 — 화면이 오래된 탭이어도 말이 같다.
+ * 경로·결제수단을 확정한다. 경로는 고객 유형이 정하고, 다른 경로를 보낸 요청(오래 열어 둔 화면)은 400 이다 —
+ * 조용히 바꿔 받으면 손님이 본 계약 상대와 다른 주문이 선다.
  */
 function resolveTerms(
   customerType: CustomerType,
   rawRoute: unknown,
   rawMethod: unknown,
 ): { route: OrderRoute; paymentMethod: PaymentMethod } | string {
-  const requestedRoute = parseRoute(rawRoute)
+  const route = orderRouteFor(customerType)
   const requested = parsePaymentMethod(rawMethod)
 
   if (customerType === 'COMPANY') {
-    if (requestedRoute !== 'SAFE') {
-      return '공급기업·씨마켓 직원 주문은 씨마켓 구매대행(안전결제)으로만 받습니다 — 직접구매는 발주기관만 고를 수 있습니다.'
+    if (rawRoute === 'DIRECT') {
+      return '공급기업·씨마켓 직원 주문은 씨마켓 구매대행(안전결제)으로만 받습니다 — 직접구매는 발주기관만 할 수 있습니다.'
     }
     if (requested !== 'CARD' && requested !== 'POINT') {
       return '공급기업·씨마켓 직원 주문은 카드 또는 포인트 선불로만 결제할 수 있습니다(후불 불가).'
@@ -157,22 +153,13 @@ function resolveTerms(
     if (pointChargeEnabled() && requested === 'CARD') {
       return '기업 주문은 포인트로 결제합니다. 화면을 새로고침한 뒤 카드로 포인트를 충전해 주세요.'
     }
-    return { route: 'SAFE', paymentMethod: requested }
+    return { route, paymentMethod: requested }
   }
 
-  if (requestedRoute === 'DIRECT') {
-    if (requested && requested !== 'TAX_INVOICE') {
-      return '직접구매는 공급사별 세금계산서 후불입니다 — 카드·포인트 결제는 안전결제에서 고르세요.'
-    }
-    return { route: 'DIRECT', paymentMethod: 'TAX_INVOICE' }
+  if (rawRoute !== 'DIRECT' || (requested && requested !== 'TAX_INVOICE')) {
+    return '발주기관 주문은 공급사와 직접 계약하고 공급사에 후불로 결제합니다. 화면을 새로고침한 뒤 다시 주문해 주세요.'
   }
-
-  // 발주기관이 결제수단을 안 보내면 후불 — 기관 구매의 기본값이자 화면의 기본 선택.
-  const paymentMethod = requested ?? 'TAX_INVOICE'
-  if (!allowedPaymentMethods(customerType, 'SAFE').includes(paymentMethod)) {
-    return '고를 수 없는 결제수단입니다.'
-  }
-  return { route: 'SAFE', paymentMethod }
+  return { route, paymentMethod: 'TAX_INVOICE' }
 }
 
 export async function POST(request: Request) {

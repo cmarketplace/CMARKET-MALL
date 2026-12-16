@@ -184,9 +184,9 @@ export default function ProductPurchase({
                       신뢰 {chosen.trustScore}
                     </span>
                   )}
-                  {canChooseSupplier && (
+                  {canChooseSupplier && !chosen.directPurchase && (
                     <span className="bg-white text-muted rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                      {chosen.directPurchase ? "직접 구매 가능" : "안전결제 전용"}
+                      직접 계약 불가
                     </span>
                   )}
                 </p>
@@ -269,7 +269,7 @@ export default function ProductPurchase({
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#D7F2E9] text-[#12AD80]">
             <DetailStatusIcon variant="delivery" className="h-5 w-5" />
           </span>
-          <span className="text-sm font-semibold text-text">안전결제 시 씨마켓이 교환·반품 책임</span>
+          <span className="text-sm font-semibold text-text">{canChooseSupplier ? "교환·반품은 공급사와 직접 처리" : "안전결제 시 씨마켓이 교환·반품 책임"}</span>
         </div>
         <div className="flex items-center gap-3 rounded-xl bg-[#F7F3FD] px-4 py-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EADFFD] text-[#8E62E8]">
