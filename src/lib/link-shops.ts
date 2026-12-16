@@ -39,5 +39,5 @@ export function shopOf(rawUrl: string): LinkShop | null {
 /** 사람이 붙여 넣은 글에서 첫 http(s) 주소만 뽑는다(«[쿠팡] 상품명 https://…» 같은 공유 문구). */
 export function extractUrl(text: string): string | null {
   const match = text.match(/https?:\/\/[^\s<>"']+/i)
-  return match ? match[0].slice(0, 1000) : null
+  return match ? match[0].slice(0, 2000) : null
 }
