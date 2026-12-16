@@ -48,7 +48,7 @@ export function grossUnitPriceAt(offer: CatalogOffer, quantity: number): number 
 /**
  * 수량 `quantity` 에서 적용되는 구간(없으면 null = 기본 단가). 공급가는 `unitPriceAt` 과 같은 값이다.
  *
- * 공급가가 같은 구간이 뒤에 또 있으면 **뒤 구간**을 고른다 — 공사 계정용 익명 오퍼(`viewer-mask.ts`)는
+ * 공급가가 같은 구간이 뒤에 또 있으면 **뒤 구간**을 고른다 — 공급사 계정용 익명 오퍼(`viewer-mask.ts`)는
  * 공급가가 같아도 이긴 업체가 바뀌면 포함가·과세 구분이 다른 구간을 싣는다. 세모 피드는 구간을 싣지 않으므로
  * (원천 없음) 일반 오퍼에는 영향이 없다.
  */
