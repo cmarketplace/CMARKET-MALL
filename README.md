@@ -318,11 +318,10 @@ SSO 키가 없는 동안은 `.env.local` 의 `SHOP_DEMO_MEMBER` 로 데모 신�
 | 연계구매(기업) | — | `/shop/request?type=social` |
 | 절감액 계산 | — | `/shop/savings` (엑셀 붙여 넣기) |
 
-**요청의 정본은 세모다** — `/external/storefronts/{slug}/requests`(접수·목록·취소·집계). 세모 쪽 구현은
-SEMO_MVP `feat/mall-requests`(마이그레이션 `20260919100000_storefront_requests.sql`, 어드민 쇼핑몰 상세
-«손님 요청» 탭, 접수 알림 메일 `STOREFRONT_REQUEST_NOTIFY_EMAIL`). 칸 검증은 몰이 한다
-(`src/lib/request-validate.ts`) — 세모는 `details` 를 해석하지 않는다. 세모 키가 없으면
-`var/mall-requests-stub.json` 에 남고 화면이 «전달되지 않습니다» 를 적는다. 담당자는 `/shop/requests` 에서
+**요청의 정본은 세모다** — `/external/storefronts/{slug}/requests`(접수·목록·취소·집계). 번호·상태·견적 번호·회신을
+세모가 맡고, 담당자는 세모 관리자 «쇼핑몰 > 견적·공동구매 요청» 에서 처리한다. 견적서는 담당자가 손님에게 직접 보낸다.
+칸 검증은 몰이 한다(`src/lib/request-validate.ts`) — 세모는 `details` 를 해석하지 않는다. 세모 키가 없으면
+`var/mall-requests-stub.json` 에 남고 화면이 «전달되지 않습니다» 를 적는다. 손님은 `/shop/requests` 에서
 진행 상황·견적서 번호·회신을 본다.
 
 ## 아직 없는 것
