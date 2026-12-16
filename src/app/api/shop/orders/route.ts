@@ -71,6 +71,8 @@ function parseLines(raw: unknown): StubOrderLine[] | null {
       unit?: unknown
       quantity?: unknown
       unitPrice?: unknown
+      unitGrossPrice?: unknown
+      taxFree?: unknown
       offerId?: unknown
       supplierName?: unknown
     }
@@ -91,6 +93,12 @@ function parseLines(raw: unknown): StubOrderLine[] | null {
       unit: typeof line.unit === 'string' && line.unit ? line.unit : null,
       quantity,
       unitPrice,
+      // 스텁만 쓴다(세모 모드는 세모가 카탈로그로 재확정). 정수가 아니면 «없음» 으로 공급가액 계산.
+      unitGrossPrice:
+        typeof line.unitGrossPrice === 'number' && Number.isSafeInteger(line.unitGrossPrice) && line.unitGrossPrice >= 0
+          ? line.unitGrossPrice
+          : null,
+      taxFree: line.taxFree === true,
       offerId: typeof line.offerId === 'string' && line.offerId ? line.offerId : null,
       supplierName:
         typeof line.supplierName === 'string' && line.supplierName ? line.supplierName : null,

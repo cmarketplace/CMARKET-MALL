@@ -23,6 +23,10 @@ export interface QuoteLine {
   unit: string | null
   quantity: number
   unitPrice: number
+  /** 부가세 포함 단가(세모 `grossPrice`). 있으면 합계를 이 값으로 계산한다. 선택 — 옛 줄에는 없다 */
+  unitGrossPrice?: number | null
+  /** 면세·영세 줄 — 부가세 0. 선택 — 옛 줄에는 없다 */
+  taxFree?: boolean
   offerId: string | null
   supplierName: string | null
 }

@@ -6,6 +6,7 @@ import type {
   CatalogOffer,
   MarketBenchmark,
   Product,
+  TaxCategory,
 } from "@/components/Shop/product.data";
 
 /**
@@ -61,6 +62,13 @@ interface StorefrontItem {
   maxPrice?: number | null;
   /** 표시가의 부가세 축(EXCLUSIVE=공급가액) */
   taxType?: string | null;
+  /** 과세 구분(TAXABLE·EXEMPT·ZERO_RATED). 없으면 세모 주문처럼 과세로 본다 */
+  taxCategory?: string | null;
+  /**
+   * 업체가 정한 부가세 포함 단가(정수). 있으면 장바구니 합계를 이 값으로 계산한다 — `price` 는 이 값을
+   * 1.1 로 나눠 반올림한 표시값이다. 세모가 붙여 주기 전에는 없다.
+   */
+  grossPrice?: number | null;
   /** 시장 기준값(낙찰가 중앙값). 세모 가격밴드가 채워 주기 전에는 없다. */
   benchmark?: {
     medianPrice?: number | null;
@@ -85,12 +93,15 @@ interface StorefrontItem {
 interface StorefrontOfferRow {
   offerId: string;
   price: number;
+  /** `StorefrontItem.grossPrice` 와 같은 뜻 — 이 오퍼의 부가세 포함 단가 */
+  grossPrice?: number | null;
+  taxCategory?: string | null;
   priceRank: number;
   supplierId?: string | null;
   supplierName?: string | null;
   leadDays?: number | null;
   minQuantity?: number | null;
-  tiers?: Array<{ minQuantity: number; price: number }> | null;
+  tiers?: Array<{ minQuantity: number; price: number; grossPrice?: number | null }> | null;
   trend?: number[] | null;
   trustScore?: number | null;
   recentAwards?: number | null;
@@ -107,10 +118,23 @@ const strings = (values: unknown): string[] =>
 const num = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
+/** 원 단위 정수 포함가만 받는다. 소수·음수·문자는 «없음» — 그때는 공급가액으로 계산한다. */
+const grossOf = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+/**
+ * 과세 구분. 세모 주문 계산(`toTaxCategory`)과 같게 EXEMPT·ZERO_RATED 가 아니면 모두 과세다 —
+ * 값이 비어 있는 줄을 몰만 면세로 보면 장바구니와 주문서 금액이 갈린다.
+ */
+const taxCategoryOf = (value: unknown): TaxCategory =>
+  value === "EXEMPT" || value === "ZERO_RATED" ? value : "TAXABLE";
+
 function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
   return {
     offerId: row.offerId,
     price: Number(row.price) || 0,
+    grossPrice: grossOf(row.grossPrice),
+    taxCategory: taxCategoryOf(row.taxCategory),
     priceRank: Number(row.priceRank) || 1,
     supplierId: row.supplierId?.trim() || null,
     supplierName: row.supplierName?.trim() || null,
@@ -118,6 +142,7 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
     minQuantity: num(row.minQuantity),
     tiers: (row.tiers ?? [])
       .filter(tier => num(tier.minQuantity) !== null && num(tier.price) !== null)
+      .map(tier => ({ minQuantity: tier.minQuantity, price: tier.price, grossPrice: grossOf(tier.grossPrice) }))
       .sort((a, b) => a.minQuantity - b.minQuantity),
     trend: (row.trend ?? []).filter((value): value is number => num(value) !== null),
     trustScore: num(row.trustScore),
@@ -174,6 +199,8 @@ function toProduct(row: StorefrontItem): Product {
     codeLabel: isCas ? "CAS" : "",
     code,
     basePrice: Number(row.price) || 0,
+    grossPrice: grossOf(row.grossPrice),
+    taxCategory: taxCategoryOf(row.taxCategory),
     // 피드가 준 실제 상품 사진을 쓰고, 없거나 못 믿을 값이면 분류 대표 이미지 →
     // 대분류 그림 → «사진 준비 중» 순으로 떨어진다(`product-image.ts`).
     img: productImage(row),

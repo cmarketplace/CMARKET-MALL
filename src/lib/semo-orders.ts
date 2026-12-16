@@ -109,6 +109,9 @@ interface SemoOrderPayload {
     unit: string | null
     quantity: number
     salePrice: number
+    /** salePrice 의 축 — INCLUSIVE 면 부가세 포함가다 */
+    priceTaxType?: string | null
+    taxCategory?: string | null
     /** 세모 어휘. 몰 안에서는 `offerId` 다. */
     offeringId?: string | null
     supplierName?: string | null
@@ -124,6 +127,8 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
     unit: item.unit,
     quantity: item.quantity,
     unitPrice: item.salePrice,
+    priceIncludesVat: item.priceTaxType === 'INCLUSIVE',
+    taxFree: item.taxCategory === 'EXEMPT' || item.taxCategory === 'ZERO_RATED',
     offerId: item.offeringId ?? null,
     supplierName: item.supplierName ?? null,
   }))

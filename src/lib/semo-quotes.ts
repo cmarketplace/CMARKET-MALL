@@ -1,3 +1,4 @@
+import { supplyFromGross } from '@/lib/cart-amounts'
 import type { OrderRoute } from '@/lib/order-types'
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
 import type {
@@ -77,6 +78,9 @@ interface SemoQuotePayload {
     quantity: number
     unitPrice: number
     supplierName: string | null
+    /** unitPrice 의 축 — INCLUSIVE 면 부가세 포함가다(세모 견적 줄 스냅샷) */
+    priceTaxType?: string | null
+    taxCategory?: string | null
   }[]
   supply: number
   shipping: number
@@ -101,7 +105,12 @@ function toMallQuote(quote: SemoQuotePayload): StorefrontQuote {
       spec: line.spec,
       unit: line.unit,
       quantity: line.quantity,
-      unitPrice: line.unitPrice,
+      // 몰의 `unitPrice` 는 공급가액 축이다. 세모가 포함가로 잠근 줄은 포함가를 `unitGrossPrice` 로 두고
+      // 표시용 공급가액 단가를 역산한다 — 합계는 포함가로 계산하므로(`cart-amounts.ts`) 견적서 합계와 같다.
+      ...(line.priceTaxType === 'INCLUSIVE'
+        ? { unitPrice: supplyFromGross(line.unitPrice), unitGrossPrice: line.unitPrice }
+        : { unitPrice: line.unitPrice, unitGrossPrice: null }),
+      taxFree: line.taxCategory === 'EXEMPT' || line.taxCategory === 'ZERO_RATED',
       offerId: line.offerId,
       supplierName: line.supplierName,
     })),

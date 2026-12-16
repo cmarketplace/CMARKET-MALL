@@ -31,6 +31,33 @@ export function unitPriceAt(offer: CatalogOffer, quantity: number): number {
 }
 
 /**
+ * 수량 `quantity` 에서 이 오퍼의 **부가세 포함 단가**(세모 `grossPrice`). 모르면 null —
+ * 그때 장바구니는 `unitPriceAt`(공급가액)으로 계산한다.
+ *
+ * `unitPriceAt` 이 고른 값과 같은 칸의 포함가만 돌려준다. 구간 단가가 적용됐는데 그 구간의 포함가가
+ * 없으면 null 이다 — 기본 단가의 포함가를 섞으면 구간 할인 없이 청구된다.
+ * 링크 상품은 심부름값을 수량으로 다시 나누는 값이라 포함가가 없다.
+ */
+export function grossUnitPriceAt(offer: CatalogOffer, quantity: number): number | null {
+  if (offer.link) return null
+  let price = offer.price
+  let gross: number | null = offer.grossPrice ?? null
+  for (const tier of offer.tiers) {
+    if (quantity >= tier.minQuantity && tier.price < price) {
+      price = tier.price
+      gross = tier.grossPrice ?? null
+    }
+  }
+  return gross
+}
+
+/** 이 오퍼(없으면 상품)가 면세·영세인가. 값이 없으면 과세 — 세모 주문 계산과 같다. */
+export function isTaxFree(offer: CatalogOffer, product?: Pick<Product, 'taxCategory'>): boolean {
+  const category = offer.taxCategory ?? product?.taxCategory ?? null
+  return category === 'EXEMPT' || category === 'ZERO_RATED'
+}
+
+/**
  * 수량 기준으로 싼 순서. 동점은 세모가 준 `priceRank` 로 가른다 —
  * 세모 자동매칭(`storefront_catalog` 뷰: price asc, offering_id)과 같은 결정 규칙이라
  * 몰이 «이 업체» 라고 보여 준 것과 세모가 실제로 잡는 업체가 어긋나지 않는다.
@@ -66,6 +93,8 @@ export function effectiveOffers(product: Product): CatalogOffer[] {
     {
       offerId: `base:${product.id}`,
       price: product.basePrice,
+      grossPrice: product.grossPrice ?? null,
+      taxCategory: product.taxCategory ?? null,
       priceRank: 1,
       supplierId: null,
       supplierName: null,

@@ -149,6 +149,8 @@ export async function POST(request: Request) {
       unit: line.product.unit || null,
       quantity: line.quantity,
       unitPrice: line.unitPrice,
+      unitGrossPrice: line.unitGrossPrice,
+      taxFree: line.taxFree,
       offerId: line.offer.offerId,
       supplierName: line.offer.supplierName,
     }))

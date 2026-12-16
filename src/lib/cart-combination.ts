@@ -3,6 +3,8 @@ import {
   bestOffer,
   effectiveOffers,
   findOffer,
+  grossUnitPriceAt,
+  isTaxFree,
   supplierKey,
   supplierLabel,
   unitPriceAt,
@@ -40,6 +42,11 @@ export interface AssignedLine {
   quantity: number
   offer: CatalogOffer
   unitPrice: number
+  /** 부가세 포함 단가(세모 `grossPrice`). 있으면 합계를 이 값으로 계산한다(`cart-amounts.ts`). */
+  unitGrossPrice: number | null
+  /** 면세·영세 줄 — 부가세 0 */
+  taxFree: boolean
+  /** 공급가액 단가 × 수량. 업체별 배송비 면제 기준·절감액 비교에 쓴다. */
   lineTotal: number
   /** 이 줄에서 가능한 최저 단가. «최저 대비 +N원» 의 기준. */
   cheapestUnitPrice: number
@@ -73,6 +80,8 @@ function assignLine(input: CombinationInput, offer: CatalogOffer): AssignedLine 
     quantity: input.quantity,
     offer,
     unitPrice,
+    unitGrossPrice: grossUnitPriceAt(offer, input.quantity),
+    taxFree: isTaxFree(offer, input.product),
     lineTotal: unitPrice * input.quantity,
     cheapestUnitPrice: unitPriceAt(cheapest, input.quantity),
   }

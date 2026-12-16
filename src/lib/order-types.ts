@@ -112,8 +112,15 @@ export interface OrderItem {
   spec: string | null;
   unit: string | null;
   quantity: number;
-  /** 공급가액 단가. 이 몰의 표시가는 부가세 별도다(`cart-amounts.ts`). */
+  /**
+   * 주문서의 단가. 보통 공급가액(부가세 별도)이고, `priceIncludesVat` 이면 업체가 정한 부가세 포함가다 —
+   * 세모가 그 줄을 포함가로 계산했을 때(`priceTaxType` INCLUSIVE). 화면은 그 표시를 붙여 그린다.
+   */
   unitPrice: number;
+  /** 단가가 부가세 포함가인가. 선택 — 옛 주문·스텁은 없다(= 별도). */
+  priceIncludesVat?: boolean;
+  /** 면세·영세 줄. 선택 — 옛 주문은 없다. */
+  taxFree?: boolean;
   /** 세모가 확정한 오퍼(세모 어휘로는 offeringId). 옛 주문은 null. */
   offerId: string | null;
   supplierName: string | null;

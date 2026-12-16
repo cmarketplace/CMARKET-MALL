@@ -193,6 +193,10 @@ export interface StubOrderLine {
   quantity: number
   /** 공급가액 단가 — 스텁은 화면 스냅샷을 믿는다. 세모 연동 시 카탈로그가 재확정한다. */
   unitPrice: number
+  /** 부가세 포함 단가(세모 `grossPrice`). 있으면 합계를 이 값으로 계산한다. 선택 — 옛 줄에는 없다 */
+  unitGrossPrice?: number | null
+  /** 면세·영세 줄 — 부가세 0. 선택 — 옛 줄에는 없다 */
+  taxFree?: boolean
   offerId: string | null
   supplierName: string | null
 }
@@ -240,7 +244,12 @@ export function stubPlaceOrder(input: {
   }
 
   const amounts = calculateCartAmounts(
-    input.lines.map(line => ({ unitPrice: line.unitPrice, quantity: line.quantity })),
+    input.lines.map(line => ({
+      unitPrice: line.unitPrice,
+      unitGrossPrice: line.unitGrossPrice,
+      taxFree: line.taxFree,
+      quantity: line.quantity,
+    })),
     { shipping: input.shipping },
   )
 

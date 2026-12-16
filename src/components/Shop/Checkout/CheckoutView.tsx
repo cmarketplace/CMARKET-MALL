@@ -124,13 +124,23 @@ export default function CheckoutView({
     ? quoteMatchesLines(activeQuote, lines.map(toOrderLine), { ignoreOffers: isCompany })
     : false
   const quoteUsable = activeQuote ? isQuoteValid(activeQuote) && quoteMatches : false
-  const lockedPrices = new Map(
-    quoteUsable && activeQuote ? activeQuote.lines.map(line => [line.itemId, line.unitPrice] as const) : [],
+  const lockedLines = new Map(
+    quoteUsable && activeQuote ? activeQuote.lines.map(line => [line.itemId, line] as const) : [],
   )
-  const unitPriceOf = (line: (typeof lines)[number]) => lockedPrices.get(line.product.id) ?? line.unitPrice
+  const unitPriceOf = (line: (typeof lines)[number]) => lockedLines.get(line.product.id)?.unitPrice ?? line.unitPrice
+  // 견적 단가로 잠근 줄은 포함가도 견적서 것을 쓴다 — 지금 카탈로그 포함가를 섞으면 견적서 합계와 갈린다.
+  const grossOf = (line: (typeof lines)[number]) => {
+    const locked = lockedLines.get(line.product.id)
+    return locked ? (locked.unitGrossPrice ?? null) : line.unitGrossPrice
+  }
 
   const amounts = calculateCartAmounts(
-    lines.map(line => ({ unitPrice: unitPriceOf(line), quantity: line.quantity })),
+    lines.map(line => ({
+      unitPrice: unitPriceOf(line),
+      unitGrossPrice: grossOf(line),
+      taxFree: line.taxFree,
+      quantity: line.quantity,
+    })),
     { shipping: result.shipping },
   )
 
