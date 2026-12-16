@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
 import type { Product } from "../product.data";
@@ -47,7 +46,7 @@ export default function ProductDetailTabs({
     const updateActiveSection = () => {
       if (window.location.pathname !== detailPathname) return;
 
-      const activationLine = 160;
+      const activationLine = 176;
       let currentSection = sections[0].id;
       let closestDistance = Number.POSITIVE_INFINITY;
 
@@ -61,6 +60,11 @@ export default function ProductDetailTabs({
           currentSection = section.id;
         }
       });
+
+      // 페이지 끝까지 내렸으면 마지막 칸이다 — 아래가 짧으면 마지막 제목이 기준선까지 올라오지 못한다.
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        currentSection = sections[sections.length - 1].id;
+      }
 
       setActiveSection(previous => (previous === currentSection ? previous : currentSection));
       const nextHash = `#${currentSection}`;
@@ -98,7 +102,8 @@ export default function ProductDetailTabs({
         aria-label="상품 상세 바로가기"
         // 좁은 화면에서 탭이 넘치면 밀어서 볼 수 있어야 하므로 overflow-x-auto 는
         // 남기되, 막대 3개짜리 내비에 스크롤바가 그려지는 건 군더더기라 감춘다.
-        className="sticky top-16 z-40 flex overflow-x-auto border-b border-bg bg-white/95 text-center text-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // 상단 메뉴(로고 줄 + 메뉴 줄)의 높이만큼 내려 붙인다 — 로고 줄 높이(top-16)로 두면 메뉴 줄에 가려진다.
+        className="sticky top-[105px] z-40 flex overflow-x-auto border-b border-bg bg-white/95 text-center text-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:top-[113px]"
       >
         {sections.map(section => (
           <button
@@ -136,7 +141,7 @@ export default function ProductDetailTabs({
           <section
             id="specifications"
             aria-labelledby="specifications-heading"
-            style={{ scrollMarginTop: "10rem" }}
+            style={{ scrollMarginTop: "11rem" }}
           >
             <h2 id="specifications-heading" className="text-xl font-semibold text-text">
               상품 규격
@@ -149,7 +154,7 @@ export default function ProductDetailTabs({
               <table className="w-full table-fixed text-sm sm:min-w-[480px]">
                 <thead className="bg-light-soft text-left text-muted">
                   <tr>
-                    <th scope="col" className="w-1/3 px-5 py-3 font-medium sm:w-2/5">
+                    <th scope="col" className="w-1/3 px-5 py-3 font-medium sm:w-52">
                       항목
                     </th>
                     <th scope="col" className="px-5 py-3 font-medium">
@@ -180,14 +185,14 @@ export default function ProductDetailTabs({
         <section
           id="overview"
           aria-labelledby="overview-heading"
-          style={{ scrollMarginTop: "10rem" }}
+          style={{ scrollMarginTop: "11rem" }}
           className={hasSpecifications ? "mt-14" : undefined}
         >
           <div>
-            <h2 id="overview-heading" className="rounded-xl bg-light-soft px-5 py-4 text-xl font-semibold text-text">
+            <h2 id="overview-heading" className="text-xl font-semibold text-text">
               상품 설명
             </h2>
-            <p className="mt-5 text-sm leading-7 text-muted">{product.desc}</p>
+            {product.desc && <p className="mt-5 text-sm leading-7 text-muted">{product.desc}</p>}
             <ul className="mt-6 space-y-3">
               {product.features.map(feature => (
                 <li key={feature} className="flex items-center gap-3 text-sm text-text">
@@ -196,29 +201,12 @@ export default function ProductDetailTabs({
               ))}
             </ul>
           </div>
-
-          <div className="mt-8 space-y-4">
-            {[0, 1, 2].map(index => (
-              <div
-                key={index}
-                className="relative aspect-[16/9] w-full overflow-hidden bg-light-soft"
-              >
-                <Image
-                  src={product.img}
-                  alt={`${product.name} 상세 ${index + 1}`}
-                  fill
-                  sizes="(max-width: 1256px) 100vw, 1136px"
-                  className="object-cover"
-                />
-              </div>
-            ))}
-          </div>
         </section>
 
         <section
           id="delivery"
           aria-labelledby="delivery-heading"
-          style={{ scrollMarginTop: "10rem" }}
+          style={{ scrollMarginTop: "11rem" }}
           className="mt-14"
         >
           <h2 id="delivery-heading" className="text-xl font-semibold text-text">
@@ -244,7 +232,7 @@ export default function ProductDetailTabs({
           <section
             id="reviews"
             aria-labelledby="reviews-heading"
-            style={{ scrollMarginTop: "10rem" }}
+            style={{ scrollMarginTop: "11rem" }}
             className="mt-14"
           >
             <h2 id="reviews-heading" className="text-xl font-semibold text-text">

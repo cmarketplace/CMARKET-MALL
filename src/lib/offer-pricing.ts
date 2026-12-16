@@ -111,10 +111,13 @@ export function priceGrade(unitPrice: number, benchmark: MarketBenchmark | null 
   return 'C'
 }
 
-export const GRADE_COPY: Record<PriceGrade, { short: string; long: string }> = {
+/**
+ * 배지에 적는 말. C(낙찰가보다 비쌈)에는 문구가 없다 — 몰이 제 상품에 «비싸다» 고 써 붙이지 않는다.
+ * 비쌀 때는 말하지 않고, 싸거나 비슷할 때만 알린다(2026-12-16 대표 «없어도 되지 않을까»). 값의 위치는 상세의 가격 밴드가 보여 준다.
+ */
+export const GRADE_COPY: Record<Exclude<PriceGrade, 'C'>, { short: string; long: string }> = {
   A: { short: '낙찰가보다 싸다', long: '최근 낙찰가 중앙값보다 5% 이상 저렴한 가격입니다' },
   B: { short: '낙찰가 수준', long: '최근 낙찰가 중앙값과 비슷한 수준입니다' },
-  C: { short: '낙찰가보다 비싸다', long: '최근 낙찰가 중앙값보다 비쌉니다 — 공고로 올리는 편이 나을 수 있습니다' },
 }
 
 /** 밴드의 양 끝. 기준선까지 담고, 점이 끝에 붙지 않게 여유를 둔다. */
