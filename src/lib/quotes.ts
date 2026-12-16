@@ -110,7 +110,12 @@ function stubCreateQuote(input: CreateQuoteInput): StorefrontQuote {
     input.kind === 'SUBSCRIPTION' && input.subscription
       ? calculateCartAmounts([{ unitPrice: input.subscription.monthlyEstimate, quantity: 1 }])
       : calculateCartAmounts(
-          input.lines.map(line => ({ unitPrice: line.unitPrice, quantity: line.quantity })),
+          input.lines.map(line => ({
+            unitPrice: line.unitPrice,
+            unitGrossPrice: line.unitGrossPrice,
+            taxFree: line.taxFree,
+            quantity: line.quantity,
+          })),
           { shipping: input.shipping },
         )
 

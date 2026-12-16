@@ -155,7 +155,8 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
                     <p className="text-muted mt-0.5">
                       {[item.supplierName, item.spec, item.unit].filter(Boolean).join(' · ')}
                       {item.supplierName || item.spec || item.unit ? ' · ' : ''}
-                      {item.unitPrice.toLocaleString()}원 × {item.quantity}개
+                      {item.unitPrice.toLocaleString()}원
+                      {item.taxFree ? '(면세)' : item.priceIncludesVat ? '(부가세 포함)' : ''} × {item.quantity}개
                     </p>
                   </div>
                   <strong className="text-text self-end font-semibold">

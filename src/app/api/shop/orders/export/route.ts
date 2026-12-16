@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { toErrorResponse } from '@/lib/api-errors'
+import { supplyFromGross } from '@/lib/cart-amounts'
 import { ORDER_ROUTE_LABEL, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/order-types'
 import { listOrders } from '@/lib/orders'
 import { getShopMember } from '@/lib/shop-member'
@@ -47,8 +48,11 @@ export async function GET() {
             item.spec,
             item.unit,
             item.quantity,
-            item.unitPrice,
-            item.unitPrice * item.quantity,
+            // 머리글이 «공급가» 다 — 세모가 포함가로 계산한 줄(면세 제외)은 공급가로 바꿔 적는다.
+            item.priceIncludesVat && !item.taxFree ? supplyFromGross(item.unitPrice) : item.unitPrice,
+            item.priceIncludesVat && !item.taxFree
+              ? supplyFromGross(item.unitPrice * item.quantity)
+              : item.unitPrice * item.quantity,
             item.supplierName,
             order.shipToName,
             order.shipToAddress,

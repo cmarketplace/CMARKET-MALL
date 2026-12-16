@@ -60,7 +60,12 @@ export default function CartSummary({
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
   const amounts = calculateCartAmounts(
-    result.lines.map(line => ({ unitPrice: line.unitPrice, quantity: line.quantity })),
+    result.lines.map(line => ({
+      unitPrice: line.unitPrice,
+      unitGrossPrice: line.unitGrossPrice,
+      taxFree: line.taxFree,
+      quantity: line.quantity,
+    })),
     { shipping: result.shipping },
   )
   const hasSelection = result.lines.length > 0

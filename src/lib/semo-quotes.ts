@@ -1,10 +1,11 @@
 import type { OrderRoute } from '@/lib/order-types'
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
-import type {
-  QuoteKind,
-  QuoteLine,
-  QuoteSubscription,
-  StorefrontQuote,
+import {
+  quoteLinePricing,
+  type QuoteKind,
+  type QuoteLine,
+  type QuoteSubscription,
+  type StorefrontQuote,
 } from '@/lib/quote-types'
 import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
 
@@ -77,6 +78,9 @@ interface SemoQuotePayload {
     quantity: number
     unitPrice: number
     supplierName: string | null
+    /** unitPrice 의 축 — INCLUSIVE 면 부가세 포함가다(세모 견적 줄 스냅샷) */
+    priceTaxType?: string | null
+    taxCategory?: string | null
   }[]
   supply: number
   shipping: number
@@ -101,7 +105,8 @@ function toMallQuote(quote: SemoQuotePayload): StorefrontQuote {
       spec: line.spec,
       unit: line.unit,
       quantity: line.quantity,
-      unitPrice: line.unitPrice,
+      // 세모 견적 줄의 축(포함가·면세)을 몰 줄의 단가 칸으로 옮긴다 — 규칙은 `quoteLinePricing`.
+      ...quoteLinePricing(line),
       offerId: line.offerId,
       supplierName: line.supplierName,
     })),

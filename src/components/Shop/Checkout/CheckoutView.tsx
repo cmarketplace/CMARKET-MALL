@@ -8,7 +8,7 @@ import { CreditCard, FileText } from 'lucide-react'
 import ShopNav from '@/components/Shop/ShopNav'
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
-import { calculateCartAmounts } from '@/lib/cart-amounts'
+import { calculateCartAmounts, lineSupply } from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
   DEAL_TYPE_LABEL,
@@ -124,13 +124,28 @@ export default function CheckoutView({
     ? quoteMatchesLines(activeQuote, lines.map(toOrderLine), { ignoreOffers: isCompany })
     : false
   const quoteUsable = activeQuote ? isQuoteValid(activeQuote) && quoteMatches : false
-  const lockedPrices = new Map(
-    quoteUsable && activeQuote ? activeQuote.lines.map(line => [line.itemId, line.unitPrice] as const) : [],
+  const lockedLines = new Map(
+    quoteUsable && activeQuote ? activeQuote.lines.map(line => [line.itemId, line] as const) : [],
   )
-  const unitPriceOf = (line: (typeof lines)[number]) => lockedPrices.get(line.product.id) ?? line.unitPrice
+  const unitPriceOf = (line: (typeof lines)[number]) => lockedLines.get(line.product.id)?.unitPrice ?? line.unitPrice
+  // 견적 단가로 잠근 줄은 포함가·과세 구분도 견적서 것을 쓴다 — 지금 카탈로그 값을 섞으면 발급 뒤 바뀐
+  // 품목에서 견적서·주문서 합계와 갈린다(세모는 견적서의 과세 구분까지 잠근다).
+  const grossOf = (line: (typeof lines)[number]) => {
+    const locked = lockedLines.get(line.product.id)
+    return locked ? (locked.unitGrossPrice ?? null) : line.unitGrossPrice
+  }
+  const taxFreeOf = (line: (typeof lines)[number]) => {
+    const locked = lockedLines.get(line.product.id)
+    return locked ? locked.taxFree === true : line.taxFree
+  }
 
   const amounts = calculateCartAmounts(
-    lines.map(line => ({ unitPrice: unitPriceOf(line), quantity: line.quantity })),
+    lines.map(line => ({
+      unitPrice: unitPriceOf(line),
+      unitGrossPrice: grossOf(line),
+      taxFree: taxFreeOf(line),
+      quantity: line.quantity,
+    })),
     { shipping: result.shipping },
   )
 
@@ -698,7 +713,7 @@ export default function CheckoutView({
                     </p>
                   </div>
                   <strong className="text-text self-end font-semibold tabular-nums">
-                    {won(unitPriceOf(line) * line.quantity)}원
+                    {won(lineSupply({ unitPrice: unitPriceOf(line), unitGrossPrice: grossOf(line), taxFree: taxFreeOf(line), quantity: line.quantity }))}원
                   </strong>
                 </li>
               ))}

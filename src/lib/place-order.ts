@@ -42,6 +42,10 @@ export interface OrderLineInput {
   unit: string | null
   quantity: number
   unitPrice: number
+  /** 부가세 포함 단가(세모 `grossPrice`). 있으면 합계를 이 값으로 계산한다. 선택 — 옛 줄에는 없다 */
+  unitGrossPrice?: number | null
+  /** 면세·영세 줄 — 부가세 0. 선택 — 옛 줄에는 없다 */
+  taxFree?: boolean
   offerId: string | null
   supplierName: string | null
 }
@@ -55,6 +59,8 @@ export function toOrderLine(line: AssignedLine): OrderLineInput {
     unit: line.product.unit || null,
     quantity: line.quantity,
     unitPrice: line.unitPrice,
+    unitGrossPrice: line.unitGrossPrice,
+    taxFree: line.taxFree,
     // 목록에서 담겨 오퍼가 없던 줄은 `base:` 가짜 오퍼다 — 서버에 그 id 를 보내지 않는다.
     offerId: line.offer.offerId.startsWith('base:') ? null : line.offer.offerId,
     supplierName: line.offer.supplierName,

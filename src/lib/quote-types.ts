@@ -1,3 +1,4 @@
+import { supplyFromGross } from '@/lib/cart-amounts'
 import type { OrderRoute } from '@/lib/order-types'
 
 /**
@@ -23,6 +24,10 @@ export interface QuoteLine {
   unit: string | null
   quantity: number
   unitPrice: number
+  /** 부가세 포함 단가(세모 `grossPrice`). 있으면 합계를 이 값으로 계산한다. 선택 — 옛 줄에는 없다 */
+  unitGrossPrice?: number | null
+  /** 면세·영세 줄 — 부가세 0. 선택 — 옛 줄에는 없다 */
+  taxFree?: boolean
   offerId: string | null
   supplierName: string | null
 }
@@ -81,3 +86,23 @@ export function quoteMatchesLines(
 
 /** 주문 라우트가 «견적서를 쓸 수 없다» 고 답할 때의 코드 — 결제 화면은 활성 견적을 내려놓는다. */
 export const QUOTE_UNUSABLE_CODE = 'QUOTE_UNUSABLE'
+
+/**
+ * 세모 견적 줄의 단가 축 → 몰 줄의 단가 칸.
+ *
+ * 몰의 `unitPrice` 는 공급가액 축이다. 세모가 포함가로 잠근 과세 줄(INCLUSIVE)은 포함가를
+ * `unitGrossPrice` 로 두고 표시용 공급가액 단가를 역산한다 — 합계는 포함가로 계산하므로(`cart-amounts.ts`)
+ * 견적서 합계와 같다. **면세·영세 줄은 축과 무관하게 단가 그대로다** — 포함된 부가세가 없으므로
+ * 1.1 로 나누면 면세 상품이 9% 싸게 계산된다(세모 `storefront-order-amounts.ts` 와 같은 규칙).
+ */
+export function quoteLinePricing(line: {
+  unitPrice: number
+  priceTaxType?: string | null
+  taxCategory?: string | null
+}): Pick<QuoteLine, 'unitPrice' | 'unitGrossPrice' | 'taxFree'> {
+  const taxFree = line.taxCategory === 'EXEMPT' || line.taxCategory === 'ZERO_RATED'
+  if (!taxFree && line.priceTaxType === 'INCLUSIVE') {
+    return { unitPrice: supplyFromGross(line.unitPrice), unitGrossPrice: line.unitPrice, taxFree }
+  }
+  return { unitPrice: line.unitPrice, unitGrossPrice: null, taxFree }
+}

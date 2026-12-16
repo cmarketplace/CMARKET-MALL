@@ -6,16 +6,30 @@ import type { Product } from '@/components/Shop/product.data'
  * 순수 함수만 둔다(React·저장소·부수효과 없음). 장바구니 요약·견적서·주문 접수(서버)·
  * 영수증이 **전부 이 파일만** 쓴다. 화면과 전표가 각자 계산하면 언젠가 갈린다.
  *
- * ## 산식은 씨마켓과 같다 (KCL 몰 `cart-amounts.ts` 에서 가져온 규칙)
+ * ## 산식은 씨마켓·세모와 같다 (KCL 몰 `cart-amounts.ts` 에서 가져온 규칙)
  *
  * - **반올림은 사사오입**(`Math.round`). 씨마켓 `bid-rules/vat.ts` 와 같다.
- * - **부가세는 과세 «합계» 에서 한 번만 분리한다.** 줄마다 나눠 더하면 문서끼리
+ * - **부가세는 축마다 «합계» 에서 한 번만 분리한다.** 줄마다 나눠 더하면 문서끼리
  *   (행수/2)원까지 어긋난다 — 씨마켓이 2026-08-01 에 그룹 1회 분리로 통일한 이유.
  *
- * ## 가격 축
+ * ## 가격 축 — 줄마다 둘 중 하나
  *
- * 단가는 **공급가액**이다(부가세 별도). 청구 총액은 부가세를 얹은 값이다 — 계산서가
- * 이 총액 축으로 발행되기 때문이다.
+ * - **별도 줄**: 단가가 공급가액이다(부가세 별도). 부가세는 별도 줄 합(+배송비)에서 한 번 산출한다.
+ * - **포함 줄**: 업체가 부가세 포함가로 정한 품목이다. 세모 피드가 원래 포함가(`grossPrice`)를
+ *   함께 주면 그 값을 쓴다. 포함가 합이 곧 청구액이고, 공급가액은 합계에서 한 번 역산한다
+ *   (round(합 ÷ 1.1)), 부가세는 나머지다.
+ *
+ * 포함가로 정한 물건을 공급가액(6,000 ÷ 1.1 → 5,455)으로만 받아 10%를 더하면 버려진 0.45원이
+ * 수량만큼 불어난다 — 6,000원 × 100개가 600,050원이 됐다(2026-12-16). 그래서 포함가가 오면
+ * 포함가로 계산한다. 세모 주문(`storefront-order-amounts.ts`)도 같은 두 축으로 계산한다.
+ *
+ * ## 면세
+ *
+ * 세모 `taxCategory` 가 EXEMPT·ZERO_RATED 인 줄은 부가세 0 이다. 포함가로 적었더라도 포함된
+ * 부가세가 없으므로 공급가액은 그 값 그대로다(1.1 로 나누면 면세 상품이 9% 싸게 팔린다).
+ *
+ * 세 축을 따로 계산해 더한다 — 세모 주문 금액과 1원까지 같게 하려고 같은 순서를 따른다.
+ * 어느 경우에도 공급가액 + 부가세 = 합계다.
  *
  * ## 단가는 줄이 정한다
  *
@@ -24,12 +38,7 @@ import type { Product } from '@/components/Shop/product.data'
  *
  * ## 배송비
  *
- * 공급사 단위로 붙는다(`cart-combination.ts`). 과세 대상이라 부가세 산출 전에 더한다.
- *
- * ## 면세 축은 아직 없다
- *
- * 이 몰의 승인 품목은 사무용품(전부 과세)이라 지금은 모든 줄을 과세로 계산한다.
- * 면세 품목이 승인되기 시작하면 KCL 몰의 `tax-category.ts` 축을 그대로 끼운다.
+ * 공급사 단위로 붙는다(`cart-combination.ts`). 과세 대상이라 별도 줄과 함께 부가세를 산출한다.
  */
 
 /** 한국 일반 과세 부가세율. 씨마켓 `bid-rules/vat.ts` 의 `VAT_RATE` 와 같다. */
@@ -40,6 +49,13 @@ export interface AmountLine {
   quantity: number
   /** 이 줄의 공급가액 단가. 없으면 `product.basePrice`(최저가)다. */
   unitPrice?: number
+  /**
+   * 업체가 정한 부가세 포함 단가(세모 `grossPrice`). 있으면 이 줄은 포함가로 계산한다.
+   * 없거나(null) 면세 줄이면 `unitPrice` 로 계산한다.
+   */
+  unitGrossPrice?: number | null
+  /** 면세·영세 줄(세모 `taxCategory` EXEMPT·ZERO_RATED). 부가세 0. */
+  taxFree?: boolean
   product?: Pick<Product, 'basePrice'>
 }
 
@@ -48,7 +64,7 @@ export interface CartAmounts {
   supply: number
   /** 배송비 합 */
   shipping: number
-  /** 부가세 — (공급가액 + 배송비)에서 한 번만 산출 */
+  /** 부가세 — 별도 줄(+배송비)·포함 줄에서 각각 한 번만 산출 */
   vat: number
   /** 청구 총액 */
   total: number
@@ -58,9 +74,32 @@ export function lineUnitPrice(line: AmountLine): number {
   return line.unitPrice ?? line.product?.basePrice ?? 0
 }
 
-/** 한 줄의 금액. 반올림하지 않는다 — 반올림은 합계에서 딱 한 번이다. */
+/**
+ * 포함가로 계산할 줄인가 — 과세이고 0보다 큰 정수 포함가가 있을 때만(KCL 몰과 같은 규칙).
+ * 0원을 받으면 그 줄이 공짜가 되므로 «포함가 없음» 으로 보고 공급가액으로 계산한다.
+ */
+function grossOf(line: AmountLine): number | null {
+  if (line.taxFree) return null
+  const gross = line.unitGrossPrice
+  return typeof gross === 'number' && Number.isSafeInteger(gross) && gross > 0 ? gross : null
+}
+
+/**
+ * 한 줄의 금액(화면 줄 합계). 반올림하지 않는다 — 반올림은 합계에서 딱 한 번이다.
+ * 포함 줄은 포함가 × 수량(부가세 포함)이다.
+ */
 export function lineTotal(line: AmountLine): number {
-  return lineUnitPrice(line) * line.quantity
+  return (grossOf(line) ?? lineUnitPrice(line)) * line.quantity
+}
+
+/**
+ * 한 줄의 **공급가액** 금액(화면 줄 금액·엑셀). 포함 줄은 포함가 × 수량에서 역산한다 —
+ * 공급가 단가(5,455) × 100 = 545,500 으로 그리면 요약의 공급가액(545,455)과 45원 달라 보인다.
+ * 여러 포함 줄의 합은 요약(합계에서 한 번 역산)과 몇 원 다를 수 있다. 청구액은 요약이 기준이다.
+ */
+export function lineSupply(line: AmountLine): number {
+  const gross = grossOf(line)
+  return gross !== null ? supplyFromGross(gross * line.quantity) : lineUnitPrice(line) * line.quantity
 }
 
 /** 과세 표준 → 부가세 (사사오입). 씨마켓 `vatFromSupply` 와 같다. */
@@ -68,13 +107,44 @@ export function vatFromSupply(supply: number): number {
   return Math.round(supply * VAT_RATE)
 }
 
+/**
+ * 부가세 포함 합계 → 공급가액 (사사오입). 세모 `supplyFromInclusive` 와 같은 정수 산술
+ * ⌊(20X + 11) / 22⌋ — 값은 Math.round(X / 1.1) 과 같지만 `1100 / 1.1 = 999.99…` 같은
+ * 부동소수 오차를 타지 않는다.
+ */
+export function supplyFromGross(gross: number): number {
+  if (Number.isSafeInteger(gross)) return Math.floor((20 * gross + 11) / 22)
+  return Math.round(gross / (1 + VAT_RATE))
+}
+
 export function calculateCartAmounts(
   lines: readonly AmountLine[],
   options: { shipping?: number } = {},
 ): CartAmounts {
-  const supply = lines.reduce((sum, line) => sum + lineTotal(line), 0)
+  let exclusiveSupply = 0
+  let grossTotal = 0
+  let taxFreeSupply = 0
+  for (const line of lines) {
+    if (line.taxFree) {
+      taxFreeSupply += lineUnitPrice(line) * line.quantity
+      continue
+    }
+    const gross = grossOf(line)
+    if (gross !== null) grossTotal += gross * line.quantity
+    else exclusiveSupply += lineUnitPrice(line) * line.quantity
+  }
+
   const shipping = Math.max(0, Math.round(options.shipping ?? 0))
-  const vat = vatFromSupply(supply + shipping)
+
+  // 별도 축: 공급가액(+배송비)에서 부가세를 한 번
+  const exclusiveSupplyRounded = Math.round(exclusiveSupply)
+  const exclusiveVat = vatFromSupply(exclusiveSupplyRounded + shipping)
+  // 포함 축: 포함가 합에서 공급가액을 한 번 역산하고 부가세는 나머지
+  const inclusiveSupply = supplyFromGross(grossTotal)
+  const inclusiveVat = grossTotal - inclusiveSupply
+
+  const supply = exclusiveSupplyRounded + inclusiveSupply + Math.round(taxFreeSupply)
+  const vat = exclusiveVat + inclusiveVat
 
   return { supply, shipping, vat, total: supply + shipping + vat }
 }

@@ -4,7 +4,12 @@ import type { SocialProof } from "@/lib/reaction-types";
 export interface PriceTier {
   minQuantity: number;
   price: number;
+  /** 이 구간의 부가세 포함 단가(세모 `grossPrice`). 없으면 null/없음 — 그때는 `price` 로 계산한다. */
+  grossPrice?: number | null;
 }
+
+/** 세모 과세 구분. EXEMPT·ZERO_RATED 는 부가세 0 이다. */
+export type TaxCategory = "TAXABLE" | "EXEMPT" | "ZERO_RATED";
 
 /**
  * 이 상품을 대는 곳 하나의 값.
@@ -20,6 +25,14 @@ export interface CatalogOffer {
   offerId: string;
   /** 수량 1 기준 단가(공급가액). 구간 단가는 `tiers` 로 내려간다. */
   price: number;
+  /**
+   * 업체가 정한 부가세 포함 단가(세모 `grossPrice`, 정수). 있으면 장바구니 합계는 이 값으로 계산한다 —
+   * `price` 는 이 값을 1.1 로 나눠 반올림한 표시값이라 수량을 곱하면 원 단위가 어긋난다(`cart-amounts.ts`).
+   * 선택 필드 — 세모가 아직 안 주거나 옛 장바구니 줄에는 없다.
+   */
+  grossPrice?: number | null;
+  /** 과세 구분. 없으면 과세로 본다. */
+  taxCategory?: TaxCategory | null;
   /** 세모가 매긴 순위. 1 = 최저가. 동점은 offerId 순 — 세모 `storefront_catalog` 뷰와 같은 규칙. */
   priceRank: number;
   /** 공급사 식별자. 비로그인·미제공이면 null — 그때는 장바구니 «업체 최소화» 가 성립하지 않는다. */
@@ -89,6 +102,10 @@ export interface Product {
   codeLabel: string;
   code: string;
   basePrice: number;
+  /** `basePrice` 오퍼의 부가세 포함 단가(세모 `grossPrice`). 선택 필드 — `CatalogOffer.grossPrice` 참고 */
+  grossPrice?: number | null;
+  /** 과세 구분. 없으면 과세로 본다. 선택 필드 — 장바구니에 남은 옛 줄 대비 */
+  taxCategory?: TaxCategory | null;
   img: string;
   /** 말단 카테고리 이름. 카드·상세에 그대로 노출한다(예: 「명찰」). */
   tag: string;
