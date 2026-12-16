@@ -73,12 +73,20 @@ export function customerUnitPriceAt(
   product?: Pick<Product, 'taxCategory'>,
 ): number {
   const unitPrice = unitPriceAt(offer, quantity)
-  if (offer.link) return offer.link.includeVat ? unitPrice : unitPrice + vatFromSupply(unitPrice)
-  return customerUnitPrice({
-    unitPrice,
-    unitGrossPrice: grossUnitPriceAt(offer, quantity),
-    taxFree: isTaxFree(offer, product),
-  })
+  const taxFree = isTaxFree(offer, product)
+  // 면세 판단은 장바구니 합계(`cart-combination` → `calculateCartAmounts`)와 같은 `isTaxFree` 하나다 —
+  // 링크 상품이라도 면세면 부가세를 더하지 않는다(단가와 합계가 갈리지 않게).
+  if (offer.link) return offer.link.includeVat || taxFree ? unitPrice : unitPrice + vatFromSupply(unitPrice)
+  return customerUnitPrice({ unitPrice, unitGrossPrice: grossUnitPriceAt(offer, quantity), taxFree })
+}
+
+/**
+ * «최저 대비 +N원» 의 N. 0 이하면 null(= 최저 단가). 공급가가 같아도 포함가 업체는 1원 쌀 수 있어
+ * (6,000 vs 5,455 × 1.1 = 6,001) 고른 업체가 자동 선정보다 싸게 나올 수 있다 — «+-1원» 을 내지 않는다.
+ */
+export function extraOverLowest(unitPrice: number, lowestPrice: number): number | null {
+  const extra = unitPrice - lowestPrice
+  return extra > 0 ? extra : null
 }
 
 /** 구간 단가 한 칸의 고객 단가 — «10개부터 N원» 표시용 */

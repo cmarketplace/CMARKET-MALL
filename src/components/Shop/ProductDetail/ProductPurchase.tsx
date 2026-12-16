@@ -12,6 +12,7 @@ import {
   bestOffer,
   customerMedianPrice,
   customerUnitPriceAt,
+  extraOverLowest,
   findOffer,
   nextThresholdHint,
   priceGrade,
@@ -204,9 +205,9 @@ export default function ProductPurchase({
                   {auto && (
                     <li>
                       {quantity}개 기준{" "}
-                      {unitPrice === autoPrice
+                      {extraOverLowest(unitPrice, autoPrice) === null
                         ? "최저 단가"
-                        : `최저 대비 +${won(unitPrice - autoPrice)}원`}
+                        : `최저 대비 +${won(extraOverLowest(unitPrice, autoPrice) ?? 0)}원`}
                       {median !== null && unitPrice < median && (
                         <> · 낙찰가 중앙값보다 {won(median - unitPrice)}원 저렴</>
                       )}

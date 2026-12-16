@@ -363,10 +363,11 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
             {price && (
               <div className="bg-light-soft mt-4 rounded-xl p-4">
                 <p className="text-text text-lg font-semibold tabular-nums">
-                  {/* 고객에게 보이는 단가는 부가세 포함가다. 별도가 업체의 합계는 장바구니에서 부가세를 한 번 계산해 확정한다. */}
+                  {/* 고객에게 보이는 단가는 부가세 포함가다. 장바구니와 같은 함수(공급가 + 부가세)로 찍는다 —
+                      `unitInclusive`(심부름값 계산의 중간값)는 장바구니 값과 1원 다를 수 있다. */}
                   {price.includeVat
                     ? `단가 ${won(price.unitPrice)}원 × ${won(price.quantity)}개 = ${won(price.lineTotal)}원`
-                    : `단가 ${won(price.unitInclusive)}원 × ${won(price.quantity)}개`}
+                    : `단가 ${won(customerUnitPrice({ unitPrice: price.unitPrice }))}원 × ${won(price.quantity)}개`}
                   <span className="text-muted ml-1 text-xs font-normal">(부가세 포함)</span>
                 </p>
                 <ul className="text-muted mt-2 space-y-0.5 text-xs leading-5">
@@ -383,7 +384,7 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
                     + 대행 비용(심부름값) {won(price.errandFee)}원 ÷ {won(price.quantity)}개
                   </li>
                   <li>
-                    = 단가 {won(price.unitInclusive)}원(부가세 포함)
+                    = 단가 {won(price.includeVat ? price.unitInclusive : customerUnitPrice({ unitPrice: price.unitPrice }))}원(부가세 포함)
                     {!price.includeVat && ` · 공급가 ${won(price.unitPrice)}원`}
                   </li>
                   <li>카드로 결제하면 카드수수료가 별도로 붙습니다 · 수량이 많을수록 단가가 내려갑니다</li>

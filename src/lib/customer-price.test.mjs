@@ -21,7 +21,9 @@ const {
   productCustomerMaxPrice,
   productPriceNote,
   bandRange,
+  extraOverLowest,
 } = await import("./offer-pricing.ts");
+const { quoteLinkPrice } = await import("../config/link-errand.ts");
 
 /** KCL몰 #94 `grossFromSupply` 를 그대로 옮긴 것 */
 const kclGrossFromSupply = supply => supply + Math.round(supply * 0.1);
@@ -152,4 +154,45 @@ test("세모가 과세 줄 전부에 포함가를 실으면 «보이는 단가 �
     const amounts = calculateCartAmounts(lines);
     if (shown !== amounts.total) assert.fail(`cart ${cart}: 줄 합 ${shown} ≠ 합계 ${amounts.total}`);
   }
+});
+
+test("링크 구매 창의 단가 = 장바구니 단가 = 1개 합계(별도가 링크, 무작위 3만 건)", async () => {
+  const { calculateCartAmounts } = await import("./cart-amounts.ts");
+  let seed = 7;
+  const rand = n => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  for (let i = 0; i < 30_000; i += 1) {
+    const link = { linkPrice: 100 + rand(500_000), shipping: rand(2) ? 0 : rand(10_000), errandFee: 2000, includeVat: false, shopName: "가게" };
+    const quantity = 1 + rand(50);
+    const quote = quoteLinkPrice({ linkPrice: link.linkPrice, shipping: link.shipping, quantity, includeVat: false });
+    if (!quote) continue;
+    const panel = customerUnitPrice({ unitPrice: quote.unitPrice }); // LinkBuyPanel 이 찍는 값
+    const cart = customerUnitPriceAt(offer({ link }), quantity); // 장바구니 줄 단가
+    const total = calculateCartAmounts([{ unitPrice: quote.unitPrice, quantity: 1 }]).total;
+    if (panel !== cart || cart !== total) assert.fail(`${JSON.stringify(link)} × ${quantity}: 창 ${panel} 장바구니 ${cart} 합계 ${total}`);
+  }
+});
+
+test("면세 상품의 링크 오퍼 — 단가도 합계도 부가세 없이(두 함수의 면세 판단이 같다)", async () => {
+  const { calculateCartAmounts } = await import("./cart-amounts.ts");
+  const link = { linkPrice: 9000, shipping: 0, errandFee: 2000, includeVat: false, shopName: "가게" };
+  const exempt = offer({ link, taxCategory: "EXEMPT" });
+  const unit = customerUnitPriceAt(exempt, 1);
+  const quote = quoteLinkPrice({ linkPrice: 9000, shipping: 0, quantity: 1, includeVat: false });
+  assert.equal(unit, quote.unitPrice);
+  assert.equal(calculateCartAmounts([{ unitPrice: quote.unitPrice, taxFree: true, quantity: 1 }]).total, unit);
+  // 상품 쪽 면세도 같다
+  assert.equal(customerUnitPriceAt(offer({ link }), 1, { taxCategory: "ZERO_RATED" }), quote.unitPrice);
+});
+
+test("«최저 대비» — 공급가가 같은 두 업체 중 포함가 업체를 골라도 «+-1원» 이 아니라 «최저 단가»", () => {
+  const auto = customerUnitPriceAt(offer({ offerId: "a", price: 5455 }), 1); // 6,001
+  const picked = customerUnitPriceAt(offer({ offerId: "b", price: 5455, grossPrice: 6000, priceRank: 2 }), 1); // 6,000
+  assert.equal(auto, 6001);
+  assert.equal(picked, 6000);
+  assert.equal(extraOverLowest(picked, auto), null);
+  assert.equal(extraOverLowest(auto, auto), null);
+  assert.equal(extraOverLowest(6100, 6001), 99);
 });
