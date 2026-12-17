@@ -1,3 +1,5 @@
+import { TENANT } from '@/config/tenant'
+
 import type { LegalDocumentContent } from './types'
 
 /**
@@ -248,10 +250,12 @@ export const TERMS: LegalDocumentContent = {
             {
               name: '주식회사 씨마켓플레이스',
               fields: [
-                ['대표이사', '박정호'],
-                ['사업자등록번호', '101-81-95319'],
-                ['주소', '(03909) 서울특별시 마포구 매봉산로 37 DMC 산학협력연구센터 1105호'],
-                ['대표전화', '02-742-9217'],
+                ['대표이사', TENANT.business.ceo],
+                ['사업자등록번호', TENANT.business.registrationNo],
+                ['통신판매업 신고번호', TENANT.business.mailOrderNo],
+                ['주소', TENANT.business.address],
+                ['대표전화', TENANT.business.tel],
+                ['이메일', TENANT.business.email],
               ],
             },
           ],
