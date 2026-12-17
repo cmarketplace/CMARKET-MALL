@@ -3,13 +3,13 @@ import { RevealCard, RevealSection, RevealTitle } from './SectionReveal'
 /**
  * 이용 방법 세 걸음 — 찾기 → 업체 비교 → 주문(2026-12-17).
  *
- * 둘째 걸음은 손님마다 다르다. 발주기관은 판매처를 직접 고를 수 있고, 고르지 않으면 가장 낮은 값으로
- * 담긴다. 공급기업 손님에게는 처음부터 가장 낮은 값 하나만 보인다(`viewer-mask.ts`) — 그래서 «고르지 않으면»
+ * 둘째 걸음은 손님마다 다르다. 발주기관은 판매처를 직접 고를 수 있고, 고르지 않으면 가장 낮은 가격으로
+ * 담긴다. 공급기업 손님에게는 처음부터 가장 낮은 가격 하나만 보인다(`viewer-mask.ts`) — 그래서 «고르지 않으면»
  * 으로 두 경우를 한 문장에 담는다.
  */
 const STEPS: { title: string; body: string }[] = [
   { title: '찾기', body: '검색하거나 분류를 골라 필요한 상품을 찾습니다.' },
-  { title: '업체 비교', body: '업체별 값과 법적구매 표시를 봅니다. 고르지 않으면 가장 낮은 값으로 담깁니다.' },
+  { title: '업체 비교', body: '업체별 가격과 법적구매 표시를 봅니다. 고르지 않으면 가장 낮은 가격으로 담깁니다.' },
   { title: '주문', body: '장바구니에서 주문하고, 진행은 주문 내역에서 확인합니다.' },
 ]
 
@@ -18,7 +18,7 @@ export default function HowItWorks() {
     <RevealSection id="how" className="bg-blue-tint py-14 sm:py-20">
       <div className="container-content px-5 sm:px-10">
         <RevealTitle className="mx-auto max-w-3xl text-center">
-          <h2 className="text-text text-[26px] leading-[1.32] font-semibold sm:text-[36px]">주문은 세 걸음이면 됩니다</h2>
+          <h2 className="text-text text-[26px] leading-[1.32] font-semibold break-keep sm:text-[36px]">주문은 세 걸음이면 됩니다</h2>
         </RevealTitle>
 
         <RevealCard className="mt-10 sm:mt-12">
@@ -29,7 +29,7 @@ export default function HowItWorks() {
                   {index + 1}
                 </span>
                 <h3 className="text-text mt-4 text-lg font-semibold">{step.title}</h3>
-                <p className="text-muted mt-2 text-sm leading-[1.75]">{step.body}</p>
+                <p className="text-muted mt-2 text-sm leading-[1.75] break-keep">{step.body}</p>
               </li>
             ))}
           </ol>

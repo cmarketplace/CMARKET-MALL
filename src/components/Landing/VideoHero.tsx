@@ -6,7 +6,8 @@ import { HERO_MEDIA } from "@/config/hero-media";
  * 가로 폭에 맞춰 비율이 바뀌는 영상 히어로. 영상 경로는 hero-media.ts에서 관리한다.
  *
  * 카피는 한 문장과 단추 하나만 둔다(2026-12-17). «최저가만» 같은 최상급은 쓰지 않는다 —
- * 세모네모가 하는 일은 «한 상품을 여러 업체가 팔고, 그 값을 견줘 산다» 이다.
+ * 세모네모가 하는 일은 «한 상품을 여러 업체가 팔고, 그 가격을 비교해 산다» 이다.
+ * 낱말은 대표·손님이 쓰는 말로 — «견주다»·«값» 대신 «비교»·«가격»(12-17).
  * 휴대폰 390 에서도 한 줄씩 들어가게 줄마다 열한 자 남짓으로 둔다.
  */
 export default function VideoHero() {
@@ -40,9 +41,9 @@ export default function VideoHero() {
           <div className="container-content w-full px-6 text-center sm:px-10">
             <div className="mx-auto max-w-5xl">
               <h1 className="text-[26px] leading-[1.3] break-keep font-semibold tracking-tight text-white sm:text-[38px] lg:text-[48px]">
-                여러 업체가 파는 물품을
+                여러 업체 가격을
                 <br />
-                견주고 바로 주문하세요
+                비교하고 바로 주문하세요
               </h1>
 
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3">

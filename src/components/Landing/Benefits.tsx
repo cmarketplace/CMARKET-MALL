@@ -4,14 +4,14 @@ import { ArrowRight } from 'lucide-react'
 import { RevealCard, RevealSection, RevealTitle } from './SectionReveal'
 
 /**
- * 세모네모가 좋은 점 세 가지(2026-12-17) — 여러 업체 값 비교 · 법적구매 실적 인정 기업 표시 · 기관과 기업에 맞는 결제.
+ * 세모네모가 좋은 점 세 가지(2026-12-17) — 여러 업체 가격 비교 · 법적구매 실적 인정 기업 표시 · 기관과 기업에 맞는 결제.
  *
- * 카드 위 옅은 면에는 몰 상세·결제 화면을 줄인 **그림**을 둔다. 공개 화면이라 값은 숫자 대신 막대로 그린다
+ * 카드 위 옅은 면에는 몰 상세·결제 화면을 줄인 **그림**을 둔다. 공개 화면이라 가격은 숫자 대신 막대로 그린다
  * (단가는 랜딩에 그리지 않는다). 업체 이름도 지어내지 않고 «업체 가·나·다» 로 둔다.
  *
  * 적은 말은 모두 지금 운영 코드와 맞춘 것이다.
- * - 업체 값 비교: 발주기관(FULL)은 판매처 목록을 보고 직접 고른다(`OfferTable`). 공급기업 손님(RESTRICTED)은
- *   여러 업체 값이 가장 낮은 값 하나로 접혀 보인다(`viewer-mask.ts`).
+ * - 업체 가격 비교: 발주기관(FULL)은 판매처 목록을 보고 직접 고른다(`OfferTable`). 공급기업 손님(RESTRICTED)은
+ *   여러 업체 가격이 가장 낮은 가격 하나로 접혀 보인다(`viewer-mask.ts`).
  * - 법적구매: 업체 제도 배지가 판매처 줄에 붙고(`offerBadges`), 몰 메뉴 «법적 구매» 가 해당 상품만 모은다.
  * - 결제: 발주기관은 세금계산서 후불을 고를 수 있고, 공급기업은 카드·포인트 선불이다(`CheckoutView`).
  *   포인트를 카드로 충전하는 팝업(몰 #27)과 발주기관 직접 계약 전용(몰 #28)은 아직 운영에 없어 적지 않는다.
@@ -28,8 +28,8 @@ export default function Benefits() {
 
         <RevealCard className="mt-10 grid gap-5 sm:mt-12 lg:grid-cols-3">
           <BenefitCard
-            title="여러 업체 값을 한눈에"
-            body="한 상품을 파는 업체들의 값을 낮은 순으로 보여 줍니다. 발주기관은 업체를 직접 고르고, 기업 회원은 그중 가장 낮은 값으로 삽니다."
+            title="여러 업체 가격을 한눈에"
+            body="한 상품을 파는 업체들의 가격을 낮은 순으로 보여 줍니다. 발주기관은 업체를 직접 고르고, 기업 회원은 그중 가장 낮은 가격으로 삽니다."
           >
             <OfferPeek />
           </BenefitCard>
@@ -73,8 +73,8 @@ function BenefitCard({
       </div>
 
       <div className="flex flex-1 flex-col px-6 pt-6 pb-7 sm:px-7">
-        <h3 className="text-text text-lg font-semibold">{title}</h3>
-        <p className="text-muted mt-2.5 text-sm leading-[1.75]">{body}</p>
+        <h3 className="text-text text-lg font-semibold break-keep">{title}</h3>
+        <p className="text-muted mt-2.5 text-sm leading-[1.75] break-keep">{body}</p>
         {link && (
           <Link
             href={link.href}
@@ -95,11 +95,11 @@ const peek = 'w-full max-w-[300px] rounded-md bg-white p-4 shadow-[0_10px_30px_r
 function OfferPeek() {
   return (
     <div className={peek}>
-      <p className="text-muted text-[11px] font-medium">파는 업체 3곳 · 낮은 값 순</p>
+      <p className="text-muted text-[11px] font-medium">파는 업체 3곳 · 낮은 가격 순</p>
       <ul className="mt-3 space-y-2">
         <li className="flex items-center justify-between gap-3">
           <span className="bg-highlight-soft text-highlight-strong rounded-xs px-1.5 py-0.5 text-[10px] font-semibold">
-            업체 가 · 가장 낮은 값
+            업체 가 · 가장 낮은 가격
           </span>
           <span className="bg-highlight h-1.5 w-12 rounded-full" />
         </li>

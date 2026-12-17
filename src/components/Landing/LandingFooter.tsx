@@ -10,7 +10,7 @@ export default function LandingFooter() {
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>
             <p className="text-lg font-semibold text-text">{TENANT.shopName}</p>
-            <p className="mt-2 text-sm leading-6 text-muted">여러 업체의 값을 견주고 바로 주문하는 쇼핑몰</p>
+            <p className="mt-2 text-sm leading-6 text-muted">여러 업체 가격을 비교하고 바로 주문하는 쇼핑몰</p>
           </div>
           <nav aria-label="푸터 메뉴" className="flex gap-6 text-sm font-medium text-muted-strong">
             <Link href="#how" className="py-3 hover:text-primary">이용 방법</Link>
