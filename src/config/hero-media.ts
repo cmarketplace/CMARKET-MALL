@@ -9,6 +9,6 @@ export const HERO_MEDIA = {
   /** 예: '/videos/hero.mp4' */
   src: '/videos/hero.mp4',
   /** 영상 첫 프레임 대체 이미지. 예: '/images/hero-poster.jpg' */
-  poster: '',
+  poster: '/images/hero-poster.jpg',
   type: 'video/mp4',
 } as const

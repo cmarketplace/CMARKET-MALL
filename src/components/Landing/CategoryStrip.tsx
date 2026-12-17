@@ -132,7 +132,7 @@ export default function CategoryStrip() {
    * 같은 링크가 두 번 있으면 키보드와 스크린리더에 같은 자리가 두 번 나온다.
    */
   const renderCard = (category: ShowcaseCategory, key: string, cloned: boolean) => {
-    const href = `/shop/products?q=${encodeURIComponent(category.label)}`
+    const href = `/shop/products?q=${encodeURIComponent(category.query)}`
     const isActive = activeId === category.id
     const fill = ({ office: '#eee8fb', snack: '#fff0df', reagent: '#e6f3ec', post: '#e7effb', supplies: '#f9e8ed' } as Record<string, string>)[category.id]
 

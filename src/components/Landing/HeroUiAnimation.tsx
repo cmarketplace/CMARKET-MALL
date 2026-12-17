@@ -488,8 +488,9 @@ export default function HeroUiAnimation() {
                     {price}
                   </span>
                   {won && (
-                    <span className="rounded bg-[#077a52] px-1.5 py-0.5 text-[9px] font-bold text-white">
-                      최저가 선정
+                    <span className="rounded bg-[#077a52] px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-white">
+                      {/* «최저가 선정» 은 휴대폰에서 두 줄로 접혔다 */}
+                      최저가
                     </span>
                   )}
                 </div>
