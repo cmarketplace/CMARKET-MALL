@@ -11,9 +11,9 @@ export default function LandingFooter() {
             <p className="text-lg font-semibold text-text">{TENANT.shopName}</p>
             <p className="mt-2 text-sm leading-6 text-muted">여러 업체 가격을 비교하고 바로 주문하는 쇼핑몰</p>
           </div>
-          <nav aria-label="푸터 메뉴" className="flex gap-6 text-sm font-medium text-muted-strong">
-            <Link href="#compare" className="py-3 hover:text-primary">가격 비교</Link>
-            <Link href="#tools" className="py-3 hover:text-primary">담당자 도구</Link>
+          <nav aria-label="푸터 메뉴" className="flex flex-wrap gap-x-6 text-sm font-medium text-muted-strong">
+            <Link href="/terms" className="py-3 hover:text-primary">이용약관</Link>
+            <Link href="/privacy" className="py-3 hover:text-primary">개인정보처리방침</Link>
             <Link href="/shop" className="py-3 hover:text-primary">쇼핑몰 바로가기 ↗</Link>
           </nav>
         </div>
