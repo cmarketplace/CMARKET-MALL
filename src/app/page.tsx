@@ -1,31 +1,34 @@
-import BuyerDay from '@/components/Landing/BuyerDay'
-import CategoryWall from '@/components/Landing/CategoryWall'
+import BeforeAfter from '@/components/Landing/BeforeAfter'
+import CategoryStrip from '@/components/Landing/CategoryStrip'
 import ClosingCTA from '@/components/Landing/ClosingCTA'
-import Hero from '@/components/Landing/Hero'
 import LandingFooter from '@/components/Landing/LandingFooter'
 import LandingHeader from '@/components/Landing/LandingHeader'
-import PointCompare from '@/components/Landing/PointCompare'
-import PointMandatory from '@/components/Landing/PointMandatory'
-import PointPayment from '@/components/Landing/PointPayment'
+import MandatoryBadges from '@/components/Landing/MandatoryBadges'
+import Payment from '@/components/Landing/Payment'
+import PriceCompare from '@/components/Landing/PriceCompare'
 import StickyBuyBar from '@/components/Landing/StickyBuyBar'
 import BuyerTools from '@/components/Landing/Tools/BuyerTools'
+import VideoHero from '@/components/Landing/VideoHero'
 
 /**
- * 랜딩 — 잘 팔리는 상품 상세페이지의 순서를 따른다(2026-12-17 대표 «상품 상세페이지처럼 사람을 훅킹해야해»).
+ * 랜딩 — **처음 디자인을 이어받고**, 순서만 잘 팔리는 상품 상세페이지처럼 다시 짰다.
  *
- *   1. 붙잡기   «같은 물건, 더 비싸게 사고 있진 않나요?» + 가격표가 붙는 무대
- *   2. 공감     구매 담당자의 하루
- *   3. 증거     가격 비교 · 법적구매 실적 · 결제
- *   4. 진열     상품 갈래 다섯
- *   5. 도구     의무구매 계산 · 예산 채우기 · 기관별 품목 · 법정 점검(섹션 하나에 탭으로)
- *   6. 행동     마지막 단추(휴대폰은 아래에 늘 붙는 단추)
+ * 2026-12-17 대표 말씀 세 가지가 함께 걸려 있다.
+ *   · «핵심만, 세모네모에 맞게» · «상품 상세페이지처럼 사람을 훅킹해야해»
+ *   · «히어로 지우지 말고 원래 배포되어 있는 디자인 컨셉은 가져가면서 새로 만들어줘»
  *
- * 같은 날 먼저 받은 말 «핵심만, 세모네모에 맞게» 도 그대로다. 공동구매·사무실 관리·단가계약·구해드림은
- * 몰 안 메뉴(`ShopNav.tsx`)가 맡고 랜딩에 다시 늘어놓지 않는다 — 소개가 두 벌이면 한쪽이 늦게 고쳐진다.
+ * 그래서 영상 히어로와 파스텔 상품 띠는 **손대지 않고**, 아래 섹션도 같은 규칙으로 그린다:
+ * 흰 면과 옅은 보라 면을 번갈아, 가운데 제목에 보라 강조어 하나, 24px 둥근 카드, 강조 카드는 남색.
+ * 짙은 배경으로 화면을 덮거나 새 색을 들이지 않는다(그렇게 했다가 되돌렸다).
  *
- * 적는 말은 **지금 운영에서 되는 것만**이다. 아직 합쳐지지 않은 기능(포인트 카드 충전 팝업, 발주기관 직접
- * 계약 전용, 물품등록 요청)은 되는 것처럼 쓰지 않는다. 공개 화면이라 실제 단가도 그리지 않는다 — 화면 속
- * 가격은 모두 예시이고 그 자리에 예시라고 적는다.
+ *   1. 영상 히어로 · 상품 띠      (예전 그대로)
+ *   2. 붙잡는 질문과 지금까지 ↔ 세모네모
+ *   3. 가격 비교 → 의무구매 실적 → 결제
+ *   4. 구매 담당자 도구(섹션 하나에 탭으로)
+ *   5. 마지막 문. 휴대폰은 아래에 붙는 단추
+ *
+ * 공동구매·사무실 관리·단가계약·구해드림은 몰 안 메뉴(`ShopNav.tsx`)가 맡는다. 적는 말은 **지금 운영에서
+ * 되는 것만**이고, 공개 화면이라 실제 단가는 그리지 않는다 — 화면 속 가격은 예시이고 예시라고 적는다.
  *
  * 한국어 줄바꿈은 낱말 단위로(`break-keep`) — «담|깁니다» 처럼 낱말 중간에서 끊기지 않게 한다.
  *
@@ -37,12 +40,15 @@ export default function LandingPage() {
       <LandingHeader />
 
       <main className="flex-1">
-        <Hero />
-        <BuyerDay />
-        <PointCompare />
-        <PointMandatory />
-        <PointPayment />
-        <CategoryWall />
+        <VideoHero />
+
+        {/* 히어로와 첫 섹션 사이의 낮은 띠 — 몰의 갈래를 한 줄로 훑는다 */}
+        <CategoryStrip />
+
+        <BeforeAfter />
+        <PriceCompare />
+        <MandatoryBadges />
+        <Payment />
         <BuyerTools />
         <ClosingCTA />
       </main>

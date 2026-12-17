@@ -3,7 +3,8 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Calculator, CalendarCheck, Landmark, Wallet } from 'lucide-react'
 
-import { RevealCard, RevealSection, RevealTitle } from '../SectionReveal'
+import SectionHeading from '../SectionHeading'
+import { RevealCard, RevealSection } from '../SectionReveal'
 import BudgetFill from './BudgetFill'
 import InspectionCalendar from './InspectionCalendar'
 import MandatoryCalculator from './MandatoryCalculator'
@@ -41,17 +42,20 @@ export default function BuyerTools() {
   }
 
   return (
-    <RevealSection id="tools" className="bg-white py-20 sm:py-32">
-      <div className="container-landing">
-        <RevealTitle>
-          <h2 className="landing-h2">
-            담당자가 챙길 일,
-            <br />
-            한곳에 모았습니다
-          </h2>
-        </RevealTitle>
+    <RevealSection id="tools" className="bg-white py-16 sm:py-24">
+      <div className="container-content px-5 sm:px-10">
+        <SectionHeading
+          eyebrow="구매 담당자 도구"
+          title={
+            <>
+              담당자가 챙길 일,
+              <br />
+              <span className="keyword-gradient-glow">한곳에</span> 모았습니다
+            </>
+          }
+        />
 
-        <RevealCard className="mt-10 sm:mt-14">
+        <RevealCard className="mt-12 sm:mt-14">
           <div role="tablist" aria-label="구매 담당자 도구" onKeyDown={onKeyDown} className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {TOOLS.map(({ key, icon: Icon, label }, i) => {
               const selected = i === active
@@ -68,8 +72,8 @@ export default function BuyerTools() {
                   aria-controls={`tool-panel-${key}`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActive(i)}
-                  className={`flex min-h-[92px] cursor-pointer flex-col items-start justify-between gap-3 rounded-[20px] p-4 text-left text-base font-semibold transition-colors sm:min-h-[128px] sm:p-6 sm:text-xl ${
-                    selected ? 'bg-ink text-white' : 'bg-blue-tint text-text hover:bg-blue-tint-2'
+                  className={`flex min-h-[92px] cursor-pointer flex-col items-start justify-between gap-3 rounded-md p-4 text-left text-base font-semibold transition-colors sm:min-h-[128px] sm:p-6 sm:text-xl ${
+                    selected ? 'bg-navy text-white' : 'bg-blue-tint text-text hover:bg-blue-tint-2'
                   }`}
                 >
                   <Icon aria-hidden="true" className={`h-6 w-6 sm:h-7 sm:w-7 ${selected ? 'text-mint' : 'text-primary'}`} />
@@ -86,7 +90,7 @@ export default function BuyerTools() {
               id={`tool-panel-${key}`}
               aria-labelledby={`tool-tab-${key}`}
               hidden={i !== active}
-              className="bg-blue-tint mt-2.5 rounded-[28px] p-5 sm:mt-4 sm:p-10 lg:p-12"
+              className="bg-blue-tint mt-2.5 rounded-lg p-5 sm:mt-4 sm:p-10 lg:p-12"
             >
               <Panel />
             </div>

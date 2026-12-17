@@ -41,7 +41,7 @@ export default function StickyBuyBar() {
         href="/shop/products"
         className="bg-primary rounded-control flex h-13 items-center justify-center text-base font-semibold text-white"
       >
-        가격 비교하러 가기
+        상품 보러 가기
       </Link>
     </div>
   )

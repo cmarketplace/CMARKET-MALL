@@ -25,13 +25,13 @@ export default function BudgetFill() {
           있습니다.
         </p>
       </div>
-      <form action="/shop/budget" className="rounded-[24px] bg-white p-6 sm:p-9">
+      <form action="/shop/budget" className="rounded-lg bg-white p-6 sm:p-9">
         <MoneyInput size="lg" label="남은 예산" placeholder="3,000,000" value={amount} onChange={setAmount} />
         {/* 화면 칸에는 쉼표가 있어 이름을 주지 않고, 쉼표 없는 값을 따로 보낸다 */}
         <input type="hidden" name="amount" value={amount} />
         <button
           type="submit"
-          className="bg-primary hover:bg-primary-dark mt-4 flex h-15 w-full cursor-pointer items-center justify-center gap-2 text-lg font-semibold text-white transition-colors"
+          className="bg-violet hover:bg-violet-strong rounded-control mt-4 flex h-15 w-full cursor-pointer items-center justify-center gap-2 text-lg font-semibold text-white transition-colors"
         >
           이 예산으로 채우기
           <ArrowRight aria-hidden="true" className="h-5 w-5" />

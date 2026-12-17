@@ -1,12 +1,14 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { CARD_SETTLED_MS, RevealCard, RevealSection, RevealTitle, useRevealed } from './SectionReveal'
+import SectionHeading, { landingButtonClass } from './SectionHeading'
+import { CARD_SETTLED_MS, RevealCard, RevealSection, useRevealed } from './SectionReveal'
 
 /**
- * 하나 — 가격 비교. 뒤섞인 업체 네 곳이 낮은 가격순으로 **스스로 줄을 선다.**
+ * 가격 비교 — 뒤섞인 업체 네 곳이 낮은 가격순으로 **스스로 줄을 선다.**
  *
  * 줄의 생김새는 몰 상품 상세의 «공급사 N곳 가격 비교»(`OfferTable.tsx`)를 따른다 — 들어가서 보는 화면과
  * 여기서 본 그림이 달라 보이면 안 된다. 가격과 업체 이름은 예시이고 화면에 그렇게 적는다.
@@ -24,25 +26,30 @@ const OFFERS = [
 const LOWEST = Math.min(...OFFERS.map(offer => offer.price))
 const won = (value: number) => value.toLocaleString('ko-KR')
 
-export default function PointCompare() {
+export default function PriceCompare() {
   return (
-    <RevealSection id="compare" className="bg-blue-tint py-20 sm:py-32">
-      <div className="container-landing">
-        <RevealTitle className="text-center">
-          <p className="landing-point text-primary">POINT 1</p>
-          <h2 className="landing-h2 mt-4">
-            전화 세 통이
-            <br />한 화면이 됩니다
-          </h2>
-          <p className="text-muted mx-auto mt-6 max-w-[34em] text-[17px] leading-[1.7] sm:text-xl">
-            한 상품을 파는 업체들을 낮은 가격순으로 세웁니다. 발주기관은 업체를 직접 고르고, 기업 회원은 그중 가장 낮은
-            가격으로 삽니다.
-          </p>
-        </RevealTitle>
+    <RevealSection id="compare" className="bg-blue-tint py-16 sm:py-24">
+      <div className="container-content px-5 sm:px-10">
+        <SectionHeading
+          eyebrow="가격 비교"
+          title={
+            <>
+              전화 세 통이
+              <br />
+              <span className="keyword-gradient-glow">한 화면</span>이 됩니다
+            </>
+          }
+          description="한 상품을 파는 업체들을 낮은 가격순으로 보여 드립니다. 발주기관은 업체를 직접 고르고, 기업 회원은 그중 가장 낮은 가격으로 삽니다."
+        />
 
-        <RevealCard className="mx-auto mt-12 max-w-[1080px] sm:mt-16">
+        <RevealCard className="mx-auto mt-12 max-w-[1120px] sm:mt-14">
           <ComparePanel />
           <p className="text-muted mt-4 text-center text-sm">화면과 가격은 이해를 돕기 위한 예시입니다</p>
+          <div className="mt-8 text-center">
+            <Link href="/shop/products" className={landingButtonClass}>
+              상품 보러 가기
+            </Link>
+          </div>
         </RevealCard>
       </div>
     </RevealSection>
@@ -62,8 +69,8 @@ function ComparePanel() {
   const rankOf = (price: number) => OFFERS.filter(offer => offer.price < price).length
 
   return (
-    <div className="grid overflow-hidden rounded-[28px] bg-white shadow-[0_40px_90px_rgba(38,28,80,0.13)] lg:grid-cols-[0.82fr_1fr]">
-      <div className="flex flex-col justify-between gap-6 bg-[#e4defb] p-7 sm:p-10">
+    <div className="grid overflow-hidden rounded-lg bg-white shadow-[0_24px_60px_rgba(38,28,80,0.10)] lg:grid-cols-[0.82fr_1fr]">
+      <div className="flex flex-col justify-between from-accent/55 via-blue-tint-2 to-blue-tint gap-6 bg-gradient-to-br p-7 sm:p-10">
         <div className="relative mx-auto aspect-[9/8] w-full max-w-[360px]">
           <Image src="/images/landing/toner-set.webp" alt="프린터 토너 네 가지 색" fill sizes="360px" className="object-contain" />
         </div>
@@ -96,21 +103,21 @@ function ComparePanel() {
                   style={{ transform: `translateY(${(sorted ? rank : start) * 114}%)` }}
                 >
                   <div className="min-w-0">
-                    <p className="text-text flex flex-wrap items-center gap-1.5 text-base font-semibold sm:text-lg">
+                    <p className="text-text flex flex-wrap items-center gap-1 text-[15px] font-semibold whitespace-nowrap sm:gap-1.5 sm:text-lg">
                       {offer.name}
                       {best && (
-                        <span className="bg-highlight-soft text-highlight-strong rounded-full px-2 py-0.5 text-xs font-semibold">
+                        <span className="bg-highlight-soft text-highlight-strong rounded-full px-1.5 py-0.5 text-[11px] font-semibold sm:px-2 sm:text-xs">
                           최저가
                         </span>
                       )}
                       {offer.badge && (
-                        <span className="bg-bg text-muted-strong rounded-full px-2 py-0.5 text-xs font-semibold">{offer.badge}</span>
+                        <span className="bg-bg text-muted-strong rounded-full px-1.5 py-0.5 text-[11px] font-semibold sm:px-2 sm:text-xs">{offer.badge}</span>
                       )}
                     </p>
                     <p className="text-muted mt-0.5 text-sm">납기 {offer.lead}일</p>
                   </div>
                   <div className="shrink-0 text-right tabular-nums">
-                    <p className={`leading-tight font-semibold ${best ? 'text-primary text-2xl sm:text-[28px]' : 'text-text text-lg sm:text-xl'}`}>
+                    <p className={`leading-tight font-semibold ${best ? 'text-primary text-[22px] sm:text-[28px]' : 'text-text text-lg sm:text-xl'}`}>
                       {won(offer.price)}
                       <span className="ml-0.5 text-[0.65em]">원</span>
                     </p>

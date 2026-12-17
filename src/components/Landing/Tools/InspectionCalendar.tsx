@@ -12,7 +12,7 @@ export default function InspectionCalendar() {
       <h3 className="text-text text-2xl leading-[1.35] font-semibold sm:text-[32px]">우리 건물, 점검할 때가 됐을까요?</h3>
       <ul className="mt-7 grid gap-2.5 sm:gap-4 lg:grid-cols-2">
         {LEGAL_INSPECTIONS.map(inspection => (
-          <li key={inspection.key} className="rounded-2xl bg-white px-5 py-5 last:lg:col-span-2 sm:px-7 sm:py-6">
+          <li key={inspection.key} className="rounded-md bg-white px-5 py-5 last:lg:col-span-2 sm:px-7 sm:py-6">
             <p className="text-text text-lg font-semibold sm:text-xl">{inspection.name}</p>
             <p className="text-primary mt-1.5 text-base leading-snug font-semibold sm:text-lg">{inspection.cycle}</p>
             <p className="text-muted-strong mt-3 text-sm leading-6 sm:text-base">

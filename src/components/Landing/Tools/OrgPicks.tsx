@@ -39,7 +39,7 @@ export default function OrgPicks() {
           <li key={item.name}>
             <Link
               href={`/shop/products?q=${encodeURIComponent(item.keyword)}`}
-              className="group text-text flex h-full min-h-[84px] items-center justify-between gap-2 rounded-2xl bg-white px-4 py-4 text-lg leading-tight font-semibold sm:min-h-[104px] sm:px-7 sm:text-2xl"
+              className="group text-text flex h-full min-h-[84px] items-center justify-between gap-2 rounded-md bg-white px-4 py-4 text-lg leading-tight font-semibold sm:min-h-[104px] sm:px-7 sm:text-2xl"
             >
               {item.name}
               <ArrowUpRight aria-hidden="true" className="text-primary h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 sm:h-6 sm:w-6" />

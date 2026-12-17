@@ -68,7 +68,7 @@ export default function MandatoryCalculator() {
           {rows.map(({ category, target, remaining }, i) => (
             <li
               key={category.key}
-              className={`grid-cols-2 items-center gap-x-4 gap-y-3 rounded-2xl bg-white px-5 py-4 sm:grid sm:grid-cols-[1.3fr_160px_1fr] sm:gap-x-6 ${
+              className={`grid-cols-2 items-center gap-x-4 gap-y-3 rounded-md bg-white px-5 py-4 sm:grid sm:grid-cols-[1.3fr_160px_1fr] sm:gap-x-6 ${
                 i < PHONE_ROWS || expanded ? 'grid' : 'hidden'
               }`}
             >

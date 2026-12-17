@@ -6,7 +6,7 @@ import { TENANT } from '@/config/tenant'
 export default function LandingFooter() {
   return (
     <footer className="border-t border-border bg-[#f7f7f8]">
-      <div className="container-landing pt-10 pb-28 lg:pb-10">
+      <div className="container-content px-5 pt-10 pb-28 sm:px-10 lg:pb-10">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>
             <p className="text-lg font-semibold text-text">{TENANT.shopName}</p>
