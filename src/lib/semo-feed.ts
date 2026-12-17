@@ -2,6 +2,7 @@ import { TENANT } from "@/config/tenant";
 import { productImage } from "@/lib/product-image";
 import type { MandatoryProgramCount, MandatoryProgramIndex } from "@/lib/mandatory";
 import { specLabel } from "@/lib/product-spec";
+import { toDay, toShelfStats, type ShelfStat } from "@/lib/shelf-ranking";
 import type {
   CatalogOffer,
   MarketBenchmark,
@@ -422,6 +423,11 @@ export interface StorefrontShelf {
   kind: StorefrontShelfKind;
   label: string;
   items: Product[];
+  /** 순위 목록(postal_*)에만. 품목 id → 산 우체국 수·횟수·수량. 세모가 안 주면 비어 있다 */
+  stats?: Record<string, ShelfStat>;
+  /** 센 기간의 시작일과 기준일(YYYY-MM-DD) */
+  since?: string | null;
+  asOf?: string | null;
 }
 
 /**
@@ -433,7 +439,16 @@ export interface StorefrontShelf {
  */
 export async function fetchBuyerShelves(memberId: string): Promise<StorefrontShelf[]> {
   const { slug } = feedConfig();
-  const result = await callFeed<{ shelves?: Array<{ kind?: string; label?: string; items?: StorefrontItem[] }> }>(
+  const result = await callFeed<{
+    shelves?: Array<{
+      kind?: string;
+      label?: string;
+      items?: StorefrontItem[];
+      stats?: unknown;
+      since?: unknown;
+      asOf?: unknown;
+    }>;
+  }>(
     `/external/storefronts/${encodeURIComponent(slug)}/buyer-shelves`,
     { memberId },
     { allowNotFound: true },
@@ -443,7 +458,15 @@ export async function fetchBuyerShelves(memberId: string): Promise<StorefrontShe
   for (const shelf of result?.shelves ?? []) {
     if (!isShelfKind(shelf.kind) || typeof shelf.label !== "string") continue;
     const items = (shelf.items ?? []).map(toProduct);
-    if (items.length > 0) shelves.push({ kind: shelf.kind, label: shelf.label, items });
+    if (items.length === 0) continue;
+    shelves.push({
+      kind: shelf.kind,
+      label: shelf.label,
+      items,
+      stats: toShelfStats(shelf.stats),
+      since: toDay(shelf.since),
+      asOf: toDay(shelf.asOf),
+    });
   }
   return shelves;
 }

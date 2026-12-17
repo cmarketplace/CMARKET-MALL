@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import ShopNav from '@/components/Shop/ShopNav'
 import MdCuration from '@/components/Shop/Home/MdCuration'
+import PostalRanking from '@/components/Shop/Home/PostalRanking'
 import ReorderPanel from '@/components/Shop/Home/ReorderPanel'
 import SeasonStrip from '@/components/Shop/Home/SeasonStrip'
 import SubscriptionHero from '@/components/Shop/Home/SubscriptionHero'
@@ -125,9 +126,13 @@ export default async function ShopHomePage() {
 
         {shelves.length > 0 && (
           <div className="space-y-10">
-            {shelves.map(shelf => (
-              <RecommendedCarousel key={shelf.kind} title={shelf.label} products={shelf.items} className="" limit={12} />
-            ))}
+            {shelves
+              .filter(shelf => !shelf.kind.startsWith('postal_'))
+              .map(shelf => (
+                <RecommendedCarousel key={shelf.kind} title={shelf.label} products={shelf.items} className="" limit={12} />
+              ))}
+            {/* 우체국 계정에만 온다 — 세 목록을 한 칸에 모은 순위 */}
+            <PostalRanking shelves={shelves.filter(shelf => shelf.kind.startsWith('postal_'))} />
           </div>
         )}
 
