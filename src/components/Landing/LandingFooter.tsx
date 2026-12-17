@@ -4,7 +4,7 @@ import { TENANT } from '@/config/tenant'
 /** 바닥글 — 운영 주체(씨마켓)와 시스템 제공자(엔씨하이)를 작게 나란히 적는다. */
 export default function LandingFooter() {
   return (
-    <footer className="border-t border-border bg-[#f7f7f8]">
+    <footer className="border-t border-border bg-white">
       <div className="container-content px-5 pt-10 pb-28 sm:px-10 lg:pb-10">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>

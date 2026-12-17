@@ -134,7 +134,7 @@ export default function CategoryStrip() {
   const renderCard = (category: ShowcaseCategory, key: string, cloned: boolean) => {
     const href = `/shop/products?q=${encodeURIComponent(category.query)}`
     const isActive = activeId === category.id
-    const fill = ({ office: '#eee8fb', snack: '#fff0df', reagent: '#e6f3ec', post: '#e7effb', supplies: '#f9e8ed' } as Record<string, string>)[category.id]
+    const fill = ({ office: '#ffec9e', snack: '#fff0df', reagent: '#e6f3ec', post: '#e7effb', supplies: '#f9e8ed' } as Record<string, string>)[category.id]
 
 
     return (
@@ -166,7 +166,7 @@ export default function CategoryStrip() {
             <span className="relative z-[2] flex w-[48%] flex-col justify-between py-4 pr-2 pl-5 sm:py-5 sm:pl-6">
               <span className="block">
                 <span
-                  className={`block text-[12px] font-semibold transition-colors sm:text-[13px] ${
+                  className={`block text-xs font-semibold transition-colors sm:text-sm ${
                     isActive ? 'text-violet-strong' : 'text-violet'
                   }`}
                 >
@@ -174,7 +174,7 @@ export default function CategoryStrip() {
                 </span>
 
                 {/* 두 줄이 상한이다 — 글자가 길어져도 세 줄로 흐르지 않게 잘라 둔다. */}
-                <span className="text-text mt-2 line-clamp-2 block text-[17px] leading-[1.38] font-semibold sm:text-[19px]">
+                <span className="text-text mt-2 line-clamp-2 block text-lg leading-[1.38] font-semibold sm:text-xl">
                   {category.lines[0]}
                   <br />
                   {category.lines[1]}
@@ -225,7 +225,7 @@ export default function CategoryStrip() {
   }
 
   return (
-    <section aria-label="카테고리" className="w-full px-4 py-3 sm:px-6 sm:py-5">
+    <section aria-label="카테고리" className="landing-gutter py-3 sm:py-5">
       <div
         ref={trackRef}
         onPointerDown={onPointerDown}
