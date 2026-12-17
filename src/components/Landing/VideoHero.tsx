@@ -25,8 +25,7 @@ const MAX_W = 1280; // .landing-gutter 의 본문 최대 폭
  *     히어로 자리는 늘 카드 높이다. 화면 가득일 때만 영상 면이 그 아래로 화면 끝까지 넘치고,
  *     본문(.landing-hero-follow)은 그만큼(`--hero-push`) 아래로 밀려 화면 끝에 붙어 있다.
  *     줄어들 때 둘이 같은 0.7초·같은 곡선으로 움직여, 본문이 영상 아래 끝에 붙은 채 함께 올라온다.
- *  2. 그다음 흰 본문이 올라와 히어로를 덮는다(sticky). 덮이는 동안 글자는 위로 빠지며 옅어지고,
- *     영상은 조금 커지며 어두워진다(`--hero-p`, 0→1).
+ *  2. 그다음은 보통 페이지처럼 카드와 본문이 함께 위로 스크롤된다(본문이 카드를 덮지 않는다).
  * 모션 최소화 설정이면 처음부터 카드 자리에 있고 움직이지 않는다.
  */
 export default function VideoHero() {
@@ -72,12 +71,6 @@ export default function VideoHero() {
         "--hero-push",
         `${collapsed ? 0 : Math.max(vh - cardBottom, 0)}px`,
       );
-
-      // 2단계 진행도 — 카드 높이만큼 스크롤하면 1(본문이 카드를 다 덮는다)
-      if (!reduced) {
-        const p = Math.min(Math.max(y / cardBottom, 0), 1);
-        el.style.setProperty("--hero-p", p.toFixed(4));
-      }
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -103,7 +96,7 @@ export default function VideoHero() {
     <>
       <section
         ref={ref}
-        className="landing-hero sticky top-0 w-full"
+        className="landing-hero relative w-full"
       >
         {/* 영상 면 — 화면 가득에서 카드 크기로 실제로 줄어든다 */}
         <div className="landing-hero-frame bg-navy absolute isolate overflow-hidden">

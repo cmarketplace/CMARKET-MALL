@@ -400,9 +400,8 @@ body {
   padding-inline: var(--landing-gutter);
 }
 
-/* 히어로 시차 스크롤 — VideoHero 가 넘기는 진행도 --hero-p(0→1)로 그린다. */
+/* 히어로 — 화면 가득에서 카드로 줄어드는 영상 면. 값(--ct·--cl·--cb·--cr·--hh)은 VideoHero 가 넣는다. */
 .landing-hero {
-  --hero-p: 0;
   --ct: 0px; /* 보이는 영상 면: 위·양옆·아래 여백과 모서리 */
   --cl: 0px;
   --cb: 0px;
@@ -440,12 +439,8 @@ body {
 [data-hero-ready] .landing-hero-follow {
   transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.landing-hero-media {
-  transform: scale(calc(1 + var(--hero-p) * 0.08));
-  will-change: transform;
-}
 .landing-hero-shade {
-  opacity: calc(0.25 + var(--hero-p) * 0.35);
+  opacity: 0.25;
 }
 .landing-hero-copy {
   top: var(--ct);
@@ -453,9 +448,6 @@ body {
   right: var(--cl);
   bottom: var(--cb);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 2px 24px rgba(0, 0, 0, 0.35);
-  transform: translateY(calc(var(--hero-p) * -120px));
-  opacity: calc(1 - var(--hero-p) * 1.6);
-  will-change: transform, opacity;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-hero-ready] .landing-hero-frame,
