@@ -6,14 +6,14 @@ import { TENANT } from '@/config/tenant'
 export default function LandingFooter() {
   return (
     <footer className="border-t border-border bg-[#f7f7f8]">
-      <div className="container-content px-5 py-10 sm:px-10">
+      <div className="container-landing pt-10 pb-28 lg:pb-10">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div>
             <p className="text-lg font-semibold text-text">{TENANT.shopName}</p>
             <p className="mt-2 text-sm leading-6 text-muted">여러 업체 가격을 비교하고 바로 주문하는 쇼핑몰</p>
           </div>
           <nav aria-label="푸터 메뉴" className="flex gap-6 text-sm font-medium text-muted-strong">
-            <Link href="#how" className="py-3 hover:text-primary">이용 방법</Link>
+            <Link href="#compare" className="py-3 hover:text-primary">가격 비교</Link>
             <Link href="/shop" className="py-3 hover:text-primary">쇼핑몰 바로가기 ↗</Link>
           </nav>
         </div>
