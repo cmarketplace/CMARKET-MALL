@@ -2,7 +2,12 @@ import Link from "next/link";
 
 import { HERO_MEDIA } from "@/config/hero-media";
 
-/** 가로 폭에 맞춰 비율이 바뀌는 영상 히어로. 영상 경로는 hero-media.ts에서 관리한다. */
+/**
+ * 가로 폭에 맞춰 비율이 바뀌는 영상 히어로. 영상 경로는 hero-media.ts에서 관리한다.
+ *
+ * 문구에 «최저가만» 을 쓰지 않는다(2026-12-17 대표). 발주기관은 업체를 직접 고를 수 있어 사실과 다르고,
+ * 근거를 대야 하는 최상급 표현이다.
+ */
 export default function VideoHero() {
   const hasVideo = HERO_MEDIA.src.length > 0;
 
@@ -36,11 +41,11 @@ export default function VideoHero() {
               <h1 className="text-[28px] leading-[1.3] break-keep font-semibold tracking-tight text-white sm:text-[38px] lg:text-[48px]">
                 일하는 모든 곳에 필요한 물품
                 <br />
-                최저가만 모아드려요
+                여러 업체 가격을 한 번에
               </h1>
 
               <p className="mx-auto mt-5 max-w-xl text-[15px] leading-[1.8] text-white/85 sm:text-base">
-                승인된 상품만 모아 여러 공급 단가 중 최저가를 자동으로 적용합니다.
+                승인된 상품만 모았습니다. 업체별로 비교해 고르거나, 가장 낮은 가격으로 바로 담으세요.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3">

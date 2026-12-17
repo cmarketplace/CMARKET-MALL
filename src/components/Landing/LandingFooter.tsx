@@ -17,13 +17,51 @@ export default function LandingFooter() {
             <Link href="/shop" className="py-3 hover:text-primary">쇼핑몰 바로가기 ↗</Link>
           </nav>
         </div>
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-0 border-t border-border pt-4 text-xs text-muted">
-          <CompanyLink role="운영" {...TENANT.companies.operator} />
-          <CompanyLink role="시스템 제공자" {...TENANT.companies.systemProvider} />
-          <span>© C-Market. All rights reserved.</span>
+        <div className="mt-8 border-t border-border pt-4 text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-0">
+            <CompanyLink role="운영" {...TENANT.companies.operator} />
+            <CompanyLink role="시스템 제공자" {...TENANT.companies.systemProvider} />
+          </div>
+          <BusinessInfo />
+          <p className="mt-4">© C-Market. All rights reserved.</p>
         </div>
       </div>
     </footer>
+  )
+}
+
+/** 운영자 정보 — 쇼핑몰 첫 화면에 보여야 하는 항목(전자상거래법 제10조). */
+function BusinessInfo() {
+  const { business } = TENANT
+  const items = [
+    `대표이사 ${business.ceo}`,
+    `사업자등록번호 ${business.registrationNo}`,
+    `통신판매업 신고번호 ${business.mailOrderNo}`,
+    `호스팅 ${business.hosting}`,
+  ]
+
+  return (
+    <address className="mt-1 leading-6 not-italic">
+      <div className="flex flex-wrap items-center gap-x-4">
+        {items.map(item => (
+          <span key={item}>{item}</span>
+        ))}
+        <a
+          href={business.verifyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center font-medium text-muted-strong underline underline-offset-4 hover:text-primary sm:min-h-6"
+        >
+          사업자정보 확인
+          <span className="sr-only"> 새 창으로 열기</span>
+        </a>
+      </div>
+      <div className="flex flex-wrap gap-x-4">
+        <span>{business.address}</span>
+        <a href={`tel:${business.tel}`} className="hover:text-primary">전화 {business.tel}</a>
+        <a href={`mailto:${business.email}`} className="hover:text-primary">이메일 {business.email}</a>
+      </div>
+    </address>
   )
 }
 

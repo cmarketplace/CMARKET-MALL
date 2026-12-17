@@ -26,6 +26,22 @@ export const TENANT = {
     systemProvider: { name: '엔씨하이(주)', url: 'https://semo.io.kr' },
   },
 
+  /**
+   * 사이버몰 첫 화면에 보여야 하는 운영자 정보(전자상거래법 제10조). 바닥글과 이용약관이 같이 쓴다.
+   * 통신판매업 신고번호는 씨마켓 옛 몰(c-point.co.kr) 바닥글의 값이다 — 사업자등록번호가 같다.
+   */
+  business: {
+    ceo: '박정호',
+    registrationNo: '101-81-95319',
+    mailOrderNo: '2003300010130200872',
+    address: '(03909) 서울특별시 마포구 매봉산로 37 DMC 산학협력연구센터 1105호',
+    tel: '02-742-9217',
+    email: 'c1237@c-market.net',
+    /** 공정거래위원회 통신판매 사업자정보 조회 */
+    verifyUrl: 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=1018195319',
+    hosting: 'Vercel Inc.',
+  },
+
   /** 안전결제의 계약 상대 — 결제 화면·영수증에 그대로 적힌다 */
   safePaymentCounterpart: '씨마켓플레이스(주)',
 
