@@ -33,7 +33,7 @@ export default function StickyBuyBar() {
   return (
     <div
       inert={!visible}
-      className={`fixed inset-x-0 bottom-0 z-40 bg-white/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(26,19,64,0.12)] backdrop-blur transition-transform duration-300 lg:hidden ${
+      className={`fixed inset-x-0 bottom-0 z-40 bg-white/95 px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(26,19,64,0.12)] backdrop-blur transition-transform duration-300 lg:hidden ${
         visible ? 'translate-y-0' : 'translate-y-full'
       }`}
     >

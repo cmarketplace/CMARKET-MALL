@@ -87,7 +87,7 @@ export default function MandatoryBadges() {
                   </li>
                 ))}
               </ul>
-              <p className="text-muted mt-5 text-center text-sm">예시 화면입니다</p>
+              <p className="text-muted mt-5 text-center text-sm">발주기관 화면을 본뜬 예시입니다</p>
             </div>
           </RevealCard>
         </div>

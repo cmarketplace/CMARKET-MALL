@@ -106,15 +106,15 @@ export default function MandatoryCalculator() {
             </li>
           ))}
         </ul>
-        {!expanded && (
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="text-text border-border mt-2.5 h-12 w-full cursor-pointer border bg-white text-base font-semibold sm:hidden"
-          >
-            {rows.length - PHONE_ROWS}가지 더 보기
-          </button>
-        )}
+        {/* 펴도 단추를 지우지 않는다 — 사라지면 키보드 초점이 문서 맨 앞으로 튄다 */}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(open => !open)}
+          className="text-text border-border mt-2.5 h-12 w-full cursor-pointer border bg-white text-base font-semibold sm:hidden"
+        >
+          {expanded ? '접기' : `${rows.length - PHONE_ROWS}가지 더 보기`}
+        </button>
         <p className="text-muted mt-5 text-sm leading-6">
           {UNCOUNTED.map(category => category.label).join(' · ')}은 구매액만으로 계산할 수 없어 뺐습니다.
           <br />

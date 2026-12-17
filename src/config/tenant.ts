@@ -20,8 +20,11 @@ export const TENANT = {
   /** 운영 주체 정식 명칭. 안내 문구·메타데이터에 쓴다 */
   orgName: '씨마켓',
 
-  /** 시스템 제공자 — 바닥글에 운영 주체와 나란히 적는다(2026-12-17 대표) */
-  systemProvider: '엔씨하이',
+  /** 바닥글의 회사 이름과 누르면 가는 본 홈페이지(2026-12-17 대표) */
+  companies: {
+    operator: { name: '(주)씨마켓플레이스', url: 'https://www.c-market.net' },
+    systemProvider: { name: '엔씨하이(주)', url: 'https://semo.io.kr' },
+  },
 
   /** 안전결제의 계약 상대 — 결제 화면·영수증에 그대로 적힌다 */
   safePaymentCounterpart: '씨마켓플레이스(주)',

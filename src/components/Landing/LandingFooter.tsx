@@ -17,18 +17,30 @@ export default function LandingFooter() {
             <Link href="/shop" className="py-3 hover:text-primary">쇼핑몰 바로가기 ↗</Link>
           </nav>
         </div>
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-6 text-xs text-muted">
-          <span className="flex items-center gap-2">
-            운영
-            <span className="text-sm font-semibold text-muted-strong">{TENANT.orgName}</span>
-          </span>
-          <span className="flex items-center gap-2">
-            시스템 제공자
-            <span className="text-sm font-semibold text-muted-strong">{TENANT.systemProvider}</span>
-          </span>
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-0 border-t border-border pt-4 text-xs text-muted">
+          <CompanyLink role="운영" {...TENANT.companies.operator} />
+          <CompanyLink role="시스템 제공자" {...TENANT.companies.systemProvider} />
           <span>© C-Market. All rights reserved.</span>
         </div>
       </div>
     </footer>
+  )
+}
+
+/** 회사 이름 — 누르면 그 회사 홈페이지가 새 창으로 열린다(보던 몰은 그대로 남는다). */
+function CompanyLink({ role, name, url }: { role: string; name: string; url: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      {role}
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-muted-strong underline-offset-4 hover:text-primary hover:underline"
+      >
+        {name}
+        <span className="sr-only"> 홈페이지 새 창으로 열기</span>
+      </a>
+    </span>
   )
 }

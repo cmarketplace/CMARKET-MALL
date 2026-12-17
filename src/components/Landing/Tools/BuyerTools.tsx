@@ -33,10 +33,17 @@ export default function BuyerTools() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
-    if (!step) return
+    const last = TOOLS.length - 1
+    const next = {
+      ArrowRight: active === last ? 0 : active + 1,
+      ArrowDown: active === last ? 0 : active + 1,
+      ArrowLeft: active === 0 ? last : active - 1,
+      ArrowUp: active === 0 ? last : active - 1,
+      Home: 0,
+      End: last,
+    }[event.key]
+    if (next === undefined) return
     event.preventDefault()
-    const next = (active + step + TOOLS.length) % TOOLS.length
     setActive(next)
     tabs.current[next]?.focus()
   }
@@ -90,7 +97,8 @@ export default function BuyerTools() {
               id={`tool-panel-${key}`}
               aria-labelledby={`tool-tab-${key}`}
               hidden={i !== active}
-              className="bg-blue-tint mt-2.5 rounded-lg p-5 sm:mt-4 sm:p-10 lg:p-12"
+              tabIndex={0} // 누를 것이 없는 탭(법정 점검)도 키보드로 내용에 닿게 한다
+              className="bg-blue-tint focus-visible:outline-primary mt-2.5 focus-visible:outline-2 rounded-lg p-5 sm:mt-4 sm:p-10 lg:p-12"
             >
               <Panel />
             </div>

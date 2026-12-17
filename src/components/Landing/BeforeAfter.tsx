@@ -12,6 +12,9 @@ import { RevealCard, RevealSection } from './SectionReveal'
  * 오른쪽은 사진 대신 «찾고 → 담고 → 가장 낮은 가격 → 구매완료» 가 실제로 돌아가는 그림을 둔다 —
  * 말로 적는 것보다 빠르고, 사진 속 노트북 화면에는 예전 이름(C-Market Mall)이 박혀 있었다.
  *
+ * 오른쪽 세 줄은 발주기관 화면 기준이라고 적는다 — 기업 회원에게는 업체 이름·납기 없이 가장 낮은 가격
+ * 하나만 보인다(`viewer-mask.ts`).
+ *
  * 왼쪽에 적은 것은 손님 후기가 아니라 흔한 상황이다. 따옴표나 이름을 달지 않는다.
  */
 const BEFORE = ['업체마다 전화해서 견적을 받고', '양식이 다른 견적서를 엑셀에 옮겨 적고', '의무구매가 되는 업체인지 따로 찾아봅니다']
@@ -58,7 +61,7 @@ export default function BeforeAfter() {
           <article className="rounded-lg bg-[#eee8fb] p-5 sm:p-9">
             <div className="flex items-baseline justify-between gap-3">
               <p className="text-primary text-sm font-semibold sm:text-base">세모네모에서는</p>
-              <p className="text-muted-strong text-xs sm:text-sm">그림 속 가격은 예시입니다</p>
+              <p className="text-muted-strong text-xs sm:text-sm">발주기관 화면 기준 · 가격은 예시</p>
             </div>
             <div className="mt-5 flex items-center justify-center overflow-hidden rounded-md bg-[#f5f2fc] sm:mt-7 lg:aspect-[3/2]">
               <HeroUiAnimation />
