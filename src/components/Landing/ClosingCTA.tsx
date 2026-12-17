@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { TENANT } from '@/config/tenant'
 import { RevealCard, RevealSection, RevealTitle } from './SectionReveal'
 
 /**
@@ -9,7 +10,7 @@ import { RevealCard, RevealSection, RevealTitle } from './SectionReveal'
  */
 export default function ClosingCTA() {
   return (
-    <RevealSection className="relative overflow-hidden bg-white py-16 sm:py-20">
+    <RevealSection className="relative overflow-hidden bg-white py-14 sm:py-20">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[radial-gradient(70%_100%_at_50%_100%,var(--color-blue-tint-2)_0%,var(--color-blue-tint)_50%,transparent_100%)]"
@@ -20,15 +21,14 @@ export default function ClosingCTA() {
           <h2 className="text-text text-[28px] leading-[1.32] font-semibold sm:text-[38px] lg:text-[40px]">
             필요한 상품을
             <br />
-            <span className="keyword-gradient-glow">C-Market Mall</span>에서 바로 찾아보세요
+            <span className="keyword-gradient-glow">{TENANT.shopName}</span>에서 바로 찾아보세요
           </h2>
         </RevealTitle>
 
         <RevealCard>
-          {/* 「가입 없이 열립니다」 같은 문장은 쓰지 않는다 — 지금은 맞지만 씨마켓 SSO 가
-            * 붙는 순간 거짓이 되고, 랜딩은 그때 아무도 다시 안 읽는다. */}
+          {/* 몰은 씨마켓 로그인 뒤에만 열린다(`proxy.ts`). «가입 없이» 같은 말은 쓰지 않는다. */}
           <p className="text-muted mt-6 text-[15px] leading-[1.8] sm:text-base">
-            승인된 상품을 둘러보고 필요한 품목을 담아보세요.
+            {TENANT.orgName} 회원으로 로그인하면 바로 둘러볼 수 있습니다.
           </p>
 
           <Link
