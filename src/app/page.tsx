@@ -42,8 +42,8 @@ export default function LandingPage() {
       <main className="flex-1">
         <VideoHero />
 
-        {/* 히어로 위로 올라와 덮는 본문 — 흰 면이 히어로(sticky)를 가린다.
-            맨 위(영상 화면 가득)에서는 화면 끝에 붙어 있다가 영상이 줄어들 때 함께 올라온다 */}
+        {/* 히어로 다음 본문 — 맨 위(영상 화면 가득)에서는 화면 끝에 붙어 있다가
+            영상이 카드로 줄어들 때 함께 올라온다. 그 뒤로는 카드와 함께 스크롤된다 */}
         <div className="landing-hero-follow relative z-10 bg-white">
           {/* 히어로와 첫 섹션 사이의 낮은 띠 — 몰의 갈래를 한 줄로 훑는다 */}
           <CategoryStrip />
