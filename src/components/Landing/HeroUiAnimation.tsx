@@ -302,7 +302,7 @@ export default function HeroUiAnimation() {
     <div className="relative w-full max-w-[560px] mx-auto select-none">
 
       {/* 메인 화이트 UI 카드 */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#f5f2fc] p-6 sm:p-7  transition-all duration-500 min-h-[410px] flex flex-col justify-between">
+      <div className="relative overflow-hidden rounded-3xl bg-[#ffffff] p-6 sm:p-7  transition-all duration-500 min-h-[410px] flex flex-col justify-between">
         
         {/* 상단 브라우저/엔진 헤더 바 & 실시간 장바구니 위젯 (Blue Color) */}
         <div className="flex items-center justify-between   pb-3.5 mb-5">
@@ -316,20 +316,20 @@ export default function HeroUiAnimation() {
           <div
             className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold transition-all duration-300 ${
               cartCount > 0
-                ? 'bg-[#f5f2fd] text-[#573ec9]   scale-105 '
+                ? 'bg-[#f4f5f6] text-[#191f28]   scale-105 '
                 : 'bg-[#F0F5FA] text-[#64748B]'
             }`}
           >
             <ShoppingCart
               className={`w-3.5 h-3.5 transition-transform duration-300 ${
-                cartCount > 0 ? 'text-[#573ec9] scale-110' : 'text-[#64748B]'
+                cartCount > 0 ? 'text-[#191f28] scale-110' : 'text-[#64748B]'
               }`}
             />
             <span className="text-[11px] font-medium">장바구니</span>
             <span
               className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[11px] font-bold rounded-full transition-all duration-300 ${
                 cartCount > 0
-                  ? 'bg-[#573ec9] text-white'
+                  ? 'bg-[#191f28] text-white'
                   : 'bg-[#E2E8F0] text-[#64748B]'
               }`}
             >
@@ -351,22 +351,22 @@ export default function HeroUiAnimation() {
             className={`flex items-center justify-between gap-3 w-full h-12 px-4 rounded-2xl  transition-all duration-300 ${
               phase >= 1
                 ? '   bg-white '
-                : ' bg-[#faf9fe]'
+                : ' bg-[#ffffff]'
             }`}
           >
             <div className="flex items-center gap-3 flex-1">
               <Search
                 className={`w-4.5 h-4.5 transition-colors ${
-                  phase >= 1 ? 'text-[#573ec9]' : 'text-[#94A3B8]'
+                  phase >= 1 ? 'text-[#191f28]' : 'text-[#94A3B8]'
                 }`}
               />
               {/* 입력칸은 비워 둔 채로 시작한다 — 안내 문구가 있으면 타이핑이 «고쳐 쓰는»
                 * 동작처럼 보인다. 빈 칸에서 시작해야 «검색한다»로 읽힌다. */}
-              <div className="relative flex-1 text-[14px] font-medium text-[#1a1340]">
-                <span className="font-semibold text-[#1a1340]">
+              <div className="relative flex-1 text-[14px] font-medium text-[#191f28]">
+                <span className="font-semibold text-[#191f28]">
                   {typedText}
                   {phase === 1 && (
-                    <span className="inline-block w-0.5 h-4 ml-0.5 align-middle bg-[#573ec9] animate-pulse" />
+                    <span className="inline-block w-0.5 h-4 ml-0.5 align-middle bg-[#191f28] animate-pulse" />
                   )}
                 </span>
               </div>
@@ -376,7 +376,7 @@ export default function HeroUiAnimation() {
             <div
               className={`flex h-8 w-8 items-center justify-center rounded-xl transition-all duration-300 ${
                 phase >= 2
-                  ? 'bg-[#573ec9] text-white  scale-100'
+                  ? 'bg-[#191f28] text-white  scale-100'
                   : 'bg-[#F0F5FA] text-[#94A3B8]'
               }`}
             >
@@ -442,7 +442,7 @@ export default function HeroUiAnimation() {
 
                   {/* 담기 직전의 + 배지 */}
                   {isMatch && phase === 3 && (
-                    <span className="animate-pop-in absolute -right-1.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#573ec9] text-[12px] font-bold leading-none text-white ">
+                    <span className="animate-pop-in absolute -right-1.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#191f28] text-[12px] font-bold leading-none text-white ">
                       +
                     </span>
                   )}
@@ -520,7 +520,7 @@ export default function HeroUiAnimation() {
                     />
                   </svg>
                 </span>
-                <span className="animate-pop-in rounded-full bg-white px-4 py-1.5 text-[14px] font-bold text-[#1a1340] ">
+                <span className="animate-pop-in rounded-full bg-white px-4 py-1.5 text-[14px] font-bold text-[#191f28] ">
                   구매완료
                 </span>
               </>
@@ -576,11 +576,11 @@ export default function HeroUiAnimation() {
 function CartShape() {
   return (
     <svg viewBox="0 0 260 180" aria-hidden="true" className="absolute inset-0 h-full w-full">
-      <path d="M20 24h30a7 7 0 0 1 7 6l19 94h138a6 6 0 0 1 0 12H72a8 8 0 0 1-8-6L45 36H20a6 6 0 0 1 0-12Z" fill="#7960cf" />
-      <path d="M58 52h177a9 9 0 0 1 9 11l-13 44a14 14 0 0 1-14 10H71Z" fill="#bdaaf1" />
-      <path d="M58 52h177a9 9 0 0 1 9 11l-3 10H62Z" fill="#7960cf" />
-      <circle cx="90" cy="153" r="12" fill="#7960cf" />
-      <circle cx="207" cy="153" r="12" fill="#7960cf" />
+      <path d="M20 24h30a7 7 0 0 1 7 6l19 94h138a6 6 0 0 1 0 12H72a8 8 0 0 1-8-6L45 36H20a6 6 0 0 1 0-12Z" fill="#3a4250" />
+      <path d="M58 52h177a9 9 0 0 1 9 11l-13 44a14 14 0 0 1-14 10H71Z" fill="#cfd3d9" />
+      <path d="M58 52h177a9 9 0 0 1 9 11l-3 10H62Z" fill="#3a4250" />
+      <circle cx="90" cy="153" r="12" fill="#3a4250" />
+      <circle cx="207" cy="153" r="12" fill="#3a4250" />
     </svg>
   )
 }

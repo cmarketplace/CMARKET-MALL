@@ -1,14 +1,14 @@
-import BeforeAfter from '@/components/Landing/BeforeAfter'
-import CategoryStrip from '@/components/Landing/CategoryStrip'
-import ClosingCTA from '@/components/Landing/ClosingCTA'
-import LandingFooter from '@/components/Landing/LandingFooter'
-import LandingHeader from '@/components/Landing/LandingHeader'
-import MandatoryBadges from '@/components/Landing/MandatoryBadges'
-import Payment from '@/components/Landing/Payment'
-import PriceCompare from '@/components/Landing/PriceCompare'
-import StickyBuyBar from '@/components/Landing/StickyBuyBar'
-import BuyerTools from '@/components/Landing/Tools/BuyerTools'
-import VideoHero from '@/components/Landing/VideoHero'
+import BeforeAfter from "@/components/Landing/BeforeAfter";
+import CategoryStrip from "@/components/Landing/CategoryStrip";
+import ClosingCTA from "@/components/Landing/ClosingCTA";
+import LandingFooter from "@/components/Landing/LandingFooter";
+import LandingHeader from "@/components/Landing/LandingHeader";
+import MandatoryBadges from "@/components/Landing/MandatoryBadges";
+import Payment from "@/components/Landing/Payment";
+import PriceCompare from "@/components/Landing/PriceCompare";
+import StickyBuyBar from "@/components/Landing/StickyBuyBar";
+import BuyerTools from "@/components/Landing/Tools/BuyerTools";
+import VideoHero from "@/components/Landing/VideoHero";
 
 /**
  * 랜딩 — **처음 디자인을 이어받고**, 순서만 잘 팔리는 상품 상세페이지처럼 다시 짰다.
@@ -42,19 +42,23 @@ export default function LandingPage() {
       <main className="flex-1">
         <VideoHero />
 
-        {/* 히어로와 첫 섹션 사이의 낮은 띠 — 몰의 갈래를 한 줄로 훑는다 */}
-        <CategoryStrip />
+        {/* 히어로 위로 올라와 덮는 본문 — 흰 면이 히어로(sticky)를 가린다.
+            맨 위(영상 화면 가득)에서는 화면 끝에 붙어 있다가 영상이 줄어들 때 함께 올라온다 */}
+        <div className="landing-hero-follow relative z-10 bg-white">
+          {/* 히어로와 첫 섹션 사이의 낮은 띠 — 몰의 갈래를 한 줄로 훑는다 */}
+          <CategoryStrip />
 
-        <BeforeAfter />
-        <PriceCompare />
-        <MandatoryBadges />
-        <Payment />
-        <BuyerTools />
-        <ClosingCTA />
+          <BeforeAfter />
+          <PriceCompare />
+          <MandatoryBadges />
+          <Payment />
+          <BuyerTools />
+          <ClosingCTA />
+        </div>
       </main>
 
       <LandingFooter />
       <StickyBuyBar />
     </div>
-  )
+  );
 }
