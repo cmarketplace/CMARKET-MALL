@@ -29,13 +29,18 @@ export default function PointMandatory() {
           <p className="mt-6 max-w-[30em] text-[17px] leading-[1.7] text-white/85 sm:text-xl">
             실적이 인정되는 업체는 이름 바로 옆에 표시됩니다. 어느 업체에서 사야 할지 사기 전에 보입니다.
           </p>
-          <Link
-            href="/shop/products?program=any"
-            className="text-primary rounded-control group hover:bg-mint hover:text-ink mt-9 inline-flex h-14 items-center gap-2 bg-white px-7 text-base font-semibold transition-colors"
-          >
-            법적구매 상품만 보기
-            <ArrowRight aria-hidden="true" className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-          </Link>
+          <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
+            <Link
+              href="/shop/products?program=any"
+              className="text-primary rounded-control group hover:bg-mint hover:text-ink inline-flex h-14 items-center gap-2 bg-white px-7 text-base font-semibold transition-colors"
+            >
+              법적구매 상품만 보기
+              <ArrowRight aria-hidden="true" className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <a href="#tools" className="hover:text-mint inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-4 transition-colors">
+              남은 금액 계산해 보기
+            </a>
+          </div>
         </RevealTitle>
 
         <RevealCard>

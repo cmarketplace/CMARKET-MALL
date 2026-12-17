@@ -8,6 +8,7 @@ import PointCompare from '@/components/Landing/PointCompare'
 import PointMandatory from '@/components/Landing/PointMandatory'
 import PointPayment from '@/components/Landing/PointPayment'
 import StickyBuyBar from '@/components/Landing/StickyBuyBar'
+import BuyerTools from '@/components/Landing/Tools/BuyerTools'
 
 /**
  * 랜딩 — 잘 팔리는 상품 상세페이지의 순서를 따른다(2026-12-17 대표 «상품 상세페이지처럼 사람을 훅킹해야해»).
@@ -16,7 +17,8 @@ import StickyBuyBar from '@/components/Landing/StickyBuyBar'
  *   2. 공감     구매 담당자의 하루
  *   3. 증거     가격 비교 · 법적구매 실적 · 결제
  *   4. 진열     상품 갈래 다섯
- *   5. 행동     마지막 단추(휴대폰은 아래에 늘 붙는 단추)
+ *   5. 도구     의무구매 계산 · 예산 채우기 · 기관별 품목 · 법정 점검(섹션 하나에 탭으로)
+ *   6. 행동     마지막 단추(휴대폰은 아래에 늘 붙는 단추)
  *
  * 같은 날 먼저 받은 말 «핵심만, 세모네모에 맞게» 도 그대로다. 공동구매·사무실 관리·단가계약·구해드림은
  * 몰 안 메뉴(`ShopNav.tsx`)가 맡고 랜딩에 다시 늘어놓지 않는다 — 소개가 두 벌이면 한쪽이 늦게 고쳐진다.
@@ -41,6 +43,7 @@ export default function LandingPage() {
         <PointMandatory />
         <PointPayment />
         <CategoryWall />
+        <BuyerTools />
         <ClosingCTA />
       </main>
 

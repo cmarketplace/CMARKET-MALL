@@ -14,6 +14,7 @@ export default function LandingFooter() {
           </div>
           <nav aria-label="푸터 메뉴" className="flex gap-6 text-sm font-medium text-muted-strong">
             <Link href="#compare" className="py-3 hover:text-primary">가격 비교</Link>
+            <Link href="#tools" className="py-3 hover:text-primary">담당자 도구</Link>
             <Link href="/shop" className="py-3 hover:text-primary">쇼핑몰 바로가기 ↗</Link>
           </nav>
         </div>
