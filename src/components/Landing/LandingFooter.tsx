@@ -1,8 +1,7 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { TENANT } from '@/config/tenant'
 
-/** 바닥글 — 운영 주체(씨마켓)는 여기에만 작게 적는다. */
+/** 바닥글 — 운영 주체(씨마켓)와 시스템 제공자(엔씨하이)를 작게 나란히 적는다. */
 export default function LandingFooter() {
   return (
     <footer className="border-t border-border bg-[#f7f7f8]">
@@ -18,10 +17,14 @@ export default function LandingFooter() {
             <Link href="/shop" className="py-3 hover:text-primary">쇼핑몰 바로가기 ↗</Link>
           </nav>
         </div>
-        <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-6 text-xs text-muted">
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-6 text-xs text-muted">
           <span className="flex items-center gap-2">
             운영
-            <Image src="/images/cmarket-logo.png" alt={TENANT.orgName} width={525} height={105} className="h-auto w-[72px]" />
+            <span className="text-sm font-semibold text-muted-strong">{TENANT.orgName}</span>
+          </span>
+          <span className="flex items-center gap-2">
+            시스템 제공자
+            <span className="text-sm font-semibold text-muted-strong">{TENANT.systemProvider}</span>
           </span>
           <span>© C-Market. All rights reserved.</span>
         </div>
