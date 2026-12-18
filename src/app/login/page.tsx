@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import Image from 'next/image'
 
 import { signInWithCmarket } from '@/app/actions/auth'
+import { LoginErrorNotice } from '@/app/login/LoginErrorNotice'
 import { SignInButton } from '@/app/login/SignInButton'
 import { auth } from '@/auth'
 import { TENANT } from '@/config/tenant'
@@ -48,6 +49,11 @@ export default async function LoginPage({
         세모네모는 씨마켓 회원만 이용할 수 있습니다. 발주기관은 공급사별 단가와 낙찰가 기준을
         비교해 주문하고, 공급사 회원은 세모네모 판매가로 안전결제 구매를 할 수 있습니다.
       </p>
+      {/* 기업 회원이 «몰에 따로 가입해야 하나» 를 묻지 않게 — 로그인은 씨마켓 SSO 하나뿐이다(auth.ts) */}
+      <p className="text-muted mt-2 text-sm leading-6 break-keep">
+        발주기관도 공급사(기업 회원)도 씨마켓에서 쓰는 아이디 그대로 로그인합니다. 이 몰에 따로 가입하지
+        않습니다.
+      </p>
 
       {error === 'not_allowed' ? (
         <p className="mt-6 rounded-2xl bg-[#fdecec] px-4 py-3 text-sm leading-6 text-[#b42318]">
@@ -61,6 +67,9 @@ export default async function LoginPage({
           로그인 설정이 완료되지 않아 지금은 입장할 수 없습니다.
         </p>
       ) : null}
+
+      {/* 위 둘 말고 Auth.js 가 붙여 오는 실패 이유(취소·오래된 로그인 창 등) + 연락처 */}
+      <LoginErrorNotice code={error} />
 
       <form action={signInWithCmarket} className="mt-8">
         <input type="hidden" name="redirectTo" value={safeNextPath(next)} />

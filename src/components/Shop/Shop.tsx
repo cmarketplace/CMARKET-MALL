@@ -9,7 +9,9 @@ import { ANY_PROGRAM, type MandatoryProgramIndex } from "@/lib/mandatory";
 import type { StorefrontCategoryGroup } from "@/lib/semo-feed";
 import { getWishSnapshot } from "@/lib/wishes";
 import type { Product } from "./product.data";
+import LoginExpiredNotice from "./LoginExpiredNotice";
 import ShopNav from "./ShopNav";
+import ShopStatusPage from "./ShopStatusPage";
 import ShopCategoryFilter from "./ShopCategoryFilter";
 import ProductGrid, { type SortOrder } from "./ProductGrid";
 
@@ -122,6 +124,11 @@ export default function Shop({
    */
   const [isReloading, setIsReloading] = useState(false);
   const [failed, setFailed] = useState(loadFailed);
+  /**
+   * 목록 API 가 401 — 로그인이 끝났다. 그때 보던 주소(다시 로그인한 뒤 돌아올 곳)를 담는다.
+   * «불러오지 못했습니다 · 잠시 후 다시» 와 다른 안내라 `failed` 와 따로 둔다.
+   */
+  const [expiredAt, setExpiredAt] = useState<string | null>(null);
   const requestId = useRef(0);
 
   /** 지금 조건으로 서버에서 한 쪽 받아온다. 늦게 온 응답이 최신 결과를 덮지 않게 번호를 단다. */
@@ -170,6 +177,11 @@ export default function Shop({
         }
 
         const res = await fetch(`/api/shop/items?${params.toString()}`);
+        if (res.status === 401) {
+          // 기다려도 풀리지 않는다 — 실패 안내 대신 «다시 로그인» 을 띄운다(proxy.ts 가 세션 없는 API 에 주는 값).
+          if (mine === requestId.current) setExpiredAt(window.location.pathname + window.location.search);
+          return;
+        }
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as { items: Product[]; total: number };
         if (mine !== requestId.current) return; // 더 새 요청이 이미 떴다
@@ -219,6 +231,14 @@ export default function Shop({
     }
     setActiveLeaf(category);
   };
+
+  if (expiredAt) {
+    return (
+      <ShopStatusPage>
+        <LoginExpiredNotice next={expiredAt} />
+      </ShopStatusPage>
+    );
+  }
 
   return (
     <section className="min-h-screen w-full bg-white">
