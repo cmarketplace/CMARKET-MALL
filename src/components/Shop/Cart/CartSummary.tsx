@@ -22,7 +22,7 @@ interface CartSummaryProps {
   mode: CombinationMode
   /** 업체가 전부 익명(제한 고객·미제공) — 업체·배송·계산서 수와 업체별 소계를 그리지 않는다. */
   anonymous?: boolean
-  /** 공급기업 — 안전결제뿐이라 계산서는 업체 수와 무관하게 씨마켓 발행 1장이다(직접 구매 없음). */
+  /** 공급기업 — 씨마켓이 파는 주문이라 계산서는 업체 수와 무관하게 씨마켓 발행 1장이다. */
   safeOnly?: boolean
 }
 
@@ -36,7 +36,7 @@ const formatDate = (iso: string) =>
 /**
  * 장바구니 요약 — 금액 · 업체/배송/계산서 수 · 견적서 · 결제 화면으로.
  *
- * 주문은 여기서 내지 않는다. «어떻게 살 것인가»(안전결제 / 직접 구매)를 고르는 화면이
+ * 주문은 여기서 내지 않는다. 계약 상대와 결제 방법을 보여 주고 주문을 확정하는 화면이
  * 따로 있고(`/shop/checkout`), 배송지도 거기서 적는다. 여기가 하는 일은 «얼마인가» 와
  * «견적서 먼저 받을 것인가» 둘이다.
  *
@@ -108,7 +108,7 @@ export default function CartSummary({
             {[
               ['업체', `${n}곳`],
               ['배송', `${n}건`],
-              ['계산서', n > 1 && !safeOnly ? `${n}장 · 안전결제 1장` : '1장'],
+              ['계산서', n > 1 && !safeOnly ? `${n}장` : '1장'],
             ].map(([label, value]) => (
               <div key={label}>
                 <p className="text-muted text-[11px]">{label}</p>
@@ -222,7 +222,7 @@ export default function CartSummary({
               : 'bg-bg text-muted pointer-events-none'
           }`}
         >
-          {hasSelection ? '주문 방법 선택으로' : '주문할 상품을 선택하세요'}
+          {hasSelection ? '주문서 작성하기' : '주문할 상품을 선택하세요'}
         </Link>
       </div>
     </aside>

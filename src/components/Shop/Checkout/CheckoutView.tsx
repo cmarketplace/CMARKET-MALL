@@ -10,15 +10,16 @@ import PointChargeDialog, { type OrderOutcome } from '@/components/Shop/Checkout
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
 import { calculateCartAmounts } from '@/lib/cart-amounts'
+import { supplierKey } from '@/lib/offer-pricing'
 import {
   allowedPaymentMethods,
   DEAL_TYPE_LABEL,
   isPrepaid,
+  orderRouteFor,
   ORDER_ROUTE_LABEL,
   PAYMENT_METHOD_LABEL,
   routeSummary,
   type CustomerType,
-  type OrderRoute,
   type OrderShipTo,
   type PaymentMethod,
   type PaymentOptions,
@@ -78,14 +79,12 @@ const formatDate = (iso: string) =>
   )
 
 /**
- * 주문 방법 선택 — 씨마켓 안전결제 / 공급사 직접 구매, 그리고 결제수단.
+ * 주문 확정 — 계약 상대와 금액을 보여 주고, 기업이면 결제까지 한다.
  *
- * 두 경로는 같은 장바구니·같은 조합 위에 선다(`useCartCombination`). 다른 것은 «누구와
- * 계약하고, 계산서가 몇 장이고, 문제 생기면 누구에게 말하나» 다. 가격은 같다(2026-09-14 D3).
- *
- * 고객 유형이 화면을 가른다(`allowedPaymentMethods` — 세모 서버 규칙의 사본):
- *   발주기관  경로 2개 · 안전결제면 후불·카드·포인트, 직접 구매면 후불만.
- *   공급기업  경로 선택 없음(안전결제 고정) · 포인트 선불 하나 · 업체 조합 없음 —
+ * 고객 유형이 화면을 가른다(`orderRouteFor`·`allowedPaymentMethods`, 2026-12-16 대표 결정). 고르는 것은 없다:
+ *   발주기관  공급사와 직접 계약하고 공급사에 후불로 결제한다. 주문서·계약·계산서가 공급사마다 따로 선다.
+ *            공급사 실명이 없는 품목이 섞이면 계약할 상대가 없어 주문을 막고 품목을 알린다.
+ *   공급기업  씨마켓 안전결제 · 포인트 선불 하나 · 업체 조합 없음 —
  *            세모가 최저가 공급사로 확정하고 «씨마켓 구매대행» 으로 남긴다. 씨마켓 직원 계정도
  *            여기다(2026-09-16) — 소속 회원의 포인트로 결제한다.
  *            대금이 씨마켓에 예치된 뒤 주문이 접수된다(2026-12-16) — 카드는 포인트 충전에만 쓴다.
@@ -112,7 +111,6 @@ export default function CheckoutView({
     getActiveQuoteServerSnapshot,
   )
 
-  const [route, setRoute] = useState<OrderRoute>('SAFE')
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
   const [paymentOptions, setPaymentOptions] = useState<PaymentOptionsState>({ status: 'idle' })
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null)
@@ -141,30 +139,34 @@ export default function CheckoutView({
   )
   const unitPriceOf = (line: (typeof lines)[number]) => lockedPrices.get(line.product.id) ?? line.unitPrice
 
+  /** 공급사 한 곳의 상품 금액 — 견적서로 잠긴 단가면 그 값으로(조합 계산의 소계는 카탈로그 단가다). */
+  const supplyOf = (groupKey: string) =>
+    lines
+      .filter(line => supplierKey(line.offer) === groupKey)
+      .reduce((sum, line) => sum + unitPriceOf(line) * line.quantity, 0)
+
   const amounts = calculateCartAmounts(
     lines.map(line => ({ unitPrice: unitPriceOf(line), quantity: line.quantity })),
     { shipping: result.shipping },
   )
 
-  // 직접 구매가 막히는 이유 — 안전결제 전용 업체가 섞였거나, 업체 실명이 없거나(미제공).
-  const directBlockers = lines.filter(
-    line => !line.offer.directPurchase || !line.offer.supplierId,
-  )
-  const directAvailable = !isCompany && lines.length > 0 && directBlockers.length === 0
-  const effectiveRoute: OrderRoute = isCompany || (route === 'DIRECT' && !directAvailable) ? 'SAFE' : route
+  const route = orderRouteFor(customerType)
+  // 계약할 공급사가 없는 품목(실명 미제공·직접 구매를 받지 않는 업체) — 있으면 발주기관 주문을 받을 수 없다.
+  const directBlockers = isCompany
+    ? []
+    : lines.filter(line => !line.offer.directPurchase || !line.offer.supplierId)
 
-  // 고를 수 있는 결제수단은 고객 유형 × 경로가 정한다. 경로를 바꿔 지금 고른 수단이 사라지면 첫 번째로.
-  const methods = allowedPaymentMethods(customerType, effectiveRoute)
+  const methods = allowedPaymentMethods(customerType)
   const paymentMethod: PaymentMethod =
     chosenMethod && methods.includes(chosenMethod) ? chosenMethod : methods[0]
   const prepaid = isPrepaid(paymentMethod)
-  const summary = routeSummary(effectiveRoute, n, paymentMethod)
+  const summary = routeSummary(route, n, paymentMethod)
 
   // 카드·포인트를 고른 순간에만 결제창 재료를 읽는다 — 후불만 쓰는 기관에 씨마켓 연동 오류를
   // 보여 줄 이유가 없다. 한 번 읽으면 그 화면에서는 다시 읽지 않는다.
   // 결제 명의가 없으면(소속 회원이 없는 직원) 읽지 않는다 — 라우트가 403 을 줄 것을 알고 있다.
   const payBlocked = prepaid && payerBlockedMessage !== null
-  const needsOptions = effectiveRoute === 'SAFE' && prepaid && !payBlocked
+  const needsOptions = prepaid && !payBlocked
   const optionsLoading = needsOptions && paymentOptions.status === 'idle'
   useEffect(() => {
     if (!needsOptions || paymentOptions.status !== 'idle') return
@@ -221,7 +223,7 @@ export default function CheckoutView({
   }
 
   const handleOrder = async () => {
-    if (lines.length === 0 || isPlacing || !cardReady || payBlocked) return
+    if (lines.length === 0 || isPlacing || !cardReady || payBlocked || directBlockers.length > 0) return
     // 기업은 주문 직전에 카드로 충전한다 — 주소 때문에 거절될 주문이면 카드를 긁기 전에 알린다.
     const addressProblem = isCompany ? shipToProblem(shipTo) : null
     if (addressProblem) {
@@ -283,7 +285,7 @@ export default function CheckoutView({
         shipTo,
         items: lines.map(toOrderLine),
         clientOrderKey: orderKeyRef.current,
-        route: effectiveRoute,
+        route,
         paymentMethod,
         quoteNo: quoteUsable && activeQuote ? activeQuote.quoteNo : null,
         payment:
@@ -362,32 +364,15 @@ export default function CheckoutView({
     )
   }
 
-  const routeCards: { key: OrderRoute; title: string; who: string; steps: string[] }[] = [
-    {
-      key: 'SAFE',
-      title: ORDER_ROUTE_LABEL.SAFE,
-      who: `${TENANT.orgName}이 대금을 받아 공급사에 정산합니다. 담당자는 ${TENANT.orgName} 한 곳만 상대합니다.`,
-      steps: ['발주', '공급사 납품', '검수', `${TENANT.orgName}에 결제`, `${TENANT.orgName} → 공급사 정산`],
-    },
-    {
-      key: 'DIRECT',
-      title: ORDER_ROUTE_LABEL.DIRECT,
-      who: '공급사와 직접 계약합니다. 기존 거래처와 이어서 거래할 때 알맞습니다.',
-      steps: ['발주', '공급사 납품', '검수', '공급사별 결제'],
-    },
-  ]
-
   const orderButtonLabel = isPlacing
     ? prepaid
       ? '결제하고 주문을 접수하는 중…'
       : '주문을 접수하는 중…'
-    : effectiveRoute === 'DIRECT'
+    : route === 'DIRECT'
       ? `공급사 ${n}곳에 발주 확정`
       : paymentMethod === 'CARD'
         ? '카드로 결제하고 주문 확정'
-        : paymentMethod === 'POINT'
-          ? '포인트로 결제하고 주문 확정'
-          : '안전결제(후불)로 주문 확정'
+        : '포인트로 결제하고 주문 확정'
 
   return (
     <main className="min-h-screen bg-white">
@@ -395,7 +380,7 @@ export default function CheckoutView({
 
       <div className="container-shop py-10 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="text-text text-xl font-semibold tracking-[-0.03rem]">주문 방법 선택</h1>
+          <h1 className="text-text text-xl font-semibold tracking-[-0.03rem]">주문 확정</h1>
           {activeQuote && (
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
@@ -415,7 +400,7 @@ export default function CheckoutView({
 
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
           <div>
-            {/* ── 공급기업: 경로 선택 없음 · 씨마켓 구매대행 안내 ── */}
+            {/* ── 공급기업: 씨마켓 구매대행 안내 ── */}
             {isCompany && (
               <section
                 aria-label="거래 형태"
@@ -446,113 +431,49 @@ export default function CheckoutView({
               </section>
             )}
 
-            {/* ── 발주기관: 경로 카드 ── */}
+            {/* ── 발주기관: 공급사마다 따로 서는 계약 ── */}
             {!isCompany && (
-              <div className="grid gap-4 md:grid-cols-2" role="radiogroup" aria-label="주문 방법">
-                {routeCards.map(card => {
-                  const active = effectiveRoute === card.key
-                  const disabled = card.key === 'DIRECT' && !directAvailable
-                  const detail = routeSummary(card.key, n, card.key === 'SAFE' ? paymentMethod : 'TAX_INVOICE')
-                  return (
-                    <button
-                      key={card.key}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={disabled}
-                      onClick={() => setRoute(card.key)}
-                      className={`flex cursor-pointer flex-col gap-3 rounded-2xl border p-5 text-left transition-colors disabled:cursor-not-allowed ${
-                        active ? 'border-primary bg-blue-tint' : 'border-border bg-white hover:bg-light-soft'
-                      } ${disabled ? 'opacity-60' : ''}`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className={`flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 ${
-                            active ? 'border-primary' : 'border-border'
-                          }`}
-                        >
-                          {active && <span className="bg-primary h-2 w-2 rounded-full" />}
+              <section aria-labelledby="supplier-contracts" className="border-primary bg-blue-tint rounded-2xl border p-5">
+                <h2 id="supplier-contracts" className="text-text text-base font-semibold">
+                  공급사 {n}곳과 직접 계약합니다
+                </h2>
+                <p className="text-muted mt-2 text-xs leading-5">
+                  주문을 확정하면 공급사마다 주문서와 계약이 따로 만들어집니다. 교환·반품은 해당 공급사가 처리합니다.
+                </p>
+                <ul className="divide-bg mt-4 divide-y rounded-xl bg-white px-4">
+                  {result.groups.map(group => (
+                    <li key={group.key} className="flex items-baseline justify-between gap-3 py-3 text-sm">
+                      <span className="min-w-0">
+                        <span className="text-text block truncate font-medium">{group.label}</span>
+                        <span className="text-muted block text-xs">
+                          {group.lineCount}품목 · 배송비 {group.shippingFee > 0 ? `${won(group.shippingFee)}원` : '무료'}
                         </span>
-                        <span className="text-text text-base font-semibold">{card.title}</span>
                       </span>
-                      <span className="text-muted text-xs leading-5">{card.who}</span>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                        {[
-                          ['계약 상대', detail.counterpart],
-                          ['세금계산서', detail.invoice],
-                          ['결제', detail.payment],
-                          ['배송', detail.shipping],
-                          ['문제 생기면', detail.support],
-                        ].map(([label, value]) => (
-                          <div key={label} className="contents">
-                            <dt className="text-muted">{label}</dt>
-                            <dd className="text-text">{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <span className="text-muted flex flex-wrap items-center gap-1 text-[11px]">
-                        {card.steps.map((step, index) => (
-                          <span key={step} className="contents">
-                            {index > 0 && <span aria-hidden="true">→</span>}
-                            <span className="bg-white rounded-md px-1.5 py-0.5">{step}</span>
-                          </span>
-                        ))}
-                      </span>
-                      {disabled && (
-                        <span className="text-[#B3261E] text-[11px] leading-4">
-                          {directBlockers.some(line => !line.offer.supplierId)
-                            ? '공급사 실명이 없는 품목이 있어 직접 계약할 수 없습니다.'
-                            : `안전결제 전용 업체가 ${directBlockers.length}품목에 있습니다. 장바구니에서 업체를 바꾸면 열립니다.`}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+                      <strong className="text-text shrink-0 font-semibold tabular-nums">
+                        {won(supplyOf(group.key))}원
+                      </strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted mt-2 text-right text-[11px]">공급사별 상품 금액 · 배송비·부가세 별도</p>
+                {directBlockers.length > 0 && (
+                  <div role="alert" className="mt-3 rounded-xl bg-[#FDECEC] px-4 py-3 text-xs leading-5 text-[#B3261E]">
+                    <p className="font-semibold">공급사와 직접 계약할 수 없는 상품이 있어 주문할 수 없습니다</p>
+                    <ul className="mt-1">
+                      {directBlockers.map(line => (
+                        <li key={line.product.id} className="truncate">
+                          {line.product.name}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1">장바구니에서 다른 공급사를 고르거나 이 상품을 빼 주세요.</p>
+                  </div>
+                )}
+              </section>
             )}
 
-            {/* ── 비교표 (발주기관만 — 공급기업에겐 비교할 다른 경로가 없다) ── */}
-            {!isCompany && (
-              <div className="mt-6 overflow-x-auto">
-                <table className="w-full min-w-[520px] text-sm">
-                  <thead>
-                    <tr className="text-muted text-left text-xs">
-                      <th className="w-32 py-2 font-medium" />
-                      <th className="py-2 font-medium">{ORDER_ROUTE_LABEL.SAFE}</th>
-                      <th className="py-2 font-medium">{ORDER_ROUTE_LABEL.DIRECT}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-bg">
-                    {[
-                      [
-                        '상품·배송 합계',
-                        `${won(amounts.supply + amounts.shipping)}원`,
-                        `${won(amounts.supply + amounts.shipping)}원 · 두 경로 같은 가격`,
-                      ],
-                      ['계약 상대', `${TENANT.orgName} 1곳`, `공급사 ${n}곳`],
-                      ['세금계산서', '1장', `${n}장`],
-                      ['결제 횟수', '1회', `${n}회`],
-                      ['결제수단', '세금계산서 후불 · 카드 · 포인트', '세금계산서 후불'],
-                      ['교환·반품 창구', TENANT.orgName, '각 공급사'],
-                    ].map(([label, safe, direct]) => (
-                      <tr key={label}>
-                        <td className="text-muted py-2.5 pr-3">{label}</td>
-                        <td className={`py-2.5 pr-3 ${effectiveRoute === 'SAFE' ? 'text-text font-semibold' : 'text-muted'}`}>
-                          {safe}
-                        </td>
-                        <td className={`py-2.5 ${effectiveRoute === 'DIRECT' ? 'text-text font-semibold' : 'text-muted'}`}>
-                          {direct}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* ── 결제 수단 (안전결제) ── */}
-            {effectiveRoute === 'SAFE' && (
+            {/* ── 결제 수단 (공급기업) ── */}
+            {isCompany && (
               <div className="mt-6 rounded-2xl bg-light-soft p-5">
                 <p className="text-text text-sm font-semibold">결제 수단</p>
                 <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="결제 수단">
@@ -570,7 +491,6 @@ export default function CheckoutView({
                       }`}
                     >
                       {PAYMENT_METHOD_LABEL[method]}
-                      {method === 'TAX_INVOICE' && <span className="text-muted ml-1 text-xs">· 납품 후 30일</span>}
                     </button>
                   ))}
                 </div>
@@ -579,13 +499,6 @@ export default function CheckoutView({
                 {payBlocked && (
                   <p role="alert" className="mt-4 rounded-xl bg-[#FDECEC] px-4 py-3 text-xs leading-5 text-[#B3261E]">
                     {payerBlockedMessage}
-                  </p>
-                )}
-
-                {paymentMethod === 'TAX_INVOICE' && (
-                  <p className="text-muted mt-3 text-xs leading-5">
-                    지금 결제되지 않습니다. 납품 검수 후 {TENANT.orgName}이 청구서와 세금계산서를 발행합니다.
-                    {!isCompany && ` 직접 구매를 고르면 카드·포인트 결제창은 사라지고 공급사 ${n}곳의 계좌가 안내됩니다.`}
                   </p>
                 )}
 
@@ -700,12 +613,12 @@ export default function CheckoutView({
                 )}
               </div>
             )}
-            {effectiveRoute === 'DIRECT' && (
+            {!isCompany && (
               <div className="mt-6 rounded-2xl bg-light-soft p-5">
                 <p className="text-text text-sm font-semibold">결제 · {PAYMENT_METHOD_LABEL.TAX_INVOICE}</p>
                 <p className="text-muted mt-2 text-xs leading-5">
-                  납품 검수 후 공급사 {n}곳이 각각 세금계산서를 발행하고, 계좌로 후불 결제합니다.
-                  카드·포인트 결제는 {TENANT.orgName}이 받는 안전결제에서만 고를 수 있습니다.
+                  지금 결제되지 않습니다. 납품 검수 뒤 {n > 1 ? `공급사 ${n}곳이 각각` : '공급사가'} 세금계산서를
+                  발행하면 공급사 계좌로 보내 주세요.
                 </p>
               </div>
             )}
@@ -754,7 +667,7 @@ export default function CheckoutView({
           {/* ── 요약 ── */}
           <aside className="rounded-2xl bg-light-soft p-6 lg:sticky lg:top-24">
             <p className="text-primary text-xs font-semibold">
-              {ORDER_ROUTE_LABEL[effectiveRoute]} 주문
+              {ORDER_ROUTE_LABEL[route]} 주문
               {isCompany && ` · ${DEAL_TYPE_LABEL.CMARKET_AGENCY}`}
             </p>
             {viewerName && <p className="text-muted mt-1 text-xs">주문자 {viewerName}</p>}
@@ -784,7 +697,7 @@ export default function CheckoutView({
                 ['결제수단', PAYMENT_METHOD_LABEL[paymentMethod]],
                 [
                   '계약 상대',
-                  effectiveRoute === 'SAFE'
+                  isCompany
                     ? TENANT.safePaymentCounterpart
                     : result.groups.map(group => group.label).join(', '),
                 ],
@@ -836,7 +749,7 @@ export default function CheckoutView({
               ref={orderButtonRef}
               type="button"
               onClick={handleOrder}
-              disabled={isPlacing || !cardReady || payBlocked}
+              disabled={isPlacing || !cardReady || payBlocked || directBlockers.length > 0}
               className="bg-primary hover:bg-primary-dark mt-5 w-full cursor-pointer rounded-full px-6 py-4 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
             >
               {orderButtonLabel}
@@ -855,7 +768,7 @@ export default function CheckoutView({
             <p className="text-muted mt-3 text-xs leading-5">
               {prepaid
                 ? `주문 확정과 동시에 ${TENANT.orgName}에 결제됩니다. 공급사가 수락하기 전에는 취소할 수 있고, 취소하면 전액 되돌아옵니다.`
-                : '후불이므로 지금 결제되지 않습니다. 납품 검수 후 청구서가 발행됩니다.'}
+                : '후불이므로 지금 결제되지 않습니다. 납품 검수 뒤 공급사가 세금계산서를 발행합니다.'}
             </p>
           </aside>
         </div>

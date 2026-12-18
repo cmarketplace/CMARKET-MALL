@@ -28,18 +28,53 @@ import {
   clampPlanPeople,
   previewSubscription,
   type SubscribeResult,
+  type SubscriptionBilling,
+  subscriptionBillingOf,
   type SubscriptionPlan,
 } from '@/lib/subscription-types'
 
 interface SubscriptionHeroProps {
   loggedIn: boolean
+  /** 이 손님이 구독을 무엇으로 내나. 로그인 전이면 null — 둘 다 알려 준다. */
+  billing: SubscriptionBilling | null
   /** 세모에 등록된 구독 상품. 비어 있으면 몰 자체 예상 산식(미리보기)으로 그린다. */
   plans: SubscriptionPlan[]
-  /** 씨마켓 포인트 잔액 힌트. 못 읽었으면 null. */
+  /** 씨마켓 포인트 잔액 힌트. 후불이거나 못 읽었으면 null. */
   pointBalance: number | null
 }
 
 const won = (n: number) => n.toLocaleString('ko-KR')
+
+/** 결제 방식에 따라 달라지는 말. 로그인 전(`GUEST`)에는 누구에게나 맞는 말만 한다. */
+const COPY: Record<
+  SubscriptionBilling | 'GUEST',
+  { intro: string; invoice: string; firstAmount: string; confirm: string; submit: string; busy: string }
+> = {
+  POINT: {
+    intro: '신청하면 첫 회는 지금 씨마켓 포인트로 결제되고, 이후는 결제일 아침 9시에 자동으로 주문이 섭니다.',
+    invoice: '씨마켓 안전결제라 계산서는 씨마켓 발행',
+    firstAmount: '첫 회 결제(포인트)',
+    confirm: '지금 첫 회가 결제되고 주문이 섭니다. 이후는 결제일 아침 9시마다 자동이며,',
+    submit: '신청하고 첫 회 결제',
+    busy: '결제 중…',
+  },
+  INVOICE: {
+    intro: '신청하면 첫 회 주문이 바로 서고, 이후는 주문일 아침 9시에 자동으로 섭니다. 대금은 공급사의 세금계산서로 냅니다.',
+    invoice: '공급사와 직접 거래하는 후불, 계산서는 공급사 발행',
+    firstAmount: '첫 회 금액(후불)',
+    confirm: '지금 첫 회 주문이 서고, 대금은 공급사의 세금계산서로 냅니다. 이후는 주문일 아침 9시마다 자동이며,',
+    submit: '신청하고 첫 회 주문',
+    busy: '신청 중…',
+  },
+  GUEST: {
+    intro: '신청하면 첫 회 주문이 바로 서고, 이후는 정한 날 아침 9시에 자동으로 섭니다. 발주기관은 후불, 기업은 씨마켓 포인트입니다.',
+    invoice: '발주기관은 후불, 기업은 씨마켓 포인트',
+    firstAmount: '첫 회 금액',
+    confirm: '지금 첫 회 주문이 섭니다. 이후는 정한 날 아침 9시마다 자동이며,',
+    submit: '신청하기',
+    busy: '신청 중…',
+  },
+}
 
 const ICONS: Record<string, typeof Cookie> = {
   clean: SprayCan,
@@ -56,23 +91,25 @@ const formatDate = (iso: string) =>
  * 정기구독 히어로 — 인원수 하나로 세 구독의 월 예산이 나온다.
  *
  * 세모에 구독 상품이 등록돼 있으면(`plans`) **진짜 신청**이다: 인원·주기·배송지를 정하면 첫 주기가
- * 그 자리에서 씨마켓 포인트로 결제되고 주문이 선다. 이후는 결제일 아침마다 자동이다(대표 결정 D4).
+ * 그 자리에서 선다. 기업은 씨마켓 포인트로 결제되고 발주기관은 공급사와 직접 거래하는 후불이다.
+ * 이후는 그 날짜 아침마다 자동이다.
  * 단가는 세모가 준 지금 오퍼 단가라 «예상» 이 아니라 «지금 값» 이지만, 실제 청구는 주기마다 서는
  * 주문이 정하므로 문구는 여전히 «예상» 을 붙인다.
  *
  * 세모에 상품이 없으면 예전 그대로 몰 설정의 예상 산식(`config/subscriptions.ts`)으로 그리고
  * 견적서만 낸다 — 미리보기라는 사실을 화면이 숨기지 않는다.
  */
-export default function SubscriptionHero({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
+export default function SubscriptionHero({ loggedIn, billing, plans, pointBalance }: SubscriptionHeroProps) {
   if (plans.length > 0) {
-    return <LivePlans loggedIn={loggedIn} plans={plans} pointBalance={pointBalance} />
+    return <LivePlans loggedIn={loggedIn} billing={billing} plans={plans} pointBalance={pointBalance} />
   }
   return <PreviewPlans loggedIn={loggedIn} />
 }
 
 /* ── 세모 상품 = 진짜 신청 ─────────────────────────────────────────────── */
 
-function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
+function LivePlans({ loggedIn, billing, plans, pointBalance }: SubscriptionHeroProps) {
+  const copy = COPY[billing ?? 'GUEST']
   const [peopleDraft, setPeopleDraft] = useState('30')
   const [frequency, setFrequency] = useState<Record<string, number>>(
     Object.fromEntries(plans.map(plan => [plan.key, plan.defaultFrequency])),
@@ -106,8 +143,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             <span className="text-primary">한 번만</span> 정하세요
           </h1>
           <p className="text-muted mt-4 text-[15px] leading-[1.8]">
-            인원수만 넣으면 월 예산이 바로 나옵니다. 신청하면 첫 회는 지금 씨마켓 포인트로 결제되고,
-            이후는 결제일 아침 9시에 자동으로 주문이 섭니다.
+            인원수만 넣으면 월 예산이 바로 나옵니다. {copy.intro}
           </p>
 
           <label className="mt-6 flex items-center gap-3 text-sm">
@@ -210,7 +246,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             </span>
             <span className="text-text">
               세 가지를 모두 구독하면 월{' '}
-              <strong className="font-semibold tabular-nums">{won(total)}원</strong> · 씨마켓 안전결제라 계산서는 씨마켓 발행
+              <strong className="font-semibold tabular-nums">{won(total)}원</strong> · {copy.invoice}
             </span>
             {loggedIn ? (
               <Link href="/shop/subscriptions" className="text-primary ml-auto text-xs font-semibold hover:underline">
@@ -230,6 +266,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
           plan={applying}
           people={rows.find(row => row.plan.key === applying.key)?.people ?? applying.minPeople}
           frequencyIndex={frequency[applying.key] ?? applying.defaultFrequency}
+          copy={copy}
           pointBalance={pointBalance}
           onClose={() => setApplying(null)}
           onDone={result => {
@@ -244,12 +281,25 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
 
 function SubscribeOutcome({ result }: { result: SubscribeResult }) {
   const { firstCycle, subscription } = result
+  const paysByPoints = subscriptionBillingOf(subscription) === 'POINT'
+  if (firstCycle.status === 'PROCESSING') {
+    return (
+      <p className="bg-light-soft text-muted-strong rounded-lg px-3 py-2 text-[11px] leading-4">
+        <AlertCircle size={12} className="mr-1 inline-block" />
+        {firstCycle.failureReason ?? '신청 결과를 확인하고 있습니다. 다시 신청하지 말고 잠시 뒤 내 구독에서 확인해 주세요.'}{' '}
+        <Link href="/shop/subscriptions" className="font-semibold underline">
+          내 구독
+        </Link>
+      </p>
+    )
+  }
   if (firstCycle.status === 'ORDERED') {
     return (
       <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-[11px] leading-4">
         <CheckCircle2 size={12} className="mr-1 inline-block" />
-        첫 회 결제 완료 · 주문 {firstCycle.orderNo}
-        {subscription.nextBillingAt && ` · 다음 결제 ${formatDate(subscription.nextBillingAt)}`}
+        {paysByPoints ? '첫 회 결제 완료' : '첫 회 주문 완료'} · 주문 {firstCycle.orderNo}
+        {subscription.nextBillingAt &&
+          ` · 다음 ${paysByPoints ? '결제' : '주문'} ${formatDate(subscription.nextBillingAt)}`}
         {' · '}
         <Link href="/shop/subscriptions" className="font-semibold underline">
           내 구독
@@ -260,7 +310,8 @@ function SubscribeOutcome({ result }: { result: SubscribeResult }) {
   return (
     <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-[11px] leading-4 text-[#B3261E]">
       <AlertCircle size={12} className="mr-1 inline-block" />
-      {firstCycle.failureReason ?? '첫 결제에 실패했습니다.'} 구독은 남아 있고, 충전하시면 내일 아침 9시에 다시 시도합니다.{' '}
+      {firstCycle.failureReason ?? (paysByPoints ? '첫 결제에 실패했습니다.' : '첫 주문을 넣지 못했습니다.')} 구독은 남아 있고,{' '}
+      {paysByPoints ? '충전하시면 ' : ''}내일 아침 9시에 다시 시도합니다.{' '}
       <Link href="/shop/subscriptions" className="font-semibold underline">
         내 구독
       </Link>
@@ -269,13 +320,14 @@ function SubscribeOutcome({ result }: { result: SubscribeResult }) {
 }
 
 /**
- * 신청 확인 — 배송지를 적고 첫 결제 금액을 보고 누른다. 배송지는 주문과 같은 자리(`cpoint.shipTo`)를
+ * 신청 확인 — 배송지를 적고 첫 회 금액을 보고 누른다. 배송지는 주문과 같은 자리(`cpoint.shipTo`)를
  * 기억한다: 구독과 장바구니 주문이 같은 사무실로 가는 게 보통이다.
  */
 function SubscribeDialog({
   plan,
   people,
   frequencyIndex,
+  copy,
   pointBalance,
   onClose,
   onDone,
@@ -283,6 +335,7 @@ function SubscribeDialog({
   plan: SubscriptionPlan
   people: number
   frequencyIndex: number
+  copy: (typeof COPY)[keyof typeof COPY]
   pointBalance: number | null
   onClose: () => void
   onDone: (result: SubscribeResult) => void
@@ -394,7 +447,7 @@ function SubscribeDialog({
 
         <div className="bg-light-soft mt-5 rounded-xl px-4 py-3 text-sm">
           <div className="flex items-center justify-between">
-            <span className="text-muted">첫 회 결제(포인트)</span>
+            <span className="text-muted">{copy.firstAmount}</span>
             <strong className="text-text font-semibold tabular-nums">
               {firstPayable !== null ? `${won(firstPayable)}원` : '-'}
             </strong>
@@ -408,8 +461,7 @@ function SubscribeDialog({
             </div>
           )}
           <p className="text-muted mt-2 text-xs leading-5">
-            지금 첫 회가 결제되고 주문이 섭니다. 이후는 결제일 아침 9시마다 자동이며, 내 구독에서 언제든
-            일시정지·해지할 수 있습니다.
+            {copy.confirm} 내 구독에서 언제든 일시정지·해지할 수 있습니다.
             {short && ' 잔액이 부족하면 신청은 되지만 첫 결제가 실패로 남고, 충전 후 내일 아침 다시 시도합니다.'}
           </p>
         </div>
@@ -434,7 +486,7 @@ function SubscribeDialog({
             disabled={busy || !preview}
             className="bg-primary hover:bg-primary-dark h-10 cursor-pointer rounded-control px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60"
           >
-            {busy ? '결제 중…' : '신청하고 첫 회 결제'}
+            {busy ? copy.busy : copy.submit}
           </button>
         </div>
       </form>

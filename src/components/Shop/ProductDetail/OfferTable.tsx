@@ -84,7 +84,7 @@ export default function OfferTable({
           const facts = [
             offer.leadDays !== null ? `납기 ${offer.leadDays}일` : null,
             offer.trustScore !== null ? `신뢰 ${offer.trustScore}` : null,
-            onSelect ? (offer.directPurchase ? '안전결제 · 직접 구매' : '안전결제만') : null,
+            onSelect ? (offer.directPurchase ? '직접 계약 · 후불' : '직접 계약 불가') : null,
           ].filter((fact): fact is string => fact !== null)
 
           const body = (

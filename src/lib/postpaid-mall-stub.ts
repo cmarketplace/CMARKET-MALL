@@ -4,6 +4,7 @@ import path from 'node:path'
 import { calculateCartAmounts } from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
+  orderRouteFor,
   CANCELABLE_STATUSES,
   type CustomerType,
   type DealType,
@@ -299,20 +300,21 @@ export function stubPlaceOrder(input: {
   assertPayer(input.memberId, input.payerMemberId)
   const customerType = stubCustomerType(input.memberId)
   const dealType: DealType = customerType === 'COMPANY' ? 'CMARKET_AGENCY' : 'SUPPLIER_DIRECT'
-  if (customerType === 'COMPANY' && input.route !== 'SAFE') {
+  if (input.route !== orderRouteFor(customerType)) {
     throw new PostpaidMallError(
       400,
-      '공급기업·씨마켓 직원 주문은 씨마켓 구매대행(안전결제)으로만 받습니다 — 직접구매는 발주기관만 고를 수 있습니다.',
+      customerType === 'COMPANY'
+        ? '공급기업·씨마켓 직원 주문은 씨마켓 구매대행(안전결제)으로만 받습니다 — 직접구매는 발주기관만 할 수 있습니다.'
+        : '발주기관 주문은 공급사와 직접 계약하고 공급사에 후불로 결제합니다.',
     )
   }
-  const paymentMethod: PaymentMethod =
-    input.route === 'DIRECT' ? 'TAX_INVOICE' : (input.paymentMethod ?? 'TAX_INVOICE')
-  if (!allowedPaymentMethods(customerType, input.route).includes(paymentMethod)) {
+  const paymentMethod: PaymentMethod = input.paymentMethod ?? 'TAX_INVOICE'
+  if (!allowedPaymentMethods(customerType).includes(paymentMethod)) {
     throw new PostpaidMallError(
       400,
       customerType === 'COMPANY'
         ? '공급기업·씨마켓 직원 주문은 카드 또는 포인트 선불로만 결제할 수 있습니다(후불 불가).'
-        : '직접구매는 공급사별 세금계산서 후불입니다 — 카드·포인트 결제는 안전결제에서 고르세요.',
+        : '직접구매는 공급사별 세금계산서 후불입니다.',
     )
   }
 

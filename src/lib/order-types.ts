@@ -3,17 +3,20 @@
  * (FITI 포인트몰과 같은 분리 — 서버 전용 `orders.ts` 가 타입까지 갖고 있으면
  * 화면이 타입을 가져오는 순간 서버 코드가 번들에 딸려 들어간다.)
  *
- * ## 주문 경로 두 가지 (2026-09-07 결정) · 가격은 같다 (2026-09-14 D3)
+ * ## 주문 경로는 고객이 정한다 (2026-12-16 대표 결정) · 가격은 같다 (2026-09-14 D3)
  *
  *   SAFE   씨마켓 안전결제 — 씨마켓이 대금을 받아 공급사에 정산한다. 계약 상대 1곳,
- *          세금계산서 1장(씨마켓 발행), 카드·포인트 선불 또는 세금계산서 후불(발주기관만).
+ *          세금계산서 1장(씨마켓 발행). **기업 고객**의 유일한 경로다.
  *          엔씨하이는 이 거래에서 돈을 받지 않고 플랫폼 수수료만 씨마켓에 별도 청구한다.
- *   DIRECT 공급사 직접 구매 — 공급사와 직접 계약한다. 계약 상대·계산서·결제가 공급사
- *          수만큼이고, 결제는 공급사별 세금계산서 후불뿐이다. 발주기관만 고를 수 있다.
+ *   DIRECT 공급사 직접 구매 — 공급사와 직접 계약하고 공급사에 직접 결제한다. 주문서·계약·
+ *          계산서·결제가 공급사 수만큼이고, 공급사별 세금계산서 후불이다. **발주기관**의 유일한 경로다.
+ *
+ * 12-16 전에는 발주기관이 둘 중에 골랐다. 그때 낸 안전결제 주문이 원장에 남아 있어 SAFE·후불 문구는
+ * 발주기관에게도 여전히 쓰인다(주문 내역·영수증). 정기구독도 같은 규칙이다(기업 포인트, 발주기관 후불).
  *
  * ## 고객 유형 두 가지 (2026-09-14 대표 결정 D1·D2·D5)
  *
- *   INSTITUTION 발주기관(씨마켓 BUYER). 후불 포함 어느 결제든 되고, 장바구니에서 고른
+ *   INSTITUTION 발주기관(씨마켓 BUYER). 공급사마다 직접 계약·후불 결제하고, 장바구니에서 고른
  *               업체 조합(최저가·업체 최소화·직접 고르기)대로 공급사가 배정된다.
  *   COMPANY     공급기업(씨마켓 SUPPLIER 가 고객으로 구매). 안전결제만, 카드·포인트 선불만,
  *               공급사 선택 없음 — 세모가 **무조건 최저가** 오퍼로 확정하고 거래 형태를
@@ -83,24 +86,22 @@ export function isPrepaid(method: PaymentMethod | null | undefined): boolean {
 }
 
 /**
- * 고객 유형 × 경로 → 고를 수 있는 결제수단. **세모 서버 규칙의 사본**이다(D2).
+ * 고객 유형 → 고를 수 있는 결제수단.
  *
- *   발주기관 · 안전결제  세금계산서 후불 · 카드 · 포인트
- *   발주기관 · 직접 구매  세금계산서 후불만 (카드·포인트는 씨마켓이 받는 안전결제에만 있다)
- *   공급기업 · 안전결제  포인트 (모자라면 주문 확정 때 카드로 충전 — 후불·직접 구매 불가)
+ *   발주기관 · 직접 구매  세금계산서 후불만 (돈이 공급사로 바로 가서 씨마켓이 승인할 카드·포인트가 없다)
+ *   공급기업 · 안전결제  포인트 (모자라면 주문 확정 때 카드로 충전 — 후불 불가)
  *
  * 순서가 곧 화면 순서이고 첫 번째가 기본 선택이다.
  */
-export function allowedPaymentMethods(customerType: CustomerType, route: OrderRoute): PaymentMethod[] {
+export function allowedPaymentMethods(customerType: CustomerType): PaymentMethod[] {
   // 기업끼리의 거래는 대금이 씨마켓에 예치된 뒤 접수된다(대표 2026-12-16) — 카드는 포인트 충전에만 쓴다.
   if (customerType === "COMPANY") return ["POINT"];
-  if (route === "DIRECT") return ["TAX_INVOICE"];
-  return ["TAX_INVOICE", "CARD", "POINT"];
+  return ["TAX_INVOICE"];
 }
 
-/** 공급기업은 안전결제뿐 — 경로 선택 자체가 없다. */
-export function allowedRoutes(customerType: CustomerType): OrderRoute[] {
-  return customerType === "COMPANY" ? ["SAFE"] : ["SAFE", "DIRECT"];
+/** 주문 경로 — 고객이 고르지 않는다. 발주기관은 공급사에 직접, 기업은 씨마켓에 결제한다. */
+export function orderRouteFor(customerType: CustomerType): OrderRoute {
+  return customerType === "COMPANY" ? "SAFE" : "DIRECT";
 }
 
 /** 취소를 받아 주는 상태. 공급사가 수락(CONTRACTED)한 뒤에는 관리자 개입 경로다. */
