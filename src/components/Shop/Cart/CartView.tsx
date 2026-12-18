@@ -2,8 +2,6 @@
 
 import { useEffect } from "react";
 
-import { syncPrices } from "@/lib/cart";
-
 import ShopNav from "@/components/Shop/ShopNav";
 import CartItem from "@/components/Shop/Cart/CartItem";
 import CartSummary from "@/components/Shop/Cart/CartSummary";
@@ -28,7 +26,7 @@ interface CartViewProps {
 }
 
 export default function CartView({ products, isStub, customerType }: CartViewProps) {
-  const { removeFromCart } = useShop();
+  const { removeFromCart, refreshCart } = useShop();
   const isCompany = customerType === "COMPANY";
   const {
     cartItems,
@@ -49,8 +47,8 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
    * **공급사별 값도 이때 붙는다** — 목록에서 담은 상품은 오퍼가 비어 있어 조합을 계산할 수 없다.
    */
   useEffect(() => {
-    void syncPrices();
-  }, []);
+    void refreshCart();
+  }, [refreshCart]);
 
   const isEmpty = cartItems.length === 0;
   const allSelected = !isEmpty && selected.length === cartItems.length;
