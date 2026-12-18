@@ -69,8 +69,12 @@ function orderKeyOf(line: AssignedLine): { itemId: string; quantity: number; off
   return { itemId: line.product.id, quantity: line.quantity, offerId: offerId.startsWith('base:') ? null : offerId }
 }
 
-/** 견적서의 업체가 그대로 나오는 조합을 찾는 순서 — 손님이 덜 놀라는 것부터(최저가 → 업체 최소화 → 줄마다 지정). */
-const MODE_ORDER: readonly CombinationMode[] = ['best', 'single', 'manual']
+/**
+ * 견적서의 업체가 그대로 나오는 조합을 찾는 순서 — 손님이 덜 놀라는 것부터(최저가 → 업체 최소화).
+ * 줄마다 업체를 고르는 «직접 고르기» 는 없다(판매 업체는 이미 정해짐) — 예전에 그렇게 발급한 견적서는
+ * 두 방식 어느 쪽으로도 같은 업체가 나오지 않으면 «바뀜» 이고, 다시 발급은 최저가 조합이다.
+ */
+const MODE_ORDER: readonly CombinationMode[] = ['best', 'single']
 
 /**
  * 장바구니를 이 견적서로 다시 세울 줄과 조합 방식.

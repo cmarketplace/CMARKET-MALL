@@ -113,16 +113,20 @@ test("업체 최소화 견적서 → «업체 최소화» 로 (최저가로 세�
   assert.equal(plan.mode, "single");
 });
 
-test("줄마다 고른 업체 견적서 → 줄마다 그 업체로", () => {
+test("예전 «직접 고르기» 로 두 방식에 없는 업체를 지정한 견적서 → «바뀜», 다시 발급은 최저가 조합", () => {
   const inputs = [
-    { product: A4, quantity: 2, offerId: offerOf(A4, "sup-hanbit") },
+    { product: A4, quantity: 2, offerId: null },
     { product: TONER, quantity: 1, offerId: null },
   ];
-  const quote = quoteOf(inputs, "manual");
+  const quote = quoteOf(inputs, "best");
+  // 최저가 조합·업체 최소화 어느 쪽도 고르지 않는 A4 업체를 줄에 적는다(예전 화면에서 줄마다 고른 것)
+  const picked = new Set(["best", "single"].map(mode => combine(inputs, mode).lines[0].offer.offerId));
+  const other = A4.offers.find(offer => !picked.has(offer.offerId));
+  assert.ok(other, "전제: 두 방식이 고르지 않는 A4 업체가 있다");
+  quote.lines[0].offerId = other.offerId;
   const plan = planQuoteCart(quote, [A4, TONER], { lowestOnly: false });
-  assert.equal(plan.ok, true);
-  assert.equal(plan.mode, "manual");
-  assert.equal(plan.lines.find(line => line.product.id === "st-a4-80").offerId, offerOf(A4, "sup-hanbit"));
+  assert.deepEqual(plan, { ok: false, reason: "CHANGED" });
+  assert.equal(reissueCombination(quote, plan).mode, "best");
 });
 
 test("몰에서 내린 품목이 있으면 품명을 알려 주고 세우지 않는다", () => {
@@ -143,14 +147,14 @@ test("견적서의 업체가 판매를 접었으면 «바뀜» — 다시 발급
   });
 });
 
-test("다시 발급은 견적서와 같은 업체가 나오는 조합으로 — 업체 지정도 그대로", () => {
+test("다시 발급은 견적서와 같은 업체가 나오는 조합으로 — 업체 최소화 견적서는 업체 최소화로", () => {
   const inputs = [
-    { product: A4, quantity: 2, offerId: offerOf(A4, "sup-hanbit") },
-    { product: TONER, quantity: 1, offerId: null },
+    { product: A4, quantity: 1, offerId: null },
+    { product: PEN, quantity: 1, offerId: null },
   ];
-  const quote = quoteOf(inputs, "manual");
-  const again = reissueCombination(quote, planQuoteCart(quote, [A4, TONER], { lowestOnly: false }));
-  assert.equal(again.mode, "manual");
+  const quote = quoteOf(inputs, "single");
+  const again = reissueCombination(quote, planQuoteCart(quote, [A4, PEN], { lowestOnly: false }));
+  assert.equal(again.mode, "single");
   assert.deepEqual(
     again.items.map(item => [item.itemId, item.quantity, item.offerId]),
     quote.lines.map(line => [line.itemId, line.quantity, line.offerId]),

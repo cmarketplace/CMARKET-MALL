@@ -3,13 +3,13 @@ import { lineSupply } from '@/lib/cart-amounts'
 import {
   bestOffer,
   effectiveOffers,
-  findOffer,
   grossUnitPriceAt,
   isTaxFree,
   supplierKey,
   supplierLabel,
   unitPriceAt,
 } from '@/lib/offer-pricing'
+import { acceptsQuantity } from '@/lib/offer-facts'
 
 /**
  * 장바구니 단위 업체 조합 — 순수 함수.
@@ -20,22 +20,22 @@ import {
  *
  *   best   최저가 조합 — 줄마다 가장 싼 오퍼(세모 자동매칭과 같은 결과)
  *   single 업체 최소화 — 모든 줄을 댈 수 있는 업체 중 합계가 가장 싼 한 곳
- *   manual 직접 고르기 — 줄마다 손님이 지정(지정 안 한 줄은 최저가)
+ *
+ * 줄마다 손님이 업체를 고르는 «직접 고르기» 는 없다(대표 규칙: 판매 업체는 이미 정해짐). 업체는 언제나 이
+ * 두 방식 중 하나로 정해지고, 장바구니 줄에 남은 옛 지정(`CartLine.offerId`)은 계산에 쓰지 않는다.
+ * 줄의 수량이 그 업체의 최소 주문 수량보다 적으면 그 업체는 그 줄을 받지 못한다(`acceptsQuantity`).
  */
 
-export type CombinationMode = 'best' | 'single' | 'manual'
+export type CombinationMode = 'best' | 'single'
 
 export const COMBINATION_LABEL: Record<CombinationMode, string> = {
   best: '최저가 조합',
   single: '업체 최소화',
-  manual: '직접 고르기',
 }
 
 export interface CombinationInput {
   product: Product
   quantity: number
-  /** 손님이 지정한 오퍼(직접 고르기). 없으면 최저가. */
-  offerId: string | null
 }
 
 export interface AssignedLine {
@@ -135,6 +135,7 @@ function finish(mode: CombinationMode, lines: AssignedLine[]): CombinationResult
 /**
  * 모든 줄을 댈 수 있는 업체들. **실명(supplierId)이 있는 오퍼만** 센다 —
  * 익명 오퍼는 상품끼리 같은 업체인지 알 수 없어 «한 곳» 으로 묶을 근거가 없다.
+ * 그 줄의 수량이 업체의 최소 주문 수량보다 적으면 그 업체는 그 줄을 댈 수 없다.
  */
 export function singleSupplierCandidates(inputs: readonly CombinationInput[]): string[] {
   if (inputs.length === 0) return []
@@ -142,7 +143,7 @@ export function singleSupplierCandidates(inputs: readonly CombinationInput[]): s
     input =>
       new Set(
         effectiveOffers(input.product)
-          .filter(offer => offer.supplierId)
+          .filter(offer => offer.supplierId && acceptsQuantity(offer, input.quantity))
           .map(offer => offer.supplierId as string),
       ),
   )
@@ -155,7 +156,9 @@ export function combine(inputs: readonly CombinationInput[], mode: CombinationMo
     if (candidates.length > 0) {
       const scored = candidates.map(supplierId => {
         const lines = inputs.map(input => {
-          const offer = effectiveOffers(input.product).find(item => item.supplierId === supplierId)!
+          const offer = effectiveOffers(input.product).find(
+            item => item.supplierId === supplierId && acceptsQuantity(item, input.quantity),
+          )!
           return assignLine(input, offer)
         })
         return finish('single', lines)
@@ -169,9 +172,7 @@ export function combine(inputs: readonly CombinationInput[], mode: CombinationMo
 
   const lines = inputs.map(input => {
     const offers = effectiveOffers(input.product)
-    const chosen = mode === 'manual' ? findOffer(offers, input.offerId) : null
-    const offer = chosen ?? bestOffer(offers, input.quantity) ?? offers[0]
-    return assignLine(input, offer)
+    return assignLine(input, bestOffer(offers, input.quantity) ?? offers[0])
   })
-  return finish(mode === 'single' ? 'best' : mode, lines)
+  return finish('best', lines)
 }

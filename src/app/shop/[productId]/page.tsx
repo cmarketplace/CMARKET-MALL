@@ -130,7 +130,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               />
             )}
 
-            {/* 가림은 보기 등급(tier), 업체 선택은 고객 유형 — 실명이 보이는 직원도 업체는 고르지 않는다. */}
+            {/* 가림은 보기 등급(tier), 발주기관 줄은 고객 유형 — 업체는 누구도 고르지 않는다(수량 기준 최저가로 정해짐). */}
             <ProductPurchase
               product={product}
               isStub={isStubCatalog()}
