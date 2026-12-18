@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingScreen } from '@/components/Shop/LoadingScreen'
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BellRing, Heart } from "lucide-react";
@@ -87,7 +88,7 @@ export default function WishlistView() {
       {failed ? (
         <p className="text-muted mt-10 text-sm">찜 목록을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p>
       ) : !wishes ? (
-        <p className="text-muted mt-10 text-sm">불러오는 중…</p>
+        <LoadingScreen className="min-h-[40vh]" />
       ) : wishes.items.length === 0 ? (
         <div className="bg-light-soft mt-8 rounded-xl px-6 py-10 text-center">
           <p className="text-text font-semibold">아직 찜한 상품이 없습니다</p>

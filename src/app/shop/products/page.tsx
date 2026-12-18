@@ -1,3 +1,4 @@
+import { LoadingScreen } from "@/components/Shop/LoadingScreen";
 import { Suspense } from "react";
 
 import Shop from "@/components/Shop/Shop";
@@ -57,7 +58,7 @@ export default async function ShopPage() {
    * 지킨다. `useSearchParams` 는 Suspense 경계를 요구한다.
    */
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingScreen />}>
       <Shop
         categories={categories}
         initialItems={initialItems}
