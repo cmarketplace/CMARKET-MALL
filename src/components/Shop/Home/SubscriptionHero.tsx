@@ -579,6 +579,14 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                       {busy === plan.key ? '발급 중…' : '구독 견적서 받기'}
                     </button>
                   )}
+                  {quote && (
+                    <Link
+                      href={`/shop/quotes/${encodeURIComponent(quote.quoteNo)}`}
+                      className="text-primary hover:bg-blue-tint-2 flex h-11 items-center justify-center rounded-control border border-primary/40 text-sm font-semibold transition-colors"
+                    >
+                      견적서 보기 · 인쇄 ›
+                    </Link>
+                  )}
                 </article>
               )
             })}

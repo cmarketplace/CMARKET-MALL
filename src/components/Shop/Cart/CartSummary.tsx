@@ -191,6 +191,13 @@ export default function CartSummary({
               </span>
             ))}
           </div>
+          {/* 번호만으로는 품의에 붙일 종이가 없다 — 견적서 화면에서 보고·인쇄(PDF)·그 견적으로 주문 */}
+          <Link
+            href={`/shop/quotes/${encodeURIComponent(activeQuote.quoteNo)}`}
+            className="text-text hover:bg-bg mt-3 flex min-h-11 items-center justify-center rounded-full bg-white px-4 text-sm font-semibold transition-colors"
+          >
+            견적서 보기 · 인쇄 ›
+          </Link>
         </div>
       )}
 

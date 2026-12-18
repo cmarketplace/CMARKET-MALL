@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, FileText } from 'lucide-react'
 
 import {
   CANCELABLE_REQUEST_STATUSES,
@@ -70,9 +71,18 @@ function RequestCard({ request }: { request: MallRequest }) {
       <p className="text-muted mt-2 text-sm leading-6">{MALL_REQUEST_STATUS_HINT[request.status]}</p>
 
       {request.quoteNo && (
-        <p className="bg-highlight-soft text-highlight-strong mt-3 rounded-lg px-3 py-2 text-sm font-semibold">
-          견적서 {request.quoteNo}
-        </p>
+        // 몰 밖에서 만든 번호일 수도 있다(세모 관리자 칸은 자유 글) — 그때 견적서 화면은 «몰에서 찾지 못함» 과
+        // 담당자 회신 안내를 보여 준다(`?from=requests`).
+        <Link
+          href={`/shop/quotes/${encodeURIComponent(request.quoteNo)}?from=requests`}
+          className="bg-highlight-soft text-highlight-strong mt-3 flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-semibold hover:underline"
+        >
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <FileText size={16} aria-hidden="true" className="shrink-0" />
+            <span className="break-all">견적서 {request.quoteNo}</span>
+          </span>
+          <span className="shrink-0">견적서 보기 ›</span>
+        </Link>
       )}
       {request.replyNote && (
         <p className="bg-light-soft text-text mt-3 rounded-lg px-3 py-2 text-sm leading-6 whitespace-pre-line">
