@@ -22,7 +22,7 @@ interface CartViewProps {
   isStub: boolean;
   /**
    * 발주기관 / 공급기업(공급사·직원). 서버가 세션 역할로 정한다. 공급기업은 업체 조합을 고르지 않는다 —
-   * 공급사 실명이 보이는 직원(보기 FULL)이어도 조합 카드·직접 고르기 없이 최저가로 계산한다.
+   * 공급사 실명이 보이는 직원(보기 FULL)이어도 조합 카드 없이 최저가로 계산한다.
    */
   customerType: CustomerType;
 }
@@ -72,7 +72,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
             {!isEmpty && (
               <p className="text-muted mt-2 text-sm">
                 {hasChoices
-                  ? "업체는 자동으로 조합됩니다. 마음에 안 들면 «직접 고르기» 로 품목마다 지정하세요."
+                  ? "판매 업체는 따로 고르지 않습니다. 품목마다 가장 싼 곳(최저가 조합) 또는 한 업체(업체 최소화)로 정해집니다."
                   : isCompany && !anonymous
                     ? "업체는 수량 기준 최저가로 자동 배정됩니다(씨마켓 구매대행). 주문은 씨마켓 안전결제로 진행됩니다."
                     : "세모네모 판매가로 담겼습니다. 주문은 씨마켓 안전결제로 진행됩니다."}
@@ -133,7 +133,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                 if (!line) return null;
                 return (
                   <div key={item.product.id} className={isSelected ? undefined : "opacity-55"}>
-                    <CartItem line={line} mode={plan.mode} selected={isSelected} onToggleSelect={toggleSelect} />
+                    <CartItem line={line} selected={isSelected} onToggleSelect={toggleSelect} />
                   </div>
                 );
               })}

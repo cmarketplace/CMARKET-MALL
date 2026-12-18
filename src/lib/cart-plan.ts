@@ -3,7 +3,7 @@ import type { CombinationMode } from '@/lib/cart-combination'
 /**
  * 장바구니의 «어떻게 살 것인가» — 장바구니 화면과 결제 화면이 같은 값을 봐야 한다.
  *
- *   mode           업체 조합 방식(최저가 조합 / 업체 최소화 / 직접 고르기)
+ *   mode           업체 조합 방식(최저가 조합 / 업체 최소화)
  *   deselectedIds  주문에서 뺀 줄. «선택된 것» 이 아니라 «해제한 것» 을 담는다 — 새로 담긴
  *                  상품이 자동으로 선택되고, 지워진 상품의 id 가 남아도 아무 영향이 없다.
  *
@@ -32,7 +32,8 @@ function read(): CartPlan {
     const parsed = raw ? (JSON.parse(raw) as Partial<CartPlan>) : null
     if (!parsed) return DEFAULT
     return {
-      mode: parsed.mode === 'single' || parsed.mode === 'manual' ? parsed.mode : 'best',
+      // 예전 화면의 «직접 고르기»('manual')가 남은 브라우저도 있다 — 모르는 값은 모두 최저가 조합으로 읽는다.
+      mode: parsed.mode === 'single' ? 'single' : 'best',
       deselectedIds: Array.isArray(parsed.deselectedIds)
         ? parsed.deselectedIds.filter((id): id is string => typeof id === 'string')
         : [],

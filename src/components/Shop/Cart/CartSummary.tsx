@@ -82,11 +82,7 @@ export default function CartSummary({
         kind: 'CART',
         route: null,
         mode,
-        items: inputs.map(input => ({
-          itemId: input.product.id,
-          quantity: input.quantity,
-          offerId: input.offerId,
-        })),
+        items: inputs.map(input => ({ itemId: input.product.id, quantity: input.quantity })),
       })
       setActiveQuote(quote)
     } catch (error) {

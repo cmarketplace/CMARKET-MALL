@@ -47,7 +47,8 @@ function parseRoute(raw: unknown): OrderRoute | null {
 }
 
 function parseMode(raw: unknown): CombinationMode {
-  return raw === 'single' || raw === 'manual' ? raw : 'best'
+  // 예전 탭이 보내는 «직접 고르기»('manual') 등 모르는 값은 최저가 조합이다 — 판매 업체는 손님이 고르지 않는다.
+  return raw === 'single' ? 'single' : 'best'
 }
 
 export async function POST(request: Request) {
@@ -101,17 +102,15 @@ export async function POST(request: Request) {
       )
     }
 
+    // 예전 탭이 줄마다 `offerId` 를 실어 보내도 읽지 않는다 — 업체는 아래 조합(`mode`)이 정한다.
     const requested = raw
       .map(entry => {
-        const line = entry as { itemId?: unknown; quantity?: unknown; offerId?: unknown }
+        const line = entry as { itemId?: unknown; quantity?: unknown }
         const itemId = typeof line.itemId === 'string' ? line.itemId.trim() : ''
         const quantity = Number(line.quantity)
-        const offerId = typeof line.offerId === 'string' && line.offerId ? line.offerId : null
-        return itemId && Number.isInteger(quantity) && quantity >= 1
-          ? { itemId, quantity, offerId }
-          : null
+        return itemId && Number.isInteger(quantity) && quantity >= 1 ? { itemId, quantity } : null
       })
-      .filter((line): line is { itemId: string; quantity: number; offerId: string | null } => Boolean(line))
+      .filter((line): line is { itemId: string; quantity: number } => Boolean(line))
 
     if (requested.length !== raw.length) {
       return NextResponse.json({ message: '견적 품목의 수량을 확인해 주세요.' }, { status: 400 })
@@ -131,14 +130,10 @@ export async function POST(request: Request) {
       )
     }
 
-    // 공급기업은 업체를 고르지 않는다 — 오래된 탭이 «직접 고르기» 를 보내도 최저가 조합으로 만든다.
+    // 공급기업은 조합 방식도 고르지 않는다 — 언제나 최저가 조합으로 만든다.
     const isCompany = member.customerType === 'COMPANY'
     const result = combine(
-      requested.map(line => ({
-        product: byId.get(line.itemId)!,
-        quantity: line.quantity,
-        offerId: isCompany ? null : line.offerId,
-      })),
+      requested.map(line => ({ product: byId.get(line.itemId)!, quantity: line.quantity })),
       isCompany ? 'best' : parseMode(body.mode),
     )
 

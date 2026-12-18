@@ -16,15 +16,15 @@ interface CombinationModesProps {
 const won = (n: number) => n.toLocaleString('ko-KR')
 
 /**
- * 조합 방식 세 장 — 총액 옆에 **업체 수·배송 건수·계산서 장수**.
+ * 조합 방식 두 장(최저가 조합 / 업체 최소화) — 총액 옆에 **업체 수·배송 건수·계산서 장수**.
  *
  * 절감액만 크게 쓰면 담당자는 싼 조합을 고르고 나서 계산서 세 장에 놀란다. 서류 수를
  * 같은 크기로 나란히 두면 «6천 원 아끼고 계산서 두 장 더» 를 보고 고른다.
+ * 줄마다 업체를 고르는 «직접 고르기» 는 없다 — 판매 업체는 이 두 방식이 정한다(대표 규칙).
  */
 export default function CombinationModes({ mode, byMode, canSingle, onChange }: CombinationModesProps) {
   const best = byMode.best!
   const single = byMode.single
-  const manual = byMode.manual!
 
   // 줄마다 최저가라도 배송비가 업체 수만큼 붙으면 한 곳으로 모는 편이 쌀 수 있다 —
   // 그때는 «절감» 이 아니라 «배송비까지는 단일 업체가 싸다» 라고 말해야 한다.
@@ -59,15 +59,10 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
         : '모든 품목을 한 곳에서 댈 수 있을 때만',
       tone: diff !== null && diff < 0 ? 'save' : undefined,
     },
-    {
-      key: 'manual',
-      result: manual,
-      note: '품목마다 업체를 지정합니다',
-    },
   ]
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="업체 조합 방식">
+    <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="업체 조합 방식">
       {cards.map(card => {
         const active = mode === card.key
         const disabled = card.key === 'single' && !canSingle

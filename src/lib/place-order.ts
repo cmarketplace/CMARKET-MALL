@@ -169,7 +169,8 @@ export type QuoteRequest =
       kind: 'CART'
       route: OrderRoute | null
       mode: CombinationMode
-      items: { itemId: string; quantity: number; offerId: string | null }[]
+      /** 업체는 서버가 `mode` 로 다시 정한다(줄마다 고르는 업체는 없다). */
+      items: { itemId: string; quantity: number }[]
     }
   | { kind: 'SUBSCRIPTION'; planKey: string; people: number; frequencyIndex: number }
 

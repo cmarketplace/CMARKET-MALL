@@ -216,7 +216,7 @@ export default function ProductDetailTabs({
             <div className="rounded-xl bg-bg p-5">
               <p className="text-xs font-semibold text-primary">납품 안내</p>
               <p className="mt-2 text-sm leading-6 text-muted">
-                주문 확정 후 승인 공급사를 통해 납기 일정이 안내됩니다.
+                주문 확정 후 승인 공급사를 통해 납품 일정이 안내됩니다.
               </p>
             </div>
             <div className="rounded-xl bg-bg p-5">
