@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CreditCard, FileText } from 'lucide-react'
@@ -39,6 +40,7 @@ import {
   toOrderLine,
 } from '@/lib/place-order'
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
+import { SHIP_TO_FIELDS, shipToFieldProblems, type ShipToField } from '@/lib/ship-to'
 import { useShop } from '@/app/providers/ShopProvider'
 import { syncPrices } from '@/lib/cart'
 import { refreshLinkPrices } from '@/lib/link-items-client'
@@ -201,11 +203,28 @@ export default function CheckoutView({
     (selectedCard !== null && (!selectedCard.requiresPassword || /^\d{6}$/.test(cardPassword)))
   const pointShortage = points ? Math.max(0, amounts.total - points.balance) : 0
 
+  // 배송지 — 떠난 칸, 또는 확정을 한 번 누른 뒤에는 모든 칸의 문제를 그 칸 밑에 보인다. 고치는 대로 문구가 사라진다.
+  // 규칙은 주문 API 와 같은 한 벌(`shipToFieldProblems`)이고, 화면은 연락처만 더 꼭 받는다.
+  const [shipToTouched, setShipToTouched] = useState<ReadonlySet<ShipToField>>(() => new Set())
+  const [shipToChecked, setShipToChecked] = useState(false)
+  const shipToProblems = shipToFieldProblems(shipTo, { requireTel: true })
+  const firstShipToProblem = SHIP_TO_FIELDS.find(field => shipToProblems[field])
+  const shipToShown = (field: ShipToField) =>
+    shipToChecked || shipToTouched.has(field) ? shipToProblems[field] : undefined
+  const shipToInputId = (field: ShipToField) => `ship-to-${field}`
+
   const setField = (field: keyof OrderShipTo) => (value: string) =>
     setShipTo({ ...shipTo, [field]: field === 'tel' ? value || null : value })
 
   const handleOrder = async () => {
     if (lines.length === 0 || isPlacing || !cardReady || payBlocked) return
+    // 배송지가 비었거나 틀리면 보내지 않는다 — 주문 API 가 같은 규칙으로 400 을 낼 주문이다. 모든 칸의 문구를 켜고,
+    // 그린 뒤에 첫 칸으로 초점을 옮긴다(화면 읽기 프로그램이 그 칸의 문구를 함께 읽는다).
+    if (firstShipToProblem) {
+      flushSync(() => setShipToChecked(true))
+      document.getElementById(shipToInputId(firstShipToProblem))?.focus()
+      return
+    }
     setOrderError(null)
     setNeedsLogin(false)
     setIsPlacing(true)
@@ -295,6 +314,27 @@ export default function CheckoutView({
   const inputClass =
     'text-text placeholder:text-muted w-full rounded-xl bg-bg px-3 py-2.5 text-sm focus-visible:outline-primary focus-visible:outline-2'
 
+  /** 배송지 칸의 공통 속성 — 이름표와 잇는 id, 필수, 틀림 표시와 그 문구 연결, 떠날 때 확인. */
+  const shipToInputProps = (field: ShipToField) => {
+    const problem = shipToShown(field)
+    return {
+      id: shipToInputId(field),
+      required: true,
+      'aria-invalid': problem ? true : undefined,
+      'aria-describedby': problem ? `${shipToInputId(field)}-error` : undefined,
+      onBlur: () => setShipToTouched(current => (current.has(field) ? current : new Set(current).add(field))),
+      className: `${inputClass} mt-1.5${problem ? ' ring-1 ring-[#B3261E]' : ''}`,
+    }
+  }
+  const shipToError = (field: ShipToField) => {
+    const problem = shipToShown(field)
+    return problem ? (
+      <p id={`${shipToInputId(field)}-error`} className="mt-1 text-xs leading-5 text-[#B3261E]">
+        {problem}
+      </p>
+    ) : null
+  }
+
   if (cartItems.length === 0 || lines.length === 0) {
     return (
       <main className="min-h-screen bg-white">
@@ -373,7 +413,7 @@ export default function CheckoutView({
                 className="border-primary bg-blue-tint rounded-2xl border p-5"
               >
                 <p className="text-primary text-xs font-semibold">{DEAL_TYPE_LABEL.CMARKET_AGENCY}</p>
-                <h2 className="text-text mt-1 text-base font-semibold">{ORDER_ROUTE_LABEL.SAFE}로 주문합니다</h2>
+                <h2 className="text-text mt-1 text-base font-semibold">{TENANT.orgName} 한 곳과 거래합니다</h2>
                 <p className="text-muted mt-2 text-xs leading-5">
                   {paysWithAffiliate ? '직원' : '공급기업'} 계정의 주문은 {TENANT.orgName}이 최저가 공급사에게서 사서
                   판매하는 «{DEAL_TYPE_LABEL.CMARKET_AGENCY}»입니다. 계약·세금계산서 상대는{' '}
@@ -656,45 +696,78 @@ export default function CheckoutView({
               </div>
             )}
 
-            {/* ── 배송지 ── */}
-            <div className="mt-6 rounded-2xl bg-light-soft p-5">
-              <p className="text-text text-sm font-semibold">배송지</p>
-              <p className="text-muted mt-1 text-xs">마지막에 적은 주소가 미리 채워집니다.</p>
-              <div className="mt-3 space-y-2.5">
-                <input
-                  value={shipTo.name}
-                  onChange={event => setField('name')(event.target.value)}
-                  placeholder="받는 곳 (기관·부서명)"
-                  autoComplete="organization"
-                  className={inputClass}
-                />
-                <div className="flex gap-2.5">
+            {/* ── 배송지 — 칸마다 보이는 이름표, 칸을 떠나면(또는 확정을 누르면) 그 칸의 문제를 바로 밑에 ── */}
+            <section aria-labelledby="ship-to-title" className="mt-6 rounded-2xl bg-light-soft p-5">
+              <h2 id="ship-to-title" className="text-text text-sm font-semibold">
+                배송지
+              </h2>
+              <p className="text-muted mt-1 text-xs leading-5">
+                네 칸 모두 적어야 주문할 수 있습니다. 마지막에 적은 배송지가 미리 채워집니다.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor={shipToInputId('name')} className="text-text block text-xs font-semibold">
+                    받는 곳·받는 분 <span className="text-muted font-normal">(기관·부서와 받는 분 이름)</span>
+                  </label>
                   <input
-                    value={shipTo.zip}
-                    onChange={event => setField('zip')(event.target.value.replace(/\D/g, '').slice(0, 5))}
-                    placeholder="우편번호 5자리"
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    className={`${inputClass} w-36`}
+                    {...shipToInputProps('name')}
+                    value={shipTo.name}
+                    onChange={event => setField('name')(event.target.value)}
+                    placeholder="예: ○○연구소 구매팀 홍길동"
+                    maxLength={60}
+                    autoComplete="organization"
                   />
+                  {shipToError('name')}
+                </div>
+                <div>
+                  <label htmlFor={shipToInputId('tel')} className="text-text block text-xs font-semibold">
+                    연락처 <span className="text-muted font-normal">(배송 때 연락받을 번호)</span>
+                  </label>
                   <input
+                    {...shipToInputProps('tel')}
+                    type="tel"
                     value={shipTo.tel ?? ''}
                     onChange={event => setField('tel')(event.target.value)}
-                    placeholder="연락처 (선택)"
+                    placeholder="예: 010-1234-5678"
+                    maxLength={20}
                     inputMode="tel"
                     autoComplete="tel"
-                    className={inputClass}
                   />
+                  {shipToError('tel')}
                 </div>
-                <input
-                  value={shipTo.address}
-                  onChange={event => setField('address')(event.target.value)}
-                  placeholder="주소"
-                  autoComplete="street-address"
-                  className={inputClass}
-                />
               </div>
-            </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <div>
+                  <label htmlFor={shipToInputId('zip')} className="text-text block text-xs font-semibold">
+                    우편번호 <span className="text-muted font-normal">(5자리)</span>
+                  </label>
+                  <input
+                    {...shipToInputProps('zip')}
+                    value={shipTo.zip}
+                    onChange={event => setField('zip')(event.target.value.replace(/\D/g, '').slice(0, 5))}
+                    placeholder="숫자 5자리"
+                    maxLength={5}
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                  />
+                  {shipToError('zip')}
+                </div>
+                <div>
+                  <label htmlFor={shipToInputId('address')} className="text-text block text-xs font-semibold">
+                    주소 <span className="text-muted font-normal">(층·호수까지)</span>
+                  </label>
+                  <input
+                    {...shipToInputProps('address')}
+                    value={shipTo.address}
+                    onChange={event => setField('address')(event.target.value)}
+                    placeholder="도로명 주소와 상세 주소"
+                    maxLength={200}
+                    autoComplete="street-address"
+                  />
+                  {shipToError('address')}
+                </div>
+              </div>
+            </section>
           </div>
 
           {/* ── 요약 ── */}
