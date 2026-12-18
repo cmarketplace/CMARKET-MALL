@@ -112,8 +112,8 @@ export default function CartSummary({
               ['계산서', n > 1 && !safeOnly ? `${n}장 · 안전결제 1장` : '1장'],
             ].map(([label, value]) => (
               <div key={label}>
-                <p className="text-muted text-[11px]">{label}</p>
-                <p className="text-text mt-0.5 text-xs font-semibold">{value}</p>
+                <p className="text-muted text-sm">{label}</p>
+                <p className="text-text mt-0.5 text-sm font-semibold">{value}</p>
               </div>
             ))}
           </div>
@@ -123,7 +123,7 @@ export default function CartSummary({
         {result.groups.length > 0 && !anonymous && (
           <ul className="space-y-1.5">
             {result.groups.map(group => (
-              <li key={group.key} className="flex items-center justify-between gap-3 text-xs">
+              <li key={group.key} className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-text inline-flex min-w-0 items-center gap-1.5">
                   <span aria-hidden="true" className="bg-primary h-1.5 w-1.5 shrink-0 rounded-full" />
                   <span className="truncate">
@@ -162,7 +162,7 @@ export default function CartSummary({
         <span className="text-text font-semibold">총 결제 금액</span>
         <strong className="text-primary text-2xl font-semibold tabular-nums">{won(amounts.total)}원</strong>
       </div>
-      <p className="text-muted mt-1 text-right text-xs leading-5">
+      <p className="text-muted mt-1 text-right text-sm leading-5">
         부가세 포함 ·{' '}
         <strong className="font-semibold">
           {safeOnly ? '주문을 확정할 때 결제합니다' : '지금 결제하지 않습니다'}
@@ -172,7 +172,7 @@ export default function CartSummary({
       {/* 견적서 — 결재용 종이를 먼저 */}
       {activeQuote && (
         <div
-          className={`mt-4 rounded-xl px-4 py-3 text-xs leading-5 ${
+          className={`mt-4 rounded-xl px-4 py-3 text-sm leading-5 ${
             quoteStillValid ? 'bg-highlight-soft text-highlight-strong' : 'bg-bg text-muted'
           }`}
         >
@@ -187,7 +187,7 @@ export default function CartSummary({
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {['견적서', '내부 결재', '견적번호로 주문'].map((step, index) => (
-              <span key={step} className="rounded-full bg-white px-2 py-0.5 text-[11px]">
+              <span key={step} className="rounded-full bg-white px-2 py-0.5 text-sm">
                 {index + 1}. {step}
               </span>
             ))}

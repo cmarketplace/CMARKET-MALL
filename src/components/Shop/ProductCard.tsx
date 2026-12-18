@@ -184,7 +184,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         */}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           {product.offerCount > 1 && (
-            <p className="text-[11px] font-medium text-muted">공급사 {product.offerCount}곳 중 최저가</p>
+            <p className="text-sm font-medium text-muted">공급사 {product.offerCount}곳 중 최저가</p>
           )}
           <GradeBadge grade={grade} />
         </div>

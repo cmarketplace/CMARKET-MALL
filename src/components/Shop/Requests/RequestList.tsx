@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, ChevronUp, FileText } from 'lucide-react'
@@ -42,6 +42,15 @@ function RequestCard({ request }: { request: MallRequest }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const cancelable = CANCELABLE_REQUEST_STATUSES.includes(request.status)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const detailsId = useId()
+
+  // 펼친 «보낸 내용» 은 Esc 로도 접는다 — 카드 안 어디에 초점이 있든 펼침 단추로 돌아간다.
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !open) return
+    setOpen(false)
+    toggleRef.current?.focus()
+  }
 
   const cancel = async () => {
     if (!window.confirm('이 요청을 취소할까요?')) return
@@ -58,13 +67,13 @@ function RequestCard({ request }: { request: MallRequest }) {
   }
 
   return (
-    <li className="border-border rounded-2xl border bg-white p-5">
+    <li onKeyDown={closeOnEscape} className="border-border rounded-2xl border bg-white p-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[request.status]}`}>
           {MALL_REQUEST_STATUS_LABEL[request.status]}
         </span>
         <span className="text-muted text-xs">{MALL_REQUEST_TYPE_LABEL[request.type]}</span>
-        <span className="text-muted ml-auto text-xs tabular-nums">{request.requestNo}</span>
+        <span className="text-muted ml-auto text-sm tabular-nums">{request.requestNo}</span>
       </div>
       <p className="text-text mt-2 text-base font-semibold">{request.title}</p>
       <p className="text-muted mt-0.5 text-xs">{formatKDateTime(request.createdAt)} 접수</p>
@@ -92,11 +101,14 @@ function RequestCard({ request }: { request: MallRequest }) {
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* 두 단추 모두 누르는 곳 44px(min-h-11) — 글씨는 그대로 두고 높이만 */}
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen(value => !value)}
           aria-expanded={open}
-          className="text-muted-strong hover:bg-bg inline-flex cursor-pointer items-center gap-1 rounded-control px-2.5 py-1.5 text-xs font-semibold"
+          aria-controls={detailsId}
+          className="text-muted-strong hover:bg-bg inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2.5 text-xs font-semibold"
         >
           보낸 내용 {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
         </button>
@@ -105,7 +117,7 @@ function RequestCard({ request }: { request: MallRequest }) {
             type="button"
             onClick={cancel}
             disabled={busy}
-            className="ml-auto cursor-pointer rounded-control px-2.5 py-1.5 text-xs font-semibold text-[#B3261E] hover:bg-[#FDECEC] disabled:opacity-60"
+            className="ml-auto inline-flex min-h-11 cursor-pointer items-center rounded-control px-2.5 text-xs font-semibold text-[#B3261E] hover:bg-[#FDECEC] disabled:opacity-60"
           >
             {busy ? '취소하는 중…' : '요청 취소'}
           </button>
@@ -113,7 +125,7 @@ function RequestCard({ request }: { request: MallRequest }) {
       </div>
 
       {open && (
-        <dl className="bg-light-soft mt-2 grid gap-x-4 gap-y-1.5 rounded-xl p-4 text-sm sm:grid-cols-[120px_1fr]">
+        <dl id={detailsId} className="bg-light-soft mt-2 grid gap-x-4 gap-y-1.5 rounded-xl p-4 text-sm sm:grid-cols-[120px_1fr]">
           {request.details.map((field, index) => (
             <div key={`${field.label}-${index}`} className="contents">
               <dt className="text-muted">{field.label}</dt>

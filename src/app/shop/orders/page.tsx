@@ -117,7 +117,7 @@ export default async function ShopOrdersPage() {
                         >
                           {order.orderNo}
                         </Link>
-                        <p className="text-muted mt-0.5 text-xs">{meta.join(' · ')}</p>
+                        <p className="text-muted mt-0.5 text-sm">{meta.join(' · ')}</p>
                       </div>
 
                       <span

@@ -64,7 +64,7 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
         <h3 className="text-text truncate text-sm font-semibold sm:text-[15px]">{product.name}</h3>
         {metaLine && <p className="text-muted mt-0.5 truncate text-xs">{metaLine}</p>}
         {offer.link && (
-          <p className="text-muted mt-0.5 truncate text-[11px]">
+          <p className="text-muted mt-0.5 break-words text-sm">
             {offer.link.shopName} {won(offer.link.linkPrice)}원
             {offer.link.readAt
               ? ` (${offer.link.priceMethod === "pasted" ? "붙여 넣은 페이지 " : ""}${readAtLabel(offer.link.readAt)} 기준)`
@@ -84,7 +84,7 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
               <span aria-hidden="true" className="bg-primary h-1.5 w-1.5 rounded-full" />
               {supplierLabel(offer)}
             </span>
-            {extra > 0 && <span className="text-muted text-[11px]">최저 대비 +{won(extra)}원</span>}
+            {extra > 0 && <span className="text-muted text-sm">최저 대비 +{won(extra)}원</span>}
           </div>
         )}
       </div>
@@ -102,7 +102,7 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
 
       <div className="text-right sm:w-28">
         <strong className="text-text block text-sm font-semibold sm:text-base">{won(lineTotal)}원</strong>
-        <span className="text-muted text-[11px]">{won(unitPrice)}원 × {quantity}</span>
+        <span className="text-muted text-sm">{won(unitPrice)}원 × {quantity}</span>
       </div>
 
       <button
