@@ -29,6 +29,7 @@ import {
   subscribeWishes,
   toggleWish,
 } from '@/lib/wishes'
+import ShopToast from '@/components/Shop/ShopToast'
 
 interface ShopContextValue {
   cartItems: CartLine[]
@@ -115,6 +116,8 @@ export function ShopProvider({
       }}
     >
       {children}
+      {/* 담기·빼기·되돌리기 알림 — 몰 어느 화면에서 띄워도 여기 하나에 그린다 */}
+      <ShopToast />
       {reactionsEnabled && wishError && (
         <p
           role="status"

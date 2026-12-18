@@ -8,31 +8,16 @@ import { ChevronLeft, Heart, ReceiptText, ShoppingCart } from 'lucide-react'
 import { TENANT } from '@/config/tenant'
 import { useShop } from '@/app/providers/ShopProvider'
 import type { RoundProgram } from '@/lib/open-round'
+import { SHOP_MENU, visibleShopMenu, type ShopMenuItem } from '@/lib/shop-menu'
 
+import ShopMenu from './ShopMenu'
+import ShopSearch from './ShopSearch'
 import ShopUserMenu from './ShopUserMenu'
 
 interface ShopNavProps {
   /** 상세처럼 «되돌아갈 곳» 이 분명한 화면에서만 켠다. 목록·장바구니는 끈다. */
   showBack?: boolean
 }
-
-/** 몰 안의 두 번째 줄 — 홈·전체 상품·정기구독·사무실 관리·공동구매·연간 계약·구해드림·시즌·절감액·주문·요청·내 구독. */
-const SHOP_LINKS: { href: string; label: string; match: (pathname: string) => boolean }[] = [
-  { href: '/shop', label: '홈', match: pathname => pathname === '/shop' },
-  { href: '/shop/products', label: '전체 상품', match: pathname => pathname.startsWith('/shop/products') },
-  // 의무구매 제도별 상품(법적 구매) — 상품 목록의 «법적 구매» 탭으로 바로 연다
-  { href: '/shop/products?program=any', label: '법적 구매', match: () => false },
-  { href: '/shop#subscribe', label: '정기구독', match: () => false },
-  { href: '/shop/services', label: '사무실 관리', match: pathname => pathname.startsWith('/shop/services') },
-  { href: '/shop/group-buy', label: '공동구매', match: pathname => pathname.startsWith('/shop/group-buy') },
-  { href: '/shop/annual', label: '연간 단가계약', match: pathname => pathname.startsWith('/shop/annual') },
-  { href: '/shop/request', label: '구해드림·꾸러미', match: pathname => pathname === '/shop/request' },
-  { href: '/shop#season', label: '시즌', match: () => false },
-  { href: '/shop/savings', label: '절감액 계산', match: pathname => pathname.startsWith('/shop/savings') },
-  { href: '/shop/orders', label: '주문 내역', match: pathname => pathname.startsWith('/shop/orders') },
-  { href: '/shop/subscriptions', label: '내 구독', match: pathname => pathname.startsWith('/shop/subscriptions') },
-  { href: '/shop/requests', label: '내 요청', match: pathname => pathname.startsWith('/shop/requests') },
-]
 
 /** 회차가 있는 칸 — 그 행사에 오늘 열린 회차가 없으면 메뉴에서 뺀다(판단은 레이아웃·`src/lib/open-round.ts`). */
 const ROUND_LINKS: Readonly<Record<string, RoundProgram>> = { '/shop/group-buy': 'groupBuy', '/shop/annual': 'annual' }
@@ -42,10 +27,14 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
   const router = useRouter()
   const pathname = usePathname()
   // 열린 회차가 없는 칸은 뺀다 — 주소로 바로 들어와 그 화면에 있을 때만 남긴다(어디 있는지 보이게).
-  const shownToday = (link: (typeof SHOP_LINKS)[number]) => {
-    const round: RoundProgram | undefined = ROUND_LINKS[link.href]
-    return !round || openRounds[round] || link.match(pathname)
+  const shownToday = (item: ShopMenuItem) => {
+    const round: RoundProgram | undefined = ROUND_LINKS[item.href]
+    return !round || openRounds[round] || (item.match?.(pathname) ?? false)
   }
+  // 메뉴 칸은 `lib/shop-menu.ts` 한 곳에 있다. 조건으로 칸을 뺄 때는 두 번째 인자로 거른다.
+  const menu = visibleShopMenu(SHOP_MENU, shownToday)
+  // 상품 목록은 자기 검색창이 있다 — 한 화면에 검색창이 둘이면 어느 쪽에 쳐야 할지 헷갈린다.
+  const showSearch = !pathname.startsWith('/shop/products')
 
   // 공유 링크나 검색 결과로 상세에 바로 들어오면 되돌아갈 앱 내 기록이 없다.
   // 그대로 back() 하면 사이트 밖으로 튕기므로, 그때는 상품 목록으로 보낸다.
@@ -73,7 +62,8 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
               <span className="hidden sm:inline">뒤로가기</span>
             </button>
           ) : (
-            <Link href="/" className="text-muted-strong hover:text-primary flex min-h-11 items-center truncate rounded-lg text-base font-semibold transition-colors">
+            // 몰 이름과 가운데 로고는 둘 다 몰 홈(/shop)이다. 첫 화면(랜딩)은 메뉴 «담당자 도구» 로 간다.
+            <Link href="/shop" className="text-muted-strong hover:text-primary flex min-h-11 items-center truncate rounded-lg text-base font-semibold transition-colors">
               {TENANT.shopName}
             </Link>
           )}
@@ -102,9 +92,12 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
         {/* Navigation */}
         <div className="flex items-center justify-end gap-2">
           {/* 주문 내역 — 후불몰이라 «언제 결제하는지» 를 보러 오는 화면이다.
-            * 로그인 전에도 링크는 보인다: 누르면 게이트가 로그인 문으로 안내한다. */}
+            * 로그인 전에도 링크는 보인다: 누르면 게이트가 로그인 문으로 안내한다.
+            * 바로가기는 여기 하나, 나머지는 메뉴 «내 구매» 묶음에 있다(계정 메뉴에서는 뺐다).
+            * 휴대폰에서는 글자를 감추므로 이름을 따로 단다. */}
           <Link
             href="/shop/orders"
+            aria-label="주문 내역"
             className="text-muted-strong hover:bg-bg flex min-h-11 items-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold transition-colors sm:px-3"
           >
             <ReceiptText size={20} strokeWidth={1.4} />
@@ -143,26 +136,11 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
         </div>
       </nav>
       <div className="container-shop">
-        <nav aria-label="쇼핑몰 메뉴" className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {SHOP_LINKS.filter(shownToday).map(link => {
-            const active = link.match(pathname)
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={active ? 'page' : undefined}
-                className={`relative shrink-0 px-3 py-2.5 text-sm transition-colors ${
-                  active ? 'text-text font-semibold' : 'text-muted hover:text-text'
-                }`}
-              >
-                {link.label}
-                {active && (
-                  <span aria-hidden="true" className="bg-primary absolute inset-x-3 bottom-0 h-[2px] rounded-full" />
-                )}
-              </Link>
-            )
-          })}
-        </nav>
+        {/* 두 번째 줄 — 몰 메뉴(네 묶음)와 검색 */}
+        <div className="flex items-center gap-2 pb-1.5 lg:gap-6">
+          <ShopMenu groups={menu} pathname={pathname} />
+          {showSearch && <ShopSearch className="ml-auto min-w-0 flex-1 lg:max-w-sm" />}
+        </div>
         <div className="h-px bg-bg" aria-hidden="true" />
       </div>
     </header>

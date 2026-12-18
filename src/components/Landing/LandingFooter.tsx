@@ -30,8 +30,8 @@ export default function LandingFooter() {
   )
 }
 
-/** 운영자 정보 — 쇼핑몰 첫 화면에 보여야 하는 항목(전자상거래법 제10조). */
-function BusinessInfo() {
+/** 운영자 정보 — 쇼핑몰 첫 화면에 보여야 하는 항목(전자상거래법 제10조). 몰 바닥글(`ShopFooter`)도 같은 부품을 쓴다. */
+export function BusinessInfo() {
   const { business } = TENANT
   const items = [
     `대표이사 ${business.ceo}`,
@@ -66,7 +66,7 @@ function BusinessInfo() {
 }
 
 /** 회사 이름 — 누르면 그 회사 홈페이지가 새 창으로 열린다(보던 몰은 그대로 남는다). */
-function CompanyLink({ role, name, url }: { role: string; name: string; url: string }) {
+export function CompanyLink({ role, name, url }: { role: string; name: string; url: string }) {
   return (
     <span className="flex items-center gap-2">
       {role}

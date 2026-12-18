@@ -50,7 +50,8 @@ export default function MandatoryCalculator() {
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3">
+      {/* 390px 보다 좁은 휴대폰(360·375)에서는 두 칸을 위아래로 — 나란히 두면 «100,000,000» 이 칸 안에서 잘린다 */}
+      <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
         <MoneyInput
           label="물품·용역 구매액"
           value={goodsServices}
@@ -81,7 +82,8 @@ export default function MandatoryCalculator() {
                   <span className="text-text block text-base font-semibold">
                     {category.label}
                   </span>
-                  <span className="text-muted block truncate text-xs">
+                  {/* 휴대폰에서는 줄을 바꿔 다 보인다 — 한 줄로 자르면 «1.1%» 같은 비율이 잘린다 */}
+                  <span className="text-muted block text-xs sm:truncate">
                     {category.target}
                   </span>
                 </span>

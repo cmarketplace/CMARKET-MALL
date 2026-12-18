@@ -59,7 +59,7 @@ export default function BudgetFiller({
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div>
+      <div className="min-w-0">
         <p className="text-muted mb-3 text-xs">
           {source === 'history' ? '내 주문 기록의 품목별 수량 비율로 나눴습니다.' : '주문 기록이 없어 MD 추천 상품을 같은 비율로 나눴습니다.'}
         </p>
@@ -67,7 +67,8 @@ export default function BudgetFiller({
           {seeds.map(({ product }) => {
             const quantity = quantityOf(product.id)
             return (
-              <li key={product.id} className="flex items-center gap-4 p-4">
+              // 휴대폰(390)에서는 한 줄에 다 들어가지 않아 화면이 옆으로 밀렸다 — 수량·금액을 둘째 줄로 내린다
+              <li key={product.id} className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-4 sm:flex sm:gap-4">
                 <span className="bg-light-soft relative h-14 w-14 shrink-0 overflow-hidden rounded-media">
                   {product.img && <Image src={product.img} alt="" fill sizes="56px" className="object-contain p-1" />}
                 </span>
@@ -77,17 +78,19 @@ export default function BudgetFiller({
                   </Link>
                   <span className="text-muted block text-xs tabular-nums">{won(product.basePrice)}원</span>
                 </span>
-                <QuantityStepper
-                  value={quantity}
-                  min={0}
-                  size="sm"
-                  label={`${product.name} 수량`}
-                  onChange={next => {
-                    setAdded(false)
-                    setOverrides(current => ({ ...current, [product.id]: Math.max(0, next) }))
-                  }}
-                />
-                <span className="text-text w-24 text-right text-sm font-semibold tabular-nums">{won(quantity * product.basePrice)}원</span>
+                <div className="col-span-2 flex items-center justify-end gap-4">
+                  <QuantityStepper
+                    value={quantity}
+                    min={0}
+                    size="sm"
+                    label={`${product.name} 수량`}
+                    onChange={next => {
+                      setAdded(false)
+                      setOverrides(current => ({ ...current, [product.id]: Math.max(0, next) }))
+                    }}
+                  />
+                  <span className="text-text w-24 text-right text-sm font-semibold tabular-nums">{won(quantity * product.basePrice)}원</span>
+                </div>
               </li>
             )
           })}

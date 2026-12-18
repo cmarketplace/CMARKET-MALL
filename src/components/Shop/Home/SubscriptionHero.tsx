@@ -129,7 +129,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
           {loggedIn && pointBalance !== null && (
             <p className="bg-white/80 text-text mt-5 inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm">
               <Coins size={16} className="text-primary" strokeWidth={1.7} />
-              씨마켓 포인트 <strong className="font-semibold tabular-nums">{won(pointBalance)}원</strong>
+              씨마켓 포인트 <strong className="font-semibold tabular-nums">{won(pointBalance)}P</strong>
               <span className="text-muted text-xs">· 결제는 여기서 빠집니다</span>
             </p>
           )}
@@ -403,7 +403,7 @@ function SubscribeDialog({
             <div className="mt-1 flex items-center justify-between">
               <span className="text-muted">씨마켓 포인트 잔액</span>
               <span className={`tabular-nums ${short ? 'font-semibold text-[#B3261E]' : 'text-text'}`}>
-                {won(pointBalance)}원
+                {won(pointBalance)}P
               </span>
             </div>
           )}
@@ -578,6 +578,14 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                     >
                       {busy === plan.key ? '발급 중…' : '구독 견적서 받기'}
                     </button>
+                  )}
+                  {quote && (
+                    <Link
+                      href={`/shop/quotes/${encodeURIComponent(quote.quoteNo)}`}
+                      className="text-primary hover:bg-blue-tint-2 flex h-11 items-center justify-center rounded-control border border-primary/40 text-sm font-semibold transition-colors"
+                    >
+                      견적서 보기 · 인쇄 ›
+                    </Link>
                   )}
                 </article>
               )
