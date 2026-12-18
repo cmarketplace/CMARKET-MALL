@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Check, ExternalLink, Repeat, ShoppingCart } from "lucide-react";
 
 import { TENANT } from "@/config/tenant";
+import { addedMessage, quantitySetMessage } from "@/lib/cart-feedback";
+import { showToast } from "@/lib/shop-toast";
 import { useShop } from "@/app/providers/ShopProvider";
 import GradeBadge from "@/components/Shop/GradeBadge";
 import PriceBand from "@/components/Shop/PriceBand";
@@ -69,18 +71,34 @@ export default function ProductPurchase({
   const hint = nextThresholdHint(offers, quantity);
 
   const isInCart = cartItems.some(item => item.product.id === product.id);
+  const inCartLine = cartItems.find(item => item.product.id === product.id) ?? null;
   const brandLabel = [...new Set([product.brand, product.manufacturer].filter(Boolean))].join(" · ");
   const showBand = !restricted && (offers.length >= 2 || Boolean(benchmark));
 
+  /*
+   * 이미 담긴 상품이면 «더 담기» 와 «수량 바꾸기» 를 나눠 묻는다(문제 25). 예전에는 단추 하나가
+   * «담김 · 수량 N개로 변경» 이라, 더 담으려던 손님의 수량이 말없이 N개로 덮였다.
+   * 어느 쪽이든 아래 알림으로 결과를 말한다.
+   */
+  const pickedOfferId = picked ? picked.offerId : null;
+  const toCart = { label: "장바구니 보기", href: "/shop/cart" };
+
   const handleAddToCart = () => {
-    const offerId = picked ? picked.offerId : null;
-    if (isInCart) {
-      updateQuantity(product.id, quantity);
-      chooseOffer(product.id, offerId);
-    } else {
-      addToCart(product, quantity, offerId);
-    }
+    // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine). 고른 업체가 있으면 그 업체로 바뀐다.
+    const total = (inCartLine?.quantity ?? 0) + quantity;
+    addToCart(product, quantity, pickedOfferId);
+    showToast(addedMessage(product.name, quantity, total), toCart);
   };
+
+  const handleSetQuantity = () => {
+    updateQuantity(product.id, quantity);
+    chooseOffer(product.id, pickedOfferId);
+    showToast(quantitySetMessage(product.name, quantity), toCart);
+  };
+
+  // 수량도 업체도 담긴 그대로면 «바꾸기» 할 것이 없다.
+  const sameAsCart =
+    inCartLine !== null && inCartLine.quantity === quantity && (inCartLine.offerId ?? null) === pickedOfferId;
 
   // null 이면 자동 선정(수량 기준 최저가)으로 되돌린다.
   const selectOffer = canChooseSupplier
@@ -259,20 +277,41 @@ export default function ProductPurchase({
       )}
 
       {/* ── 실행 ── */}
-      <button
-        type="button"
-        onClick={handleAddToCart}
-        className={`mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
-          isInCart ? "bg-highlight-soft text-highlight-strong" : "bg-primary text-white hover:bg-primary-dark"
-        }`}
-      >
-        {isInCart ? <Check size={18} strokeWidth={1.5} /> : <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" />}
-        {isInCart
-          ? `장바구니에 담김 · 수량 ${quantity}개로 변경`
-          : chosen && picked
-            ? "직접 고른 공급사로 장바구니 담기"
-            : "장바구니 담기"}
-      </button>
+      {isInCart && inCartLine ? (
+        <div className="mt-5">
+          <p className="text-muted-strong flex items-center gap-1.5 text-sm">
+            <Check size={16} strokeWidth={2} className="text-highlight-strong shrink-0" aria-hidden="true" />
+            장바구니에 이미 {inCartLine.quantity}개 담겨 있습니다.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="bg-primary hover:bg-primary-dark flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white transition-colors"
+            >
+              <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
+              {quantity}개 더 담기
+            </button>
+            <button
+              type="button"
+              onClick={handleSetQuantity}
+              disabled={sameAsCart}
+              className="text-text hover:bg-bg flex h-14 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-sm font-semibold transition-colors disabled:cursor-default disabled:text-muted disabled:hover:bg-white"
+            >
+              {sameAsCart ? "담긴 수량과 같습니다" : `수량을 ${quantity}개로 바꾸기`}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          className="bg-primary hover:bg-primary-dark mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors"
+        >
+          <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
+          {chosen && picked ? "직접 고른 공급사로 장바구니 담기" : "장바구니 담기"}
+        </button>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />

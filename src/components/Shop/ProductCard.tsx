@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Bookmark, Heart, ShoppingCart } from "lucide-react";
 
+import { addedMessage, removedMessage, restoreCartLines } from "@/lib/cart-feedback";
+import { showToast } from "@/lib/shop-toast";
 import { cardBadges } from "@/lib/mandatory";
 import type { Product } from "./product.data";
 import GradeBadge from "./GradeBadge";
@@ -50,12 +52,19 @@ export default function ProductCard({ product }: ProductCardProps) {
     event.preventDefault();
     event.stopPropagation();
 
-    if (isInCart) {
+    // 담기·빼기 모두 아래 알림으로 말한다 — 아이콘 색만 바뀌면 담겼는지 몰라 한 번 더 누른다(문제 25).
+    const inCart = cartItems.find(item => item.product.id === product.id);
+    if (inCart) {
       removeFromCart(product.id);
+      showToast(removedMessage([inCart]), {
+        label: "되돌리기",
+        onClick: () => restoreCartLines([inCart], { addToCart, removeFromCart }),
+      });
       return;
     }
 
     addToCart(product);
+    showToast(addedMessage(product.name, 1, 1), { label: "장바구니 보기", href: "/shop/cart" });
   };
 
   return (
