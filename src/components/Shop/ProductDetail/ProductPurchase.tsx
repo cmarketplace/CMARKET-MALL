@@ -281,7 +281,9 @@ export default function ProductPurchase({
           className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
         >
           <Repeat size={16} strokeWidth={1.8} />
-          정기배송으로
+          {/* 정기구독은 이 상품 하나가 아니라 몰 홈의 정기구독 칸에서 신청한다 — 가는 곳을 함께 적는다 */}
+          정기구독 보기
+          <span className="text-muted text-xs font-normal">몰 홈으로</span>
         </Link>
       </div>
 
