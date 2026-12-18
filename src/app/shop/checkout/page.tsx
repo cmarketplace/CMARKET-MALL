@@ -1,5 +1,4 @@
 import CheckoutView from '@/components/Shop/Checkout/CheckoutView'
-import { pointChargeEnabled } from '@/config/point-charge'
 import { cardRegisterUrlFrom } from '@/lib/point-charge'
 import { isSemoConfigured } from '@/lib/semo-api'
 import { getShopMember, PAYER_MISSING_MESSAGE, payerMissing } from '@/lib/shop-member'
@@ -18,8 +17,8 @@ export const dynamic = 'force-dynamic'
  * (2026-09-16 결정). 직원은 소속 회원의 카드·포인트로 결제하므로, 소속이 없으면 결제수단을 읽지 않고
  * 그 사유를 먼저 보여 준다.
  *
- * 포인트 충전(`SHOP_POINT_CHARGE`)이 켜져 있으면 카드 등록 창 주소를 함께 넘긴다 — 로그인과 같은 씨마켓이다.
- * 키 없는 데모에서는 예시 등록 창을 연다.
+ * 기업은 포인트로 결제하고 모자라면 카드로 충전하므로 카드 등록 창 주소를 함께 넘긴다 — 로그인과 같은 씨마켓이다.
+ * 키 없는 데모에서는 예시 등록 창을 연다. 주소를 만들 수 없으면 null — 충전 창이 등록 단추 대신 안내를 보인다.
  */
 function cardRegisterUrl(): string | null {
   return isSemoConfigured()
@@ -35,7 +34,7 @@ export default async function CheckoutPage() {
       customerType={member?.customerType ?? 'COMPANY'}
       paysWithAffiliate={member?.role === 'EMPLOYEE'}
       payerBlockedMessage={member && payerMissing(member) ? PAYER_MISSING_MESSAGE : null}
-      pointCharge={pointChargeEnabled() ? { registerUrl: cardRegisterUrl() } : null}
+      pointCharge={{ registerUrl: cardRegisterUrl() }}
     />
   )
 }

@@ -74,6 +74,8 @@ export default function PointChargeDialog({
   const card = cards.find(row => row.id === cardId) ?? null
   const ready = card !== null && (!card.requiresPassword || /^\d{6}$/.test(password))
   const owner = paysWithAffiliate ? '소속 기업' : '우리 기업'
+  // 카드가 없고 등록 창 주소도 모르면 이 창에서는 충전할 길이 없다 — 충전 단추 대신 안내를 보인다.
+  const cannotRegister = !paysWithAffiliate && cards.length === 0 && registerUrl === null
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -220,7 +222,9 @@ export default function PointChargeDialog({
             <p className="text-muted mt-2 text-sm leading-6">
               {paysWithAffiliate
                 ? '소속 기업에 등록된 카드가 없습니다. 직원 계정으로는 등록할 수 없으니, 기업 계정으로 로그인해 카드를 등록해 주세요.'
-                : '등록된 카드가 없습니다. 카드를 등록하면 여기에 나타납니다.'}
+                : cannotRegister
+                  ? `등록된 카드가 없고, 지금은 이 화면에서 카드 등록 창을 열 수 없습니다. ${TENANT.orgName}에서 카드를 등록한 뒤 아래 «카드 다시 불러오기»를 눌러 주세요.`
+                  : '등록된 카드가 없습니다. 카드를 등록하면 여기에 나타납니다.'}
             </p>
           )}
           <div className="mt-2 space-y-2">
@@ -315,13 +319,23 @@ export default function PointChargeDialog({
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={busy || !ready}
-          className="bg-primary hover:bg-primary-dark mt-5 w-full cursor-pointer rounded-full px-6 py-3.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitLabel}
-        </button>
+        {cannotRegister ? (
+          <button
+            type="button"
+            onClick={() => void onRefresh().catch(() => setError('카드를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'))}
+            className="border-primary text-primary hover:bg-blue-tint mt-5 w-full cursor-pointer rounded-full border px-6 py-3.5 text-sm font-semibold transition-colors"
+          >
+            카드 다시 불러오기
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={busy || !ready}
+            className="bg-primary hover:bg-primary-dark mt-5 w-full cursor-pointer rounded-full px-6 py-3.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitLabel}
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
