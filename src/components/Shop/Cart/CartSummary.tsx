@@ -160,12 +160,17 @@ export default function CartSummary({
         </div>
       </div>
 
+      {/* 금액 이름은 «총 결제 금액» 하나(결제 화면·영수증·주문 내역과 같다). 공급기업(`safeOnly`)은 후불이 없어
+        * 주문을 확정할 때 결제한다 — «지금 결제하지 않습니다» 는 후불로 사는 발주기관에게만 맞는 말이다. */}
       <div className="mt-6 flex items-end justify-between">
-        <span className="text-text font-semibold">청구 예정 금액</span>
+        <span className="text-text font-semibold">총 결제 금액</span>
         <strong className="text-primary text-2xl font-semibold tabular-nums">{won(amounts.total)}원</strong>
       </div>
       <p className="text-muted mt-1 text-right text-xs leading-5">
-        부가세 포함 · <strong className="font-semibold">지금 결제하지 않습니다</strong>
+        부가세 포함 ·{' '}
+        <strong className="font-semibold">
+          {safeOnly ? '주문을 확정할 때 결제합니다' : '지금 결제하지 않습니다'}
+        </strong>
       </p>
 
       {/* 견적서 — 결재용 종이를 먼저 */}
