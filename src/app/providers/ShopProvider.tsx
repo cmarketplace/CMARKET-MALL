@@ -20,6 +20,7 @@ import {
   subscribe,
   toggleBookmarkId,
 } from '@/lib/bookmarks'
+import type { OpenRounds } from '@/lib/open-round'
 import {
   ensureWishesLoaded,
   getWishError,
@@ -48,6 +49,8 @@ interface ShopContextValue {
   reactionsEnabled: boolean
   /** 링크로 바로 사기 스위치(`SHOP_LINK_BUY`) — 켜지면 결제 직전에 링크 상품 가격을 다시 읽는다 */
   linkBuyEnabled: boolean
+  /** 오늘 열린 회차가 있는 행사(공동구매·연간 단가계약) — 레이아웃이 날짜로 판단해 내려 준다(`open-round.ts`). */
+  openRounds: OpenRounds
 }
 
 const ShopContext = createContext<ShopContextValue | null>(null)
@@ -58,10 +61,12 @@ export function ShopProvider({
   children,
   reactionsEnabled = false,
   linkBuyEnabled = false,
+  openRounds,
 }: {
   children: React.ReactNode
   reactionsEnabled?: boolean
   linkBuyEnabled?: boolean
+  openRounds: OpenRounds
 }) {
   // 장바구니·북마크 둘 다 새로고침과 다른 탭에 남아야 해서 localStorage 를 외부 스토어로
   // 구독한다. 자세한 이유는 src/lib/cart.ts, src/lib/bookmarks.ts 주석 참고.
@@ -106,6 +111,7 @@ export function ShopProvider({
         toggleBookmark: reactionsEnabled ? productId => void toggleWish(productId) : toggleBookmarkId,
         reactionsEnabled,
         linkBuyEnabled,
+        openRounds,
       }}
     >
       {children}

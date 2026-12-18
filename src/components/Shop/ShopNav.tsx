@@ -7,6 +7,7 @@ import { ChevronLeft, Heart, ReceiptText, ShoppingCart } from 'lucide-react'
 
 import { TENANT } from '@/config/tenant'
 import { useShop } from '@/app/providers/ShopProvider'
+import type { RoundProgram } from '@/lib/open-round'
 
 import ShopUserMenu from './ShopUserMenu'
 
@@ -33,10 +34,18 @@ const SHOP_LINKS: { href: string; label: string; match: (pathname: string) => bo
   { href: '/shop/requests', label: '내 요청', match: pathname => pathname.startsWith('/shop/requests') },
 ]
 
+/** 회차가 있는 칸 — 그 행사에 오늘 열린 회차가 없으면 메뉴에서 뺀다(판단은 레이아웃·`src/lib/open-round.ts`). */
+const ROUND_LINKS: Readonly<Record<string, RoundProgram>> = { '/shop/group-buy': 'groupBuy', '/shop/annual': 'annual' }
+
 export default function ShopNav({ showBack = false }: ShopNavProps) {
-  const { cartCount, reactionsEnabled } = useShop()
+  const { cartCount, reactionsEnabled, openRounds } = useShop()
   const router = useRouter()
   const pathname = usePathname()
+  // 열린 회차가 없는 칸은 뺀다 — 주소로 바로 들어와 그 화면에 있을 때만 남긴다(어디 있는지 보이게).
+  const shownToday = (link: (typeof SHOP_LINKS)[number]) => {
+    const round: RoundProgram | undefined = ROUND_LINKS[link.href]
+    return !round || openRounds[round] || link.match(pathname)
+  }
 
   // 공유 링크나 검색 결과로 상세에 바로 들어오면 되돌아갈 앱 내 기록이 없다.
   // 그대로 back() 하면 사이트 밖으로 튕기므로, 그때는 상품 목록으로 보낸다.
@@ -135,7 +144,7 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
       </nav>
       <div className="container-shop">
         <nav aria-label="쇼핑몰 메뉴" className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {SHOP_LINKS.map(link => {
+          {SHOP_LINKS.filter(shownToday).map(link => {
             const active = link.match(pathname)
             return (
               <Link

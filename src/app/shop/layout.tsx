@@ -3,9 +3,13 @@ import { SessionProvider } from "next-auth/react";
 import { auth } from "@/auth";
 import { linkBuyEnabled } from "@/config/link-buy";
 import { reactionsEnabled } from "@/config/reactions";
+import { openRoundsToday } from "@/config/rounds";
 import { IS_SSO_CONFIGURED } from "@/lib/shop-auth";
 
 import { ShopProvider } from "../providers/ShopProvider";
+
+// 메뉴가 «오늘» 열린 회차로 칸을 고른다 — 빌드 때 날짜로 굳지 않게 요청마다 그린다(몰 화면들도 모두 force-dynamic).
+export const dynamic = "force-dynamic";
 
 /**
  * 쇼핑몰 공통 껍데기.
@@ -31,7 +35,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   return (
     <SessionProvider session={session}>
       {/* 반응 스위치(SHOP_REACTIONS)는 서버 값이라 여기서 읽어 내려보낸다 — 기본 꺼짐 */}
-      <ShopProvider reactionsEnabled={reactionsEnabled()} linkBuyEnabled={linkBuyEnabled()}>{children}</ShopProvider>
+      {/* 열린 회차가 없는 공동구매·연간 단가계약은 메뉴에서 뺀다 — 날짜로 판단(src/config/rounds.ts) */}
+      <ShopProvider reactionsEnabled={reactionsEnabled()} linkBuyEnabled={linkBuyEnabled()} openRounds={openRoundsToday()}>
+        {children}
+      </ShopProvider>
     </SessionProvider>
   );
 }
