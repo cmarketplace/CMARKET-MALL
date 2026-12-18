@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import ShopNav from '@/components/Shop/ShopNav'
 import MdCuration from '@/components/Shop/Home/MdCuration'
+import PostalRanking from '@/components/Shop/Home/PostalRanking'
 import ReorderPanel from '@/components/Shop/Home/ReorderPanel'
 import SeasonStrip from '@/components/Shop/Home/SeasonStrip'
 import SubscriptionHero from '@/components/Shop/Home/SubscriptionHero'
@@ -66,7 +67,7 @@ export default async function ShopHomePage() {
   }
 
   // 기관 맞춤 선반 — 발주기관(BUYER) 계정만. 씨마켓 공고 이력으로 «우리 기관 / 비슷한 유형 기관» 이
-  // 자주 산 품목. 실패하거나 묶음에 없는 계정이면 선반 없이 그린다(섹션 단위 흡수).
+  // 자주 산 품목, 우체국 계정이면 우체국 계열 전체의 «올해 연말 · 자주 · 가장 많이» 산 제품. 실패하거나 묶음에 없는 계정이면 선반 없이 그린다(섹션 단위 흡수).
   let shelves: Awaited<ReturnType<typeof fetchBuyerShelves>> = []
   if (member?.role === 'BUYER') {
     try {
@@ -125,9 +126,13 @@ export default async function ShopHomePage() {
 
         {shelves.length > 0 && (
           <div className="space-y-10">
-            {shelves.map(shelf => (
-              <RecommendedCarousel key={shelf.kind} title={shelf.label} products={shelf.items} className="" limit={12} />
-            ))}
+            {shelves
+              .filter(shelf => !shelf.kind.startsWith('postal_'))
+              .map(shelf => (
+                <RecommendedCarousel key={shelf.kind} title={shelf.label} products={shelf.items} className="" limit={12} />
+              ))}
+            {/* 우체국 계정에만 온다 — 세 목록을 한 칸에 모은 순위 */}
+            <PostalRanking shelves={shelves.filter(shelf => shelf.kind.startsWith('postal_'))} />
           </div>
         )}
 

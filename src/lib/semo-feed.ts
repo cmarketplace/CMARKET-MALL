@@ -2,6 +2,7 @@ import { TENANT } from "@/config/tenant";
 import { productImage } from "@/lib/product-image";
 import type { MandatoryProgramCount, MandatoryProgramIndex } from "@/lib/mandatory";
 import { specLabel } from "@/lib/product-spec";
+import { toDay, toShelfStats, type ShelfStat } from "@/lib/shelf-ranking";
 import type {
   CatalogOffer,
   MarketBenchmark,
@@ -406,35 +407,68 @@ export async function fetchMandatoryPrograms(): Promise<MandatoryProgramIndex | 
   };
 }
 
+/**
+ * 선반 종류. org = 우리 기관, type = 비슷한 유형 기관,
+ * postal_* = 우체국 계열 전체가 산 제품(올해 연말 · 자주 · 가장 많이) — 우체국 계정에만 온다.
+ */
+const SHELF_KINDS = ["org", "type", "postal_yearend", "postal_frequent", "postal_most"] as const;
+export type StorefrontShelfKind = (typeof SHELF_KINDS)[number];
+
+function isShelfKind(kind: unknown): kind is StorefrontShelfKind {
+  return typeof kind === "string" && (SHELF_KINDS as readonly string[]).includes(kind);
+}
+
 /** 기관 맞춤 선반 한 줄(세모 `GET …/buyer-shelves`) */
 export interface StorefrontShelf {
-  /** org = 우리 기관, type = 비슷한 유형 기관 */
-  kind: "org" | "type";
+  kind: StorefrontShelfKind;
   label: string;
   items: Product[];
+  /** 순위 목록(postal_*)에만. 품목 id → 산 우체국 수·횟수·수량. 세모가 안 주면 비어 있다 */
+  stats?: Record<string, ShelfStat>;
+  /** 센 기간의 시작일과 기준일(YYYY-MM-DD) */
+  since?: string | null;
+  asOf?: string | null;
 }
 
 /**
- * 기관 맞춤 선반 — «우리 기관이 자주 산 품목» · «비슷한 유형 기관이 자주 산 품목».
+ * 기관 맞춤 선반 — «우리 기관이 자주 산 품목» · «비슷한 유형 기관이 자주 산 품목»,
+ * 우체국 계정이면 «우체국이 올해 연말에 산 · 자주 산 · 가장 많이 산 제품».
  *
  * 씨마켓 발주 계정 id 를 서버 간 호출로만 넘긴다(브라우저로 내려가지 않는다). 세모는 원문을 저장하지 않고
  * 해시로 찾는다. 묶음에 없는 계정이거나 세모에 경로가 아직 없으면 빈 배열 — 홈은 선반 없이 그린다.
  */
 export async function fetchBuyerShelves(memberId: string): Promise<StorefrontShelf[]> {
   const { slug } = feedConfig();
-  const result = await callFeed<{ shelves?: Array<{ kind?: string; label?: string; items?: StorefrontItem[] }> }>(
+  const result = await callFeed<{
+    shelves?: Array<{
+      kind?: string;
+      label?: string;
+      items?: StorefrontItem[];
+      stats?: unknown;
+      since?: unknown;
+      asOf?: unknown;
+    }>;
+  }>(
     `/external/storefronts/${encodeURIComponent(slug)}/buyer-shelves`,
     { memberId },
     { allowNotFound: true },
   );
-  return (result?.shelves ?? [])
-    .filter(shelf => (shelf.kind === "org" || shelf.kind === "type") && typeof shelf.label === "string")
-    .map(shelf => ({
-      kind: shelf.kind === "org" ? ("org" as const) : ("type" as const),
-      label: shelf.label ?? "",
-      items: (shelf.items ?? []).map(toProduct),
-    }))
-    .filter(shelf => shelf.items.length > 0);
+  // 세모가 보낸 순서 그대로(우리 기관 선반이 얇으면 유형 선반이 먼저 온다). 모르는 종류는 버린다
+  const shelves: StorefrontShelf[] = [];
+  for (const shelf of result?.shelves ?? []) {
+    if (!isShelfKind(shelf.kind) || typeof shelf.label !== "string") continue;
+    const items = (shelf.items ?? []).map(toProduct);
+    if (items.length === 0) continue;
+    shelves.push({
+      kind: shelf.kind,
+      label: shelf.label,
+      items,
+      stats: toShelfStats(shelf.stats),
+      since: toDay(shelf.since),
+      asOf: toDay(shelf.asOf),
+    });
+  }
+  return shelves;
 }
 
 /** 상품 한 쪽. 필터·정렬·건수는 서버가 한다 */
