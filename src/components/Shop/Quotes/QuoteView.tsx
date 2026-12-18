@@ -146,8 +146,10 @@ function Ready({ quote, viewer }: { quote: StorefrontQuote; viewer: QuoteViewer 
           }`}
         >
           {valid
-            ? `${formatKDateTime(quote.validUntil)}까지 유효합니다. 이 기간 안에 이 견적번호로 주문하면 견적서 단가로 주문됩니다.`
-            : `유효기간(${formatKDateTime(quote.validUntil)})이 지났습니다. 이 견적서 단가로는 주문할 수 없습니다.`}
+            ? quote.kind === 'CART'
+              ? `${formatKDateTime(quote.validUntil)}까지 유효합니다. 이 기간 안에 이 견적번호로 주문하면 견적서 단가로 주문됩니다.`
+              : `${formatKDateTime(quote.validUntil)}까지 유효합니다.`
+            : `유효기간(${formatKDateTime(quote.validUntil)})이 지났습니다.${quote.kind === 'CART' ? ' 이 견적서 단가로는 주문할 수 없습니다.' : ''}`}
         </p>
       </div>
 

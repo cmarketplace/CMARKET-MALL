@@ -36,7 +36,9 @@ export default function QuoteDocument({
   const conditions: [string, string][] = [
     [
       '유효기간',
-      `${formatKDateTime(quote.validUntil)}까지 — 이 기간 안에 견적번호 ${quote.quoteNo}로 주문하면 견적서 단가로 주문됩니다. 품목이나 수량을 바꾸면 적용되지 않습니다.`,
+      subscription
+        ? `${formatKDateTime(quote.validUntil)}까지`
+        : `${formatKDateTime(quote.validUntil)}까지 — 이 기간 안에 견적번호 ${quote.quoteNo}로 주문하면 견적서 단가로 주문됩니다. 품목이나 수량을 바꾸면 적용되지 않습니다.`,
     ],
     ...(summary
       ? ([
@@ -171,9 +173,10 @@ export default function QuoteDocument({
         {(
           [
             ['공급가액', `${won(quote.supply)}원`],
-            ['배송비', quote.shipping > 0 ? `${won(quote.shipping)}원` : '무료'],
+            // 구독 견적은 배송비를 따로 셈하지 않는다(월 예상 금액에 들어 있다) — «무료» 로 적지 않는다.
+            ...(subscription ? [] : [['배송비', quote.shipping > 0 ? `${won(quote.shipping)}원` : '무료']]),
             ['부가세', `${won(quote.vat)}원`],
-          ] as const
+          ] as [string, string][]
         ).map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4">
             <dt className="text-muted">{label}</dt>
