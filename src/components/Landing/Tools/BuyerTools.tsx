@@ -65,7 +65,7 @@ const TOOLS: {
         body: "분야를 누르면 실적이 되는 업체의 상품으로 바로 넘어가요",
       },
     ],
-    more: { href: "/shop/products?program=any", label: "법적구매 상품 보기" },
+    more: { href: "/shop/products?program=any", label: "의무구매 상품 보기" },
   },
   {
     key: "budget",
@@ -231,7 +231,9 @@ export default function BuyerTools() {
       {/* 스크롤 길이 — 차례 하나에 화면 0.6개. 안쪽이 그동안 화면에 멈춰 있다 */}
       <div ref={track} className="lg:h-[calc(100vh+240vh)]">
         <div className="container-content px-5 sm:px-10 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-center lg:pt-24">
-          <RevealCard className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-20">
+          {/* 휴대폰에서도 칸 폭을 화면에 묶는다(grid-cols-1 = minmax(0,1fr)). 그냥 grid 면 칸이 도구 틀 안 글줄
+              (계산기의 한 줄 설명)의 최소 폭만큼 넓어져 첫 화면이 옆으로 밀렸다(360 폭 58px · 390 폭 27px) */}
+          <RevealCard className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-20">
             {/* 왼쪽 — 차례 · 큰 제목 · 활용 팁이 한 이야기로 읽힌다 */}
             <div className="min-w-0">
               {/* 차례 — 제목 위에 가로로. 고른 것만 진하게 */}
@@ -315,7 +317,7 @@ export default function BuyerTools() {
             </div>
 
             {/* 도구 틀 — 리틀리의 휴대폰 화면 자리. 숨은 도구도 지우지 않아 적던 금액이 남는다 */}
-            <div className="relative grid">
+            <div className="relative grid grid-cols-1">
               {/* 틀 바탕 — 지금 고른 도구 높이만큼만 그리고, 바뀌면 높이가 부드럽게 따라간다 */}
               <div
                 aria-hidden="true"

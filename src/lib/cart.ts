@@ -162,19 +162,23 @@ export function clearLines(): void {
  * 주문할 수 없는 줄을 남겨 두면 합계만 틀리게 만든다.
  *
  * 실패하면 아무것도 하지 않는다. 낡은 값이라도 보여 주는 편이 빈 장바구니보다 낫다.
+ *
+ * 바꿨으면 바꾸기 전·후 줄을 돌려준다 — 장바구니 화면이 «무엇이 바뀌었는지» 를 알린다
+ * (`cart-feedback.ts` `describeCartSync`). 예전에는 줄이 빠지고 값이 바뀌어도 말이 없었다.
+ * 안 바꿨으면(실패·변화 없음) null.
  */
-export async function syncPrices(): Promise<void> {
+export async function syncPrices(): Promise<{ before: CartLine[]; after: CartLine[] } | null> {
   const current = getSnapshot()
-  if (current.length === 0) return
+  if (current.length === 0) return null
 
   try {
     const ids = current.map(line => line.product.id)
     const res = await fetch(`/api/shop/items?ids=${encodeURIComponent(ids.join(','))}`)
-    if (!res.ok) return
+    if (!res.ok) return null
 
     const data = (await res.json()) as { items?: Product[] }
     const fresh = new Map((data.items ?? []).map(item => [item.id, item]))
-    if (fresh.size === 0) return
+    if (fresh.size === 0) return null
 
     const next = current
       .filter(line => fresh.has(line.product.id))
@@ -185,10 +189,12 @@ export async function syncPrices(): Promise<void> {
       }))
 
     // 바뀐 게 없으면 쓰지 않는다 — 매번 쓰면 다른 탭이 계속 깨어난다.
-    if (JSON.stringify(next) === JSON.stringify(current)) return
+    if (JSON.stringify(next) === JSON.stringify(current)) return null
 
     write(next)
+    return { before: current, after: next }
   } catch {
     // 네트워크 실패. 담긴 값을 그대로 둔다.
+    return null
   }
 }

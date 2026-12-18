@@ -1,6 +1,10 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+
+import { RETURN_SUMMARY } from "@/config/legal/terms";
 
 import type { Product } from "../product.data";
 import RecommendedProducts from "./RecommendedProducts";
@@ -31,7 +35,7 @@ export default function ProductDetailTabs({
     () => [
       ...(hasSpecifications ? [{ id: "specifications" as const, label: "규격 정보" }] : []),
       { id: "overview" as const, label: "상품 정보" },
-      { id: "delivery" as const, label: "배송 안내" },
+      { id: "delivery" as const, label: "배송·반품" },
       ...(hasReviews ? [{ id: "reviews" as const, label: "후기" }] : []),
     ],
     [hasSpecifications, hasReviews],
@@ -210,7 +214,7 @@ export default function ProductDetailTabs({
           className="mt-14"
         >
           <h2 id="delivery-heading" className="text-xl font-semibold text-text">
-            배송 및 주문 안내
+            배송·반품 안내
           </h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl bg-bg p-5">
@@ -224,6 +228,25 @@ export default function ProductDetailTabs({
               <p className="mt-2 text-sm leading-6 text-muted">
                 규격 및 대량 구매 문의는 주문 요청 시 함께 남겨주세요.
               </p>
+            </div>
+            {/* 이용약관 제12조를 줄인 글(`RETURN_SUMMARY`) — 규칙은 약관에만 있고 여기서 새로 정하지 않는다 */}
+            <div className="rounded-xl bg-bg p-5 sm:col-span-2">
+              <p className="text-xs font-semibold text-primary">교환·반품·환불</p>
+              <dl className="mt-3 space-y-3 text-sm leading-6 sm:space-y-2">
+                {RETURN_SUMMARY.rows.map(([label, value]) => (
+                  <div key={label} className="grid gap-x-4 sm:grid-cols-[7.5rem_1fr]">
+                    <dt className="font-semibold text-text">{label}</dt>
+                    <dd className="text-muted">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Link
+                href={`/terms#${RETURN_SUMMARY.sectionId}`}
+                className="mt-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                이용약관 제12조 전체 보기
+                <ChevronRight size={16} strokeWidth={1.8} aria-hidden />
+              </Link>
             </div>
           </div>
         </section>
