@@ -43,6 +43,7 @@ import { useShop } from '@/app/providers/ShopProvider'
 import { syncPrices } from '@/lib/cart'
 import { refreshLinkPrices } from '@/lib/link-items-client'
 import { readAtLabel } from '@/lib/link-items-types'
+import { rememberPlacedOrder } from '@/lib/placed-orders'
 
 interface CheckoutViewProps {
   /** 로그인한 담당자 이름. 없으면 주문 버튼이 로그인 문으로 안내한다. */
@@ -260,6 +261,8 @@ export default function CheckoutView({
             : null,
         shipping: result.shipping,
       })
+      // 주문이 섰다 — 완료 화면이 주문 조회에 실패해도 «접수됨» 을 말하고 이 품목만 장바구니에서 빼도록 적어 둔다.
+      rememberPlacedOrder(order.orderNo, lines.map(line => line.product.id))
       orderKeyRef.current = null
       setActiveQuote(null)
       router.push(`/shop/order-complete?orderNo=${encodeURIComponent(order.orderNo)}`)
@@ -740,10 +743,12 @@ export default function CheckoutView({
               ))}
             </dl>
 
+            {/* 금액 이름은 «총 결제 금액» 하나 — 언제 결제되는지는 아래 글이 말한다 */}
             <div className="border-bg mt-4 flex items-end justify-between border-t border-dashed pt-4">
-              <span className="text-text font-semibold">{prepaid ? '결제 금액' : '결제 예정'}</span>
+              <span className="text-text font-semibold">총 결제 금액</span>
               <strong className="text-primary text-2xl font-semibold tabular-nums">{won(amounts.total)}원</strong>
             </div>
+            <p className="text-muted mt-1 text-right text-xs leading-5">부가세·배송비 포함</p>
 
             {needsLogin && (
               <p className="mt-4 rounded-xl bg-highlight-soft px-4 py-3 text-sm leading-6 text-highlight-strong">

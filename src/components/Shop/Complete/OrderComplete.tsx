@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect } from 'react'
 import Link from 'next/link'
 import { Check } from 'lucide-react'
 
-import { useShop } from '@/app/providers/ShopProvider'
+import { ORDER_PROGRESS_STEPS, orderProgressStep } from '@/lib/order-progress'
 import {
+  CANCELABLE_STATUSES,
   DEAL_TYPE_LABEL,
   isPrepaid,
   ORDER_ROUTE_LABEL,
@@ -15,6 +15,7 @@ import {
   routeSummary,
   type StorefrontOrder,
 } from '@/lib/order-types'
+import CancelOrderButton from '../Orders/CancelOrderButton'
 import ShopNav from '../ShopNav'
 
 interface OrderCompleteProps {
@@ -26,50 +27,29 @@ interface OrderCompleteProps {
    * 장바구니 화면 값을 다시 그리지 않는다. 세모 연동 후에는 단가가 카탈로그에서
    * 재확정되어 화면과 다를 수 있고, 그때 화면 값을 보여 주면 실제 청구액과 다른
    * 종이가 나간다. 새로고침해도 남는 것도 이 경로뿐이다.
+   *
+   * 주문을 못 불러온 화면(없음·조회 실패)은 `OrderUnavailable.tsx` 가 그린다. 방금 낸 주문의 장바구니
+   * 정리는 `OrderCompleteLoader.tsx` 가 한다 — 조회가 실패해도 정리되어야 해서 여기 두지 않는다.
    */
-  order: StorefrontOrder | null
+  order: StorefrontOrder
+  /**
+   * complete = 방금 낸 주문(결제 화면에서 넘어옴) · detail = 주문 내역에서 연 «주문 상세».
+   * 몸통(경로·품목·금액·배송지)은 같고 머리말·취소 단추·아래 단추만 다르다.
+   */
+  variant?: 'complete' | 'detail'
 }
 
-export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) {
-  const { removeFromCart } = useShop()
-
-  // 주문으로 나간 품목만 장바구니에서 뺀다. 통째로 비우면 선택하지 않았던
-  // (다음에 사려던) 줄까지 사라진다.
-  useEffect(() => {
-    if (!order) return
-    for (const item of order.items) removeFromCart(item.itemId)
-    // removeFromCart 는 외부 스토어라 참조가 바뀌지 않는다 — 주문번호 기준 1회면 된다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order?.orderNo])
-
-  if (!order) {
-    return (
-      <main className="bg-white">
-        <ShopNav showBack />
-        <div className="container-shop py-10 lg:py-14">
-          <div className="mx-auto w-full max-w-xl">
-            <h1 className="text-text text-2xl font-semibold">주문을 찾을 수 없습니다</h1>
-            <p className="text-muted mt-2 text-sm leading-6">
-              주소가 잘못되었거나 다른 계정의 주문입니다. 주문 내역에서 다시 확인해 주세요.
-            </p>
-            <Link
-              href="/shop/orders"
-              className="bg-primary hover:bg-primary-dark mt-6 inline-block rounded-full px-6 py-3.5 text-sm font-semibold text-white transition-colors"
-            >
-              주문 내역 보기
-            </Link>
-          </div>
-        </div>
-      </main>
-    )
-  }
-
+export default function OrderComplete({ orderedAt, order, variant = 'complete' }: OrderCompleteProps) {
+  const isDetail = variant === 'detail'
   const isCanceled = order.status === 'CANCELED'
   const statusLabel = orderStatusLabel(order.status)
   const statusHint = ORDER_STATUS_HINT[order.status]
   const summary = routeSummary(order.route, order.supplierCount, order.paymentMethod)
   const prepaid = isPrepaid(order.paymentMethod)
   const agency = order.dealType === 'CMARKET_AGENCY'
+  const progress = isCanceled ? null : orderProgressStep(order.status)
+  // 취소는 주문 내역과 같은 규칙 — 접수·공급사 수락 대기까지. 방금 낸 영수증에서는 권하지 않는다.
+  const cancelable = isDetail && CANCELABLE_STATUSES.includes(order.status)
 
   return (
     <main className="bg-white">
@@ -77,17 +57,24 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
 
       <div className="container-shop py-10 lg:py-14">
         <div className="mx-auto w-full max-w-xl">
-          <div className="flex items-center gap-3">
-            <span className="bg-primary flex h-10 w-10 items-center justify-center rounded-full text-white">
-              <Check size={22} strokeWidth={2.4} aria-hidden="true" />
-            </span>
+          {isDetail ? (
             <div>
-              <h1 className="text-text text-2xl font-semibold">
-                {isCanceled ? '취소된 주문입니다' : prepaid ? '결제와 주문 접수가 끝났습니다' : '주문이 접수되었습니다'}
-              </h1>
-              <p className="text-muted mt-0.5 text-sm">{orderedAt}</p>
+              <h1 className="text-text text-2xl font-semibold">주문 상세</h1>
+              <p className="text-muted mt-0.5 text-sm">주문일 {orderedAt}</p>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="bg-primary flex h-10 w-10 items-center justify-center rounded-full text-white">
+                <Check size={22} strokeWidth={2.4} aria-hidden="true" />
+              </span>
+              <div>
+                <h1 className="text-text text-2xl font-semibold">
+                  {isCanceled ? '취소된 주문입니다' : prepaid ? '결제와 주문 접수가 끝났습니다' : '주문이 접수되었습니다'}
+                </h1>
+                <p className="text-muted mt-0.5 text-sm">{orderedAt}</p>
+              </div>
+            </div>
+          )}
 
           {/* 주문번호·상태 — 문의할 때 담당자가 부르는 값이라 복사하기 좋게 크게 둔다 */}
           <div className="bg-light-soft mt-6 rounded-2xl p-5">
@@ -104,7 +91,36 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
                 {statusLabel}
               </span>
             </div>
+            {/* 진행 단계 — 세모 상태를 다섯 칸으로(`order-progress.ts`). 취소·모르는 상태는 칸 없이 글자만 */}
+            {progress !== null && (
+              <ol aria-label="진행 단계" className="mt-4 grid grid-cols-5 gap-1.5">
+                {ORDER_PROGRESS_STEPS.map((step, index) => (
+                  <li
+                    key={step}
+                    aria-current={index === progress ? 'step' : undefined}
+                    className="flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-full rounded-full ${index <= progress ? 'bg-primary' : 'bg-bg-secondary'}`}
+                    />
+                    <span
+                      className={`text-xs leading-4 break-keep ${
+                        index === progress ? 'text-text font-semibold' : index < progress ? 'text-muted-strong' : 'text-muted'
+                      }`}
+                    >
+                      {step}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
             {statusHint && !isCanceled && <p className="text-muted mt-3 text-sm leading-6">{statusHint}</p>}
+            {cancelable && (
+              <div className="mt-4">
+                <CancelOrderButton orderNo={order.orderNo} prepaid={prepaid} />
+              </div>
+            )}
           </div>
 
           {/* 주문 경로 — 누구와 계약했고 계산서가 몇 장인지. 결제 화면과 같은 문구다 */}
@@ -185,8 +201,12 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
               <span className="text-text font-medium">{order.totalVat.toLocaleString()}원</span>
             </div>
             <div className="border-bg flex items-center justify-between border-t border-dashed pt-2.5">
-              <span className="text-text font-semibold">
-                {isCanceled ? '취소된 금액' : prepaid ? '결제된 금액' : '청구 예정 금액'}
+              {/* 금액 이름은 «총 결제 금액» 하나 — 결제됐는지·청구 전인지는 옆 표시와 아래 글이 말한다 */}
+              <span className="text-text flex flex-wrap items-center gap-2 font-semibold">
+                총 결제 금액
+                <span className="text-muted-strong border-border rounded-full border bg-white px-2 py-0.5 text-xs font-medium">
+                  {isCanceled ? '취소됨' : prepaid ? '결제 완료' : '검수 뒤 청구'}
+                </span>
               </span>
               <strong className={`text-lg font-semibold ${isCanceled ? 'text-muted line-through' : 'text-primary'}`}>
                 {order.totalPayable.toLocaleString()}원
@@ -223,7 +243,7 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
               href="/shop/orders"
               className="bg-primary hover:bg-primary-dark flex-1 rounded-full px-6 py-3.5 text-center text-sm font-semibold text-white transition-colors"
             >
-              주문 내역 보기
+              {isDetail ? '주문 내역으로' : '주문 내역 보기'}
             </Link>
             <Link
               href="/shop"
