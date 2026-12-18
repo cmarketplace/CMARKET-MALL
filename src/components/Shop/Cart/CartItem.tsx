@@ -14,6 +14,8 @@ interface CartItemProps {
   line: AssignedLine;
   selected: boolean;
   onToggleSelect: (productId: string) => void;
+  /** 줄 빼기(«−»·×). 장바구니 화면은 «되돌리기» 알림과 함께 뺀다. 없으면 그냥 뺀다. */
+  onRemove?: (productId: string) => void;
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -28,7 +30,7 @@ const won = (n: number) => n.toLocaleString("ko-KR");
  * 공급사가 최소 주문 수량을 정했으면 수량은 그 아래로 내려가지 않는다(상세와 같은 `orderMinimum`).
  * 그 값이 생기기 전에 담긴 줄은 이유와 «N개로 맞추기» 를 보인다 — 말없이 수량을 바꾸지 않는다.
  */
-export default function CartItem({ line, selected, onToggleSelect }: CartItemProps) {
+export default function CartItem({ line, selected, onToggleSelect, onRemove }: CartItemProps) {
   const { updateQuantity, removeFromCart } = useShop();
   const { product, quantity, offer, unitPrice, lineTotal, cheapestUnitPrice } = line;
 
@@ -42,6 +44,7 @@ export default function CartItem({ line, selected, onToggleSelect }: CartItemPro
   ]
     .filter(Boolean)
     .join(" · ");
+  const remove = () => (onRemove ?? removeFromCart)(product.id);
 
   return (
     <article className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-2xl bg-light-soft px-5 py-4 sm:grid-cols-[auto_auto_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] sm:px-6">
@@ -54,7 +57,7 @@ export default function CartItem({ line, selected, onToggleSelect }: CartItemPro
       />
 
       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white">
-        <Image src={product.img} alt={product.name} fill sizes="56px" className="object-cover" />
+        <Image src={product.img} alt={product.name} fill sizes="56px" className="object-contain" />
       </div>
 
       <div className="min-w-0">
@@ -92,7 +95,7 @@ export default function CartItem({ line, selected, onToggleSelect }: CartItemPro
           value={quantity}
           min={minimum}
           onChange={next => updateQuantity(product.id, next)}
-          onDecrementAtMin={() => removeFromCart(product.id)}
+          onDecrementAtMin={remove}
           label={`${product.name} 수량`}
         />
       </div>
@@ -104,7 +107,7 @@ export default function CartItem({ line, selected, onToggleSelect }: CartItemPro
 
       <button
         type="button"
-        onClick={() => removeFromCart(product.id)}
+        onClick={remove}
         className="text-muted hover:text-text relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-full transition-colors before:absolute before:-inset-1.5 before:content-['']"
         aria-label={`${product.name} 삭제`}
       >

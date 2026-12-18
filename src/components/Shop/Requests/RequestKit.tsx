@@ -1,10 +1,12 @@
 'use client'
 
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useContext, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import Link from 'next/link'
+import { SessionContext } from 'next-auth/react'
 import { CheckCircle2 } from 'lucide-react'
 
 import { LoginRequiredError } from '@/lib/place-order'
+import { contactFromSession, mergeContact, sessionFilledLabels } from '@/lib/request-contact'
 import type { CreateMallRequestInput, MallRequest, MallRequestContact } from '@/lib/request-types'
 import {
   getContactServerSnapshot,
@@ -44,15 +46,32 @@ export function Field({
 }
 
 /**
- * 담당자 연락처. 한 번 적으면 다음 요청부터 채워져 있다(`cpoint.requestContact`).
+ * 로그인한 계정(씨마켓 세션)에 이미 있는 연락처 값 — 회원은 상호·이메일, 직원은 이름·이메일(`request-contact.ts`).
+ *
+ * `useSession` 대신 컨텍스트를 바로 읽는다: SessionProvider 밖(몰 바깥 화면)에서도 던지지 않고 빈 값이 된다.
+ * 세션은 몰 레이아웃이 서버에서 넘기므로 첫 그림부터 채워져 있다.
+ */
+function useSessionContact(): MallRequestContact {
+  const user = useContext(SessionContext)?.data?.user
+  const role = user?.role ?? null
+  const name = user?.name ?? null
+  const email = user?.email ?? null
+  return useMemo(() => contactFromSession({ role, name, email }), [role, name, email])
+}
+
+/**
+ * 담당자 연락처. 한 번 적으면 다음 요청부터 채워져 있다(`cpoint.requestContact`). 그 기억이 비어 있는 칸은
+ * 로그인한 계정 값으로 채운다 — 전화번호처럼 계정에 없는 값은 비워 둔다. 채운 값도 그대로 고칠 수 있다.
  *
  * 기억값은 하이드레이션 뒤에야 읽히므로 «고친 값(draft)» 을 따로 두고, 안 고쳤으면 기억값을 그린다 —
  * 초기값으로 복사해 두면 서버 스냅샷(빈 값)이 박제된다.
  */
 export function useContactDraft() {
   const remembered = useSyncExternalStore(subscribeContact, getContactSnapshot, getContactServerSnapshot)
+  const fromSession = useSessionContact()
+  const prefilled = useMemo(() => mergeContact(remembered, fromSession), [remembered, fromSession])
   const [draft, setDraft] = useState<MallRequestContact | null>(null)
-  const contact = draft ?? remembered
+  const contact = draft ?? prefilled
 
   const set = (key: keyof MallRequestContact) => (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value
@@ -69,43 +88,36 @@ export function ContactFieldset({
   contact: MallRequestContact
   set: (key: keyof MallRequestContact) => (event: React.ChangeEvent<HTMLInputElement>) => void
 }) {
+  // 계정 값으로 채운 칸을 알린다 — 어디서 온 값인지 알아야 고칠지 정할 수 있다
+  const filled = sessionFilledLabels(contact, useSessionContact())
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <legend className="text-text mb-2 text-sm font-semibold">연락받을 담당자</legend>
-      <input
-        value={contact.organization}
-        onChange={set('organization')}
-        placeholder="기관·회사명"
-        aria-label="기관·회사명"
-        autoComplete="organization"
-        className={inputClass}
-      />
-      <input
-        value={contact.name}
-        onChange={set('name')}
-        placeholder="담당자 이름"
-        aria-label="담당자 이름"
-        autoComplete="name"
-        className={inputClass}
-      />
-      <input
-        value={contact.tel}
-        onChange={set('tel')}
-        placeholder="연락처 (예: 02-1234-5678)"
-        aria-label="연락처"
-        inputMode="tel"
-        autoComplete="tel"
-        className={inputClass}
-      />
-      <input
-        value={contact.email ?? ''}
-        onChange={set('email')}
-        placeholder="이메일 (선택)"
-        aria-label="이메일"
-        type="email"
-        autoComplete="email"
-        className={inputClass}
-      />
+      {filled.length > 0 && (
+        <p className="text-muted -mt-1 text-xs leading-5 sm:col-span-2">
+          로그인한 계정 정보로 채운 칸이 있습니다({filled.join('·')}). 다르면 고쳐 주세요.
+        </p>
+      )}
+      {/* 값이 채워지면 자리표시 글이 안 보인다 — 무슨 칸인지 이름표를 위에 둔다 */}
+      <Field label="기관·회사명">
+        <input value={contact.organization} onChange={set('organization')} autoComplete="organization" className={inputClass} />
+      </Field>
+      <Field label="담당자 이름">
+        <input value={contact.name} onChange={set('name')} autoComplete="name" className={inputClass} />
+      </Field>
+      <Field label="연락처">
+        <input
+          value={contact.tel}
+          onChange={set('tel')}
+          placeholder="예: 02-1234-5678"
+          inputMode="tel"
+          autoComplete="tel"
+          className={inputClass}
+        />
+      </Field>
+      <Field label="이메일" hint="선택">
+        <input value={contact.email ?? ''} onChange={set('email')} type="email" autoComplete="email" className={inputClass} />
+      </Field>
     </fieldset>
   )
 }

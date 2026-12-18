@@ -65,8 +65,9 @@ export const authConfig: NextAuthConfig = {
   /**
    * 실패의 **진짜 사유는 여기에만 남는다.**
    *
-   * 화면은 사유를 두 갈래로만 가른다 — Auth.js 가 client-safe 8종 외의 오류를 통째로
-   * `Configuration` 으로 뭉개 클라이언트에 사유를 흘리지 않기 때문이다. 그런데 기본 로거는
+   * 화면(`/login?error=`)은 받은 코드만큼만 사유를 가른다 — Auth.js 가 client-safe 8종 외의 오류를 통째로
+   * `Configuration` 으로 뭉개 클라이언트에 사유를 흘리지 않기 때문이다(코드 → 문구 표는
+   * `src/lib/login-messages.ts`). 그런데 기본 로거는
    * 원인(`cause`)을 찍지 않아 서버 쪽에도 남는 것이 없다. 「로그를 보라」고 적어 두고 로그가
    * 비어 있으면 그 주석은 거짓말이다.
    *

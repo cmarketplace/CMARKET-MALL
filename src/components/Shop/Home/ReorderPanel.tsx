@@ -1,7 +1,10 @@
 import Link from 'next/link'
+import { ArrowUp } from 'lucide-react'
 
 import BudgetWidget from '@/components/Shop/Home/BudgetWidget'
+import ReorderList from '@/components/Shop/Home/ReorderList'
 import type { StorefrontOrder } from '@/lib/order-types'
+import { detectRepeats } from '@/lib/reorder'
 
 interface ReorderPanelProps {
   /** 로그인한 담당자 이름. 없으면 이 판은 «로그인하면 보입니다» 한 줄이다. */
@@ -11,51 +14,12 @@ interface ReorderPanelProps {
   month: string
 }
 
-interface RepeatRow {
-  itemId: string
-  name: string
-  count: number
-  /** 평균 주문 간격(일). 두 번 이상 샀을 때만. */
-  intervalDays: number | null
-  lastQuantity: number
-}
-
 const won = (n: number) => n.toLocaleString('ko-KR')
-
-/** 취소되지 않은 주문에서 두 번 이상 산 품목을 찾는다. */
-function detectRepeats(orders: StorefrontOrder[]): RepeatRow[] {
-  const byItem = new Map<string, { name: string; dates: number[]; lastQuantity: number }>()
-  for (const order of orders) {
-    if (order.status === 'CANCELED') continue
-    const at = new Date(order.createdAt).getTime()
-    for (const item of order.items) {
-      const entry = byItem.get(item.itemId) ?? { name: item.name, dates: [], lastQuantity: item.quantity }
-      entry.dates.push(at)
-      if (at >= Math.max(...entry.dates)) entry.lastQuantity = item.quantity
-      byItem.set(item.itemId, entry)
-    }
-  }
-  return [...byItem.entries()]
-    .filter(([, entry]) => entry.dates.length >= 2)
-    .map(([itemId, entry]) => {
-      const sorted = [...entry.dates].sort((a, b) => a - b)
-      const span = sorted[sorted.length - 1] - sorted[0]
-      return {
-        itemId,
-        name: entry.name,
-        count: sorted.length,
-        intervalDays: sorted.length > 1 ? Math.round(span / (sorted.length - 1) / 86_400_000) : null,
-        lastQuantity: entry.lastQuantity,
-      }
-    })
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5)
-}
 
 /**
  * 우리 기관 재주문 — 반복 주문 감지 + 부서 예산.
  *
- * 지난 주문에서 «같은 걸 또 샀다» 를 찾아 구독 전환을 제안한다. 예산 칸은 이번 달 주문
+ * 지난 주문에서 «같은 걸 또 샀다» 를 찾아 품목마다 지난번 수량으로 다시 담게 한다(`ReorderList`). 예산 칸은 이번 달 주문
  * 합계를 담당자가 적어 둔 월 예산과 견준다(예산은 브라우저에만 저장 — `BudgetWidget`).
  */
 export default function ReorderPanel({ viewerName, orders, month }: ReorderPanelProps) {
@@ -97,31 +61,24 @@ export default function ReorderPanel({ viewerName, orders, month }: ReorderPanel
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-border p-5">
-          <p className="text-muted text-xs font-semibold">반복 주문 감지</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className="text-muted text-xs font-semibold">반복 주문 감지</p>
+            {/* 정기구독은 품목 하나가 아니라 이 화면 위쪽 정기구독 칸에서 신청한다 — 가는 곳을 글로 적는다 */}
+            <Link
+              href="#subscribe"
+              className="text-primary -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-semibold hover:underline"
+            >
+              정기구독 보기
+              <span className="text-muted text-xs font-normal">이 화면 위쪽</span>
+              <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
+            </Link>
+          </div>
           {repeats.length === 0 ? (
-            <p className="text-muted mt-3 text-sm leading-6">
-              아직 두 번 이상 주문한 품목이 없습니다. 같은 품목을 다시 사면 여기서 구독 전환을 제안합니다.
+            <p className="text-muted mt-2 text-sm leading-6">
+              아직 두 번 이상 주문한 품목이 없습니다. 같은 품목을 다시 사면 여기서 지난번 수량으로 바로 담을 수 있습니다.
             </p>
           ) : (
-            <ul className="divide-bg mt-2 divide-y">
-              {repeats.map(row => (
-                <li key={row.itemId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <div className="min-w-0">
-                    <p className="text-text truncate font-medium">{row.name}</p>
-                    <p className="text-muted text-xs">
-                      {row.count}회 주문
-                      {row.intervalDays ? ` · 약 ${row.intervalDays}일마다` : ''} · 마지막 {row.lastQuantity}개
-                    </p>
-                  </div>
-                  <Link
-                    href="#subscribe"
-                    className="text-primary hover:bg-blue-tint-2 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-                  >
-                    구독으로 전환
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ReorderList rows={repeats} />
           )}
         </div>
 

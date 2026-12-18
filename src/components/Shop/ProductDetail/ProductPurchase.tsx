@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Check, ExternalLink, Repeat, ShoppingCart } from "lucide-react";
 
 import { TENANT } from "@/config/tenant";
+import { addedMessage, quantitySetMessage } from "@/lib/cart-feedback";
+import { showToast } from "@/lib/shop-toast";
 import { useShop } from "@/app/providers/ShopProvider";
 import GradeBadge from "@/components/Shop/GradeBadge";
 import PriceBand from "@/components/Shop/PriceBand";
@@ -79,6 +81,7 @@ export default function ProductPurchase({
   const hint = nextThresholdHint(offers, quantity);
 
   const isInCart = cartItems.some(item => item.product.id === product.id);
+  const inCartLine = cartItems.find(item => item.product.id === product.id) ?? null;
   const brandLabel = [...new Set([product.brand, product.manufacturer].filter(Boolean))].join(" · ");
   const showBand = !restricted && (offers.length >= 2 || Boolean(benchmark));
 
@@ -87,13 +90,27 @@ export default function ProductPurchase({
   const showTrustNote = !restricted && offers.some(offer => offer.trustScore !== null);
   const minimumText = minimumReason(minimum);
 
+  /*
+   * 이미 담긴 상품이면 «더 담기» 와 «수량 바꾸기» 를 나눠 묻는다(문제 25). 예전에는 단추 하나가
+   * «담김 · 수량 N개로 변경» 이라, 더 담으려던 손님의 수량이 말없이 N개로 덮였다.
+   * 어느 쪽이든 아래 알림으로 결과를 말한다.
+   */
+  const toCart = { label: "장바구니 보기", href: "/shop/cart" };
+
   const handleAddToCart = () => {
-    if (isInCart) {
-      updateQuantity(product.id, quantity);
-    } else {
-      addToCart(product, quantity);
-    }
+    // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine).
+    const total = (inCartLine?.quantity ?? 0) + quantity;
+    addToCart(product, quantity);
+    showToast(addedMessage(product.name, quantity, total), toCart);
   };
+
+  const handleSetQuantity = () => {
+    updateQuantity(product.id, quantity);
+    showToast(quantitySetMessage(product.name, quantity), toCart);
+  };
+
+  // 담긴 수량 그대로면 «바꾸기» 할 것이 없다.
+  const sameAsCart = inCartLine !== null && inCartLine.quantity === quantity;
 
   return (
     <div className="mt-6">
@@ -287,16 +304,41 @@ export default function ProductPurchase({
       )}
 
       {/* ── 실행 ── */}
-      <button
-        type="button"
-        onClick={handleAddToCart}
-        className={`mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
-          isInCart ? "bg-highlight-soft text-highlight-strong" : "bg-primary text-white hover:bg-primary-dark"
-        }`}
-      >
-        {isInCart ? <Check size={18} strokeWidth={1.5} /> : <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" />}
-        {isInCart ? `장바구니에 담김 · 수량 ${quantity}개로 변경` : "장바구니 담기"}
-      </button>
+      {isInCart && inCartLine ? (
+        <div className="mt-5">
+          <p className="text-muted-strong flex items-center gap-1.5 text-sm">
+            <Check size={16} strokeWidth={2} className="text-highlight-strong shrink-0" aria-hidden="true" />
+            장바구니에 이미 {inCartLine.quantity}개 담겨 있습니다.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="bg-primary hover:bg-primary-dark flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white transition-colors"
+            >
+              <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
+              {quantity}개 더 담기
+            </button>
+            <button
+              type="button"
+              onClick={handleSetQuantity}
+              disabled={sameAsCart}
+              className="text-text hover:bg-bg flex h-14 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-sm font-semibold transition-colors disabled:cursor-default disabled:text-muted disabled:hover:bg-white"
+            >
+              {sameAsCart ? "담긴 수량과 같습니다" : `수량을 ${quantity}개로 바꾸기`}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          className="bg-primary hover:bg-primary-dark mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors"
+        >
+          <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
+          장바구니 담기
+        </button>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <PriceWatchButton productId={product.id} currentPrice={auto ? unitPriceAt(auto, quantity) : product.basePrice} />
@@ -305,7 +347,9 @@ export default function ProductPurchase({
           className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
         >
           <Repeat size={16} strokeWidth={1.8} />
-          정기배송으로
+          {/* 정기구독은 이 상품 하나가 아니라 몰 홈의 정기구독 칸에서 신청한다 — 가는 곳을 함께 적는다 */}
+          정기구독 보기
+          <span className="text-muted text-xs font-normal">몰 홈으로</span>
         </Link>
       </div>
 
@@ -333,16 +377,18 @@ export default function ProductPurchase({
 
       {/* ── 입찰로 탈출하는 문 ── */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 py-3">
-        <p className="text-muted text-xs leading-5">
+        <p className="text-muted text-sm leading-5">
           더 낮은 가격을 받고 싶다면 같은 품목을 씨마켓 공고로 올릴 수 있습니다.
         </p>
+        {/* 공고 등록 화면으로 바로 가는 주소가 아직 없어 씨마켓 홈페이지로 연다 — 글도 그렇게 적는다(tenant.ts) */}
         <a
           href={TENANT.bidRegisterUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+          className="text-primary inline-flex min-h-11 items-center gap-1 text-sm font-semibold hover:underline"
         >
-          공고 올리기 <ExternalLink size={12} />
+          씨마켓 홈페이지에서 공고 올리기 <ExternalLink aria-hidden="true" size={14} />
+          <span className="sr-only">(새 창)</span>
         </a>
       </div>
     </div>

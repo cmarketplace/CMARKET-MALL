@@ -1,9 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CloudOff } from "lucide-react";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 
 import ShopNav from "@/components/Shop/ShopNav";
+import ShopStatusPage from "@/components/Shop/ShopStatusPage";
+import RetryButton from "@/components/Status/RetryButton";
+import StatusPanel, { STATUS_SECONDARY } from "@/components/Status/StatusPanel";
 import DetailStatusIcon from "@/components/Shop/ProductDetail/DetailStatusIcon";
 import ProductPurchase from "@/components/Shop/ProductDetail/ProductPurchase";
 import ProductDetailTabs from "@/components/Shop/ProductDetail/ProductDetailTabs";
@@ -93,7 +97,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 45vw"
-                className="object-cover transition-transform duration-700 hover:scale-[1.015]"
+                // 사진 전체를 보인다 — cover 는 가로로 긴 사진의 양 끝(상품 일부)을 잘랐다
+                className="object-contain transition-transform duration-700 hover:scale-[1.015]"
               />
             </div>
           </div>
@@ -146,22 +151,28 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   );
 }
 
+/**
+ * 피드 장애 — «없는 상품»(`not-found.tsx`)과 다른 화면이다. 상품이 사라진 게 아니라 잠깐 못 받은 것이라
+ * 그렇게 적고, «다시 시도» 로 같은 주소를 서버에서 다시 그린다.
+ */
 function FeedUnavailable() {
   return (
-    <main className="min-h-screen bg-white">
-      <ShopNav showBack />
-      <div className="container-shop py-16 text-center">
-        <h1 className="text-text text-xl font-semibold">상품 정보를 불러오지 못했습니다</h1>
-        <p className="text-muted mt-2 text-sm leading-6">
-          세모 물품관리시스템 연결이 잠시 끊겼습니다. 잠시 후 다시 열어 주세요.
-        </p>
-        <Link
-          href="/shop"
-          className="bg-primary hover:bg-primary-dark mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold text-white transition-colors"
-        >
-          홈으로
-        </Link>
-      </div>
-    </main>
+    <ShopStatusPage showBack>
+      <StatusPanel
+        icon={CloudOff}
+        title="상품 정보를 불러오지 못했습니다"
+        role="alert"
+        actions={
+          <>
+            <RetryButton />
+            <Link href="/shop" className={STATUS_SECONDARY}>
+              몰 홈으로
+            </Link>
+          </>
+        }
+      >
+        세모 물품관리시스템 연결이 잠시 끊겼습니다. 상품이 없어진 것은 아닙니다. 잠시 후 다시 시도해 주세요.
+      </StatusPanel>
+    </ShopStatusPage>
   );
 }

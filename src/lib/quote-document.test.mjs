@@ -1,0 +1,168 @@
+// 견적서 보기·«이 견적으로 주문» 판단 — `npm test` (node --test, 의존성 없음).
+// 장바구니를 견적서로 다시 세웠을 때 결제 화면이 그 견적번호를 그대로 쓰는가(= 견적 단가로 잠기는가)를 본다.
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const SRC = new URL("../", import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    return specifier.startsWith("@/") ? next(new URL(`${specifier.slice(2)}.ts`, SRC).href, context) : next(specifier, context);
+  },
+});
+
+const { quoteLineAmount, isCartQuote, cartHoldsQuote, planQuoteCart, reissueCombination } = await import("./quote-document.ts");
+const { isQuoteValid, quoteMatchesLines } = await import("./quote-types.ts");
+const { combine } = await import("./cart-combination.ts");
+const { stubProduct } = await import("./catalog-stub.ts");
+
+const product = id => stubProduct(id, true);
+const A4 = product("st-a4-80");
+const TONER = product("st-toner-d111s");
+const PEN = product("st-monami-153");
+
+/** 결제 화면이 보내는 주문 줄의 키 — `place-order.ts` `toOrderLine` 과 같은 규칙(그 파일은 TS 문법 때문에 node 로 바로 못 읽는다). */
+const toOrderLine = line => ({
+  itemId: line.product.id,
+  quantity: line.quantity,
+  offerId: line.offer.offerId.startsWith("base:") ? null : line.offer.offerId,
+});
+
+/** 장바구니 조합 결과로 견적서를 만든다 — 견적 발급 라우트(`/api/shop/quotes`)와 같은 줄 모양. */
+function quoteOf(inputs, mode, extra = {}) {
+  const result = combine(inputs, mode);
+  return {
+    quoteNo: "Q-20261218-0001",
+    kind: "CART",
+    validUntil: "2026-12-25T07:00:00.000Z",
+    lines: result.lines.map(line => ({ itemId: line.product.id, name: line.product.name, quantity: line.quantity, offerId: line.offer.offerId })),
+    ...extra,
+  };
+}
+
+const offerOf = (p, supplierId) => p.offers.find(offer => offer.supplierId === supplierId).offerId;
+
+test("줄 금액 = 보이는 단가 × 수량 — 별도·포함·면세", () => {
+  assert.deepEqual(quoteLineAmount({ quantity: 3, unitPrice: 1000 }), { unitPrice: 1000, amount: 3000, note: null });
+  // 포함가로 정한 줄은 포함가를 보인다(공급가 909 × 3 이 아니라 1,100 × 3)
+  assert.deepEqual(quoteLineAmount({ quantity: 3, unitPrice: 1000, unitGrossPrice: 1100 }), {
+    unitPrice: 1100,
+    amount: 3300,
+    note: "부가세 포함",
+  });
+  // 면세 줄은 포함가가 와도 단가 그대로(부가세가 없다)
+  assert.deepEqual(quoteLineAmount({ quantity: 2, unitPrice: 500, unitGrossPrice: 550, taxFree: true }), {
+    unitPrice: 500,
+    amount: 1000,
+    note: "면세",
+  });
+  // 0원·소수 포함가는 «포함가 없음» 으로 본다(cart-amounts 와 같은 규칙)
+  assert.equal(quoteLineAmount({ quantity: 1, unitPrice: 700, unitGrossPrice: 0 }).unitPrice, 700);
+  assert.equal(quoteLineAmount({ quantity: 1, unitPrice: 700, unitGrossPrice: 770.5 }).unitPrice, 700);
+});
+
+test("유효기간 — 그 시각까지는 주문 가능, 1밀리초 지나면 지난 견적", () => {
+  const quote = { validUntil: "2026-12-25T07:00:00.000Z" };
+  assert.equal(isQuoteValid(quote, new Date("2026-12-25T07:00:00.000Z")), true);
+  assert.equal(isQuoteValid(quote, new Date("2026-12-25T07:00:00.001Z")), false);
+  assert.equal(isQuoteValid(quote, new Date("2026-12-18T07:00:00.000Z")), true);
+});
+
+test("구독 견적서·빈 견적서는 주문서로 잇지 않는다", () => {
+  assert.equal(isCartQuote({ kind: "CART", lines: [{ itemId: "x" }] }), true);
+  assert.equal(isCartQuote({ kind: "SUBSCRIPTION", lines: [] }), false);
+  assert.equal(isCartQuote({ kind: "CART", lines: [] }), false);
+});
+
+test("장바구니가 견적서와 같으면 묻지 않고, 한 줄이라도 다르면 묻는다", () => {
+  const quote = { lines: [{ itemId: "a", quantity: 2 }, { itemId: "b", quantity: 1 }] };
+  const cart = (...rows) => rows.map(([id, quantity]) => ({ product: { id }, quantity }));
+  assert.equal(cartHoldsQuote(quote, cart(["b", 1], ["a", 2])), true);
+  assert.equal(cartHoldsQuote(quote, cart(["a", 2], ["b", 1], ["c", 1])), false, "더 담긴 품목");
+  assert.equal(cartHoldsQuote(quote, cart(["a", 3], ["b", 1])), false, "수량 다름");
+  assert.equal(cartHoldsQuote(quote, cart(["a", 2])), false, "빠진 품목");
+  assert.equal(cartHoldsQuote(quote, []), false, "빈 장바구니 — 묻지 않는 쪽은 화면이 따로 가른다");
+});
+
+test("최저가 견적서 → 최저가 조합으로 다시 세우고, 결제 화면 판정을 통과한다", () => {
+  const inputs = [
+    { product: A4, quantity: 3, offerId: null },
+    { product: TONER, quantity: 1, offerId: null },
+  ];
+  const quote = quoteOf(inputs, "best");
+  const plan = planQuoteCart(quote, [TONER, A4], { lowestOnly: false });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.mode, "best");
+  const replay = combine(plan.lines, plan.mode).lines.map(toOrderLine);
+  assert.equal(quoteMatchesLines(quote, replay, { ignoreOffers: false }), true);
+});
+
+test("업체 최소화 견적서 → «업체 최소화» 로 (최저가로 세우면 다른 업체가 나온다)", () => {
+  const inputs = [
+    { product: A4, quantity: 1, offerId: null },
+    { product: PEN, quantity: 1, offerId: null },
+  ];
+  const quote = quoteOf(inputs, "single");
+  // 전제: 이 두 품목은 최저가 조합과 업체 최소화 조합의 업체가 다르다(배송비 때문에)
+  assert.notDeepEqual(
+    combine(inputs, "best").lines.map(line => line.offer.supplierId),
+    combine(inputs, "single").lines.map(line => line.offer.supplierId),
+  );
+  const plan = planQuoteCart(quote, [A4, PEN], { lowestOnly: false });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.mode, "single");
+});
+
+test("줄마다 고른 업체 견적서 → 줄마다 그 업체로", () => {
+  const inputs = [
+    { product: A4, quantity: 2, offerId: offerOf(A4, "sup-hanbit") },
+    { product: TONER, quantity: 1, offerId: null },
+  ];
+  const quote = quoteOf(inputs, "manual");
+  const plan = planQuoteCart(quote, [A4, TONER], { lowestOnly: false });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.mode, "manual");
+  assert.equal(plan.lines.find(line => line.product.id === "st-a4-80").offerId, offerOf(A4, "sup-hanbit"));
+});
+
+test("몰에서 내린 품목이 있으면 품명을 알려 주고 세우지 않는다", () => {
+  const quote = quoteOf([{ product: A4, quantity: 1, offerId: null }, { product: PEN, quantity: 1, offerId: null }], "best");
+  const plan = planQuoteCart(quote, [A4], { lowestOnly: false });
+  assert.deepEqual(plan, { ok: false, reason: "MISSING", missing: [PEN.name] });
+  assert.equal(reissueCombination(quote, plan), null);
+});
+
+test("견적서의 업체가 판매를 접었으면 «바뀜» — 다시 발급은 최저가 조합으로", () => {
+  const quote = quoteOf([{ product: A4, quantity: 1, offerId: null }], "best");
+  quote.lines[0].offerId = "st-a4-80:접은업체";
+  const plan = planQuoteCart(quote, [A4], { lowestOnly: false });
+  assert.deepEqual(plan, { ok: false, reason: "CHANGED" });
+  assert.deepEqual(reissueCombination(quote, plan), {
+    mode: "best",
+    items: [{ itemId: "st-a4-80", quantity: 1, offerId: null }],
+  });
+});
+
+test("다시 발급은 견적서와 같은 업체가 나오는 조합으로 — 업체 지정도 그대로", () => {
+  const inputs = [
+    { product: A4, quantity: 2, offerId: offerOf(A4, "sup-hanbit") },
+    { product: TONER, quantity: 1, offerId: null },
+  ];
+  const quote = quoteOf(inputs, "manual");
+  const again = reissueCombination(quote, planQuoteCart(quote, [A4, TONER], { lowestOnly: false }));
+  assert.equal(again.mode, "manual");
+  assert.deepEqual(
+    again.items.map(item => [item.itemId, item.quantity, item.offerId]),
+    quote.lines.map(line => [line.itemId, line.quantity, line.offerId]),
+  );
+});
+
+test("공급기업은 업체를 고르지 않는다 — 품목·수량만 맞추고 최저가, 업체 지정은 비운다", () => {
+  const quote = quoteOf([{ product: A4, quantity: 4, offerId: null }], "best");
+  quote.lines[0].offerId = "익명-오퍼";
+  const plan = planQuoteCart(quote, [A4], { lowestOnly: true });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.mode, "best");
+  assert.equal(plan.lines[0].offerId, null);
+  assert.equal(reissueCombination(quote, plan).items[0].offerId, null);
+});
