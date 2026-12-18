@@ -1,3 +1,5 @@
+import { pickRound, type RoundPick } from '@/lib/open-round'
+
 /**
  * 연간 단가계약 — 매달 똑같이 사는 소모품을 **1년 단가 한 번**으로 끝낸다.
  *
@@ -30,6 +32,8 @@ export interface AnnualContractItem {
 export interface AnnualContractRound {
   key: string
   title: string
+  /** 신청 시작(포함) YYYY-MM-DD. 비워 두면 이 파일에 올린 때부터 받는다 — 다음 회차를 미리 적을 때 쓴다. */
+  applyOpensAt?: string
   /** 신청 마감(포함) */
   applyClosesAt: string
   /** 계약 기간 */
@@ -69,9 +73,15 @@ export const ANNUAL_CONTRACT_ROUNDS: readonly AnnualContractRound[] = [
   },
 ]
 
+/**
+ * 오늘 신청을 받는 회차(`open`)와, 없을 때 화면에 적을 지난 회차(`last`)·다음 회차(`next`).
+ * 판단은 `src/lib/open-round.ts` 가 한다.
+ */
+export function annualRounds(today: string): RoundPick<AnnualContractRound> {
+  return pickRound(ANNUAL_CONTRACT_ROUNDS, round => ({ opensAt: round.applyOpensAt, closesAt: round.applyClosesAt }), today)
+}
+
+/** 지금 신청을 받는 회차. 없으면 null. */
 export function currentAnnualRound(today: string): AnnualContractRound | null {
-  const open = ANNUAL_CONTRACT_ROUNDS.filter(round => round.applyClosesAt >= today).sort((a, b) =>
-    a.applyClosesAt.localeCompare(b.applyClosesAt),
-  )
-  return open[0] ?? null
+  return annualRounds(today).open
 }
