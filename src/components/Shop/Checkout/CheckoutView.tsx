@@ -799,6 +799,27 @@ export default function CheckoutView({
                 ? `주문 확정과 동시에 ${TENANT.orgName}에 결제됩니다. 공급사가 수락하기 전에는 취소할 수 있고, 취소하면 전액 되돌아옵니다.`
                 : '후불이므로 지금 결제되지 않습니다. 납품 검수 후 청구서가 발행됩니다.'}
             </p>
+            {/* 이용약관 제4조(몰의 주문·결제·취소·반품엔 이 약관)·제20조(개인정보)를 옮긴 말. «주문하면 약관에 동의한 것으로 본다»
+              * 는 조항은 약관에 없어 적지 않는다. 새 창으로 열어 적던 배송지가 날아가지 않게 한다. */}
+            <div className="border-bg mt-3 border-t border-dashed pt-3 text-xs leading-5">
+              <p className="text-muted">주문·결제·취소·반품에는 {TENANT.shopName} 이용약관이 적용됩니다.</p>
+              <div className="flex flex-wrap gap-x-4">
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="text-muted-strong hover:text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-2 sm:min-h-8"
+                >
+                  이용약관 보기<span className="sr-only"> 새 창으로 열기</span>
+                </Link>
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="text-muted-strong hover:text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-2 sm:min-h-8"
+                >
+                  개인정보처리방침<span className="sr-only"> 새 창으로 열기</span>
+                </Link>
+              </div>
+            </div>
           </aside>
         </div>
       </div>
