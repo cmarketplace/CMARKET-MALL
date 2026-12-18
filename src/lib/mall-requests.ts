@@ -9,7 +9,8 @@ import {
   type MallRequestTally,
   type MallRequestType,
 } from '@/lib/request-types'
-import { isSemoConfigured, resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
+import { isSemoConfigured } from '@/lib/semo-api'
+import { semoRequestFetch } from '@/lib/semo-request-fetch'
 
 /**
  * 몰 요청 원장 클라이언트 — **서버 전용**(파트너 키가 여기서만 산다).
@@ -26,54 +27,10 @@ import { isSemoConfigured, resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
  *
  * ## 세모에 아직 경로가 없을 때(404)
  *
- * 몰과 세모는 배포가 따로다. 404 는 «이 기능이 세모에 아직 안 올라갔다» 는 뜻이라 503 과
- * 운영자가 알아볼 문구로 바꾼다 — 담당자에게 «찾을 수 없음» 을 보여 주면 자기 잘못으로 읽는다.
+ * `semo-request-fetch.ts` 가 503 과 손님이 읽을 문구로 바꾼다.
  */
 
-const UPSTREAM_TIMEOUT_MS = 30_000
 const LIST_LIMIT = 100
-
-interface SemoEnvelope<T> {
-  success?: boolean
-  data?: T
-  message?: string | string[]
-}
-
-async function semoFetch<T>(pathname: string, init?: RequestInit, timeoutMs = UPSTREAM_TIMEOUT_MS): Promise<T> {
-  const config = resolveSemoApi()
-
-  const response = await fetch(storefrontUrl(config, pathname), {
-    ...init,
-    headers: {
-      'X-API-Key': config.apiKey,
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(timeoutMs),
-    cache: 'no-store',
-  })
-
-  const payload = (await response.json().catch(() => null)) as SemoEnvelope<T> | null
-
-  // Nest 는 없는 경로에도 404 와 «Cannot POST /…» 를 준다 — 그 문구를 담당자에게 보이지 않는다.
-  const rawMessage = Array.isArray(payload?.message) ? payload?.message.join(' ') : payload?.message
-  if (response.status === 404 && (!rawMessage || /^Cannot (GET|POST|PUT|PATCH|DELETE) /.test(rawMessage))) {
-    // 담당자에게는 손님 말로, 운영자에게는 로그로 — 세모에 요청 원장이 배포되기 전의 자리다.
-    console.error('[mall-requests] 세모에 요청 원장 경로가 없습니다(404):', pathname)
-    throw new PostpaidMallError(503, '요청 접수를 준비하고 있습니다. 잠시 후 다시 시도해 주세요.')
-  }
-
-  if (!response.ok || payload?.success === false || payload?.data === undefined) {
-    const raw = payload?.message
-    const message = Array.isArray(raw) ? raw.join(' ') : raw
-    throw new PostpaidMallError(
-      response.status >= 400 ? response.status : 502,
-      message || `세모 응답 오류 (${response.status})`,
-    )
-  }
-
-  return payload.data
-}
 
 /** 세모가 아니라 로컬 스텁에 남는 환경인가 — 화면이 «전달되지 않습니다» 를 붙이는 기준. */
 export function isRequestStub(): boolean {
@@ -86,7 +43,7 @@ export async function createMallRequest(
 ): Promise<MallRequest> {
   if (isRequestStub()) return stubCreate(owner, input)
 
-  return semoFetch<MallRequest>('/requests', {
+  return semoRequestFetch<MallRequest>('/requests', {
     method: 'POST',
     body: JSON.stringify({
       ownerKey: owner.memberKey,
@@ -99,7 +56,7 @@ export async function createMallRequest(
 export async function listMallRequests(memberKey: string): Promise<MallRequest[]> {
   if (isRequestStub()) return stubList(memberKey)
 
-  const page = await semoFetch<{ requests: MallRequest[]; total: number }>(
+  const page = await semoRequestFetch<{ requests: MallRequest[]; total: number }>(
     `/requests?ownerKey=${encodeURIComponent(memberKey)}&limit=${LIST_LIMIT}`,
   )
   return page.requests
@@ -108,7 +65,7 @@ export async function listMallRequests(memberKey: string): Promise<MallRequest[]
 export async function cancelMallRequest(memberKey: string, id: string): Promise<MallRequest> {
   if (isRequestStub()) return stubCancel(memberKey, id)
 
-  return semoFetch<MallRequest>(`/requests/${encodeURIComponent(id)}/cancel`, {
+  return semoRequestFetch<MallRequest>(`/requests/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',
     body: JSON.stringify({ ownerKey: memberKey }),
   })
@@ -128,7 +85,7 @@ export async function tallyMallRequests(
   if (isRequestStub()) return stubTally(type, refKeys)
 
   try {
-    const result = await semoFetch<{ tallies: MallRequestTally[] }>(
+    const result = await semoRequestFetch<{ tallies: MallRequestTally[] }>(
       `/requests/tally?type=${encodeURIComponent(type)}&refKeys=${refKeys.map(encodeURIComponent).join(',')}`,
       undefined,
       options.timeoutMs,

@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import ShopNav from '@/components/Shop/ShopNav'
 import MdCuration from '@/components/Shop/Home/MdCuration'
+import RegisteredItemsNotice from '@/components/Shop/Home/RegisteredItemsNotice'
 import ReorderPanel from '@/components/Shop/Home/ReorderPanel'
 import SeasonStrip from '@/components/Shop/Home/SeasonStrip'
 import SubscriptionHero from '@/components/Shop/Home/SubscriptionHero'
@@ -16,6 +17,8 @@ import {
   SemoFeedError,
   type Curation,
 } from '@/lib/catalog'
+import { itemsWaitingToBuy, type ItemRequest } from '@/lib/item-request-types'
+import { listItemRequests } from '@/lib/item-requests'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
@@ -25,8 +28,20 @@ import { subscriptionBillingFor, type SubscriptionPlan } from '@/lib/subscriptio
 // «누가 보는가»(재주문 판)와 D-day 가 요청마다 다르다.
 export const dynamic = 'force-dynamic'
 
+/** 홈이 물품등록 요청을 기다리는 한도. 넘기면 알림 칸 없이 그린다(같은 소식은 «내 요청» 에 있다). */
+const ITEM_REQUEST_TIMEOUT_MS = 2_500
+
+async function loadItemRequests(memberKey: string): Promise<ItemRequest[]> {
+  try {
+    return await listItemRequests(memberKey, ITEM_REQUEST_TIMEOUT_MS)
+  } catch (error) {
+    console.error('[shop/home item-requests]', error instanceof Error ? error.message : error)
+    return []
+  }
+}
+
 /**
- * 몰 홈 — 정기구독 · 시즌 · MD 큐레이션 · 우리 기관 재주문.
+ * 몰 홈 — 등록된 요청 물품 · 정기구독 · 시즌 · MD 큐레이션 · 우리 기관 재주문.
  *
  * 상품 목록(분류·검색·정렬)은 `/shop/products` 로 옮겼다. 홈은 «무엇을 살지 아직 안 정한
  * 담당자» 를 위한 화면이고, 목록은 «찾는 게 있는 담당자» 의 화면이다.
@@ -38,6 +53,8 @@ export default async function ShopHomePage() {
   const month = today.slice(0, 7)
 
   const member = await getShopMember()
+  // 먼저 불러 두고 아래에서 받는다 — 다른 칸을 기다리는 동안 함께 온다.
+  const itemRequests = member ? loadItemRequests(member.memberKey) : Promise.resolve([])
 
   let curation: Curation | null = null
   let feedFailed = false
@@ -106,6 +123,8 @@ export default async function ShopHomePage() {
     console.error('[shop/home subscriptions]', error.status, error.message)
   }
 
+  const waitingToBuy = itemsWaitingToBuy(await itemRequests, orders, new Date().getTime())
+
   return (
     <main className="min-h-screen bg-white">
       <ShopNav />
@@ -122,6 +141,8 @@ export default async function ShopHomePage() {
             공급사 계정으로 보고 계십니다 — 세모네모 판매가로 구매할 수 있고, 주문은 씨마켓 안전결제로 진행됩니다.
           </p>
         )}
+
+        <RegisteredItemsNotice requests={waitingToBuy} />
 
         {shelves.length > 0 && (
           <div className="space-y-10">

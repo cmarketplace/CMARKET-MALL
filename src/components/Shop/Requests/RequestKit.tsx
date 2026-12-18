@@ -244,8 +244,8 @@ export function HubHeader({
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
         <p className="text-primary text-xs font-semibold">{eyebrow}</p>
-        <h1 className="text-text mt-1.5 text-2xl font-semibold sm:text-[28px]">{title}</h1>
-        <div className="text-muted mt-2 text-sm leading-6">{description}</div>
+        <h1 className="text-text mt-1.5 text-2xl font-semibold break-keep sm:text-[28px]">{title}</h1>
+        <div className="text-muted mt-2 text-sm leading-6 break-keep">{description}</div>
       </div>
       {aside}
     </header>

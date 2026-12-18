@@ -1,4 +1,5 @@
 import { LoginRequiredError } from '@/lib/place-order'
+import type { ItemRequest, ItemRequestDraft } from '@/lib/item-request-types'
 import type { CreateMallRequestInput, MallRequest, MallRequestContact } from '@/lib/request-types'
 
 /**
@@ -43,6 +44,29 @@ export async function cancelMallRequest(id: string): Promise<MallRequest> {
     throw new Error(payload?.message ?? '요청을 취소하지 못했습니다.')
   }
   return payload.request
+}
+
+/** 물품등록 요청 — 칸 그대로 보내고, 주소를 꺼내 검사하는 일은 서버가 같은 규칙으로 다시 한다. */
+export async function sendItemRequest(draft: ItemRequestDraft, clientRequestKey: string): Promise<ItemRequest> {
+  const response = await fetch('/api/shop/item-requests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...draft, clientRequestKey }),
+  })
+  if (response.status === 401) throw new LoginRequiredError()
+
+  const payload = await readPayload<{ request?: ItemRequest; message?: string }>(response)
+  if (!response.ok || !payload?.request) {
+    throw new Error(payload?.message ?? '요청을 보내지 못했습니다.')
+  }
+  return payload.request
+}
+
+export async function cancelItemRequest(id: string): Promise<void> {
+  const response = await fetch(`/api/shop/item-requests/${encodeURIComponent(id)}/cancel`, { method: 'POST' })
+  if (response.ok) return
+  const payload = await readPayload<{ message?: string }>(response)
+  throw new Error(payload?.message ?? '요청을 취소하지 못했습니다.')
 }
 
 /* ── 담당자 연락처 기억 ─────────────────────────────────────────────── */

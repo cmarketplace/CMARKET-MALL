@@ -27,7 +27,7 @@ const STATUS_TONE: Record<MallRequest['status'], string> = {
 /** 내 요청 목록 — 카드마다 상태·견적 번호·운영자 회신, 펼치면 보낸 칸 그대로. */
 export default function RequestList({ requests }: { requests: MallRequest[] }) {
   return (
-    <ol className="mt-6 space-y-3">
+    <ol className="mt-4 space-y-3">
       {requests.map(request => (
         <RequestCard key={request.id} request={request} />
       ))}

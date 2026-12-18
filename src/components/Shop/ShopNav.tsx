@@ -15,7 +15,7 @@ interface ShopNavProps {
   showBack?: boolean
 }
 
-/** 몰 안의 두 번째 줄 — 홈·전체 상품·정기구독·사무실 관리·공동구매·연간 계약·구해드림·시즌·절감액·주문·요청·내 구독. */
+/** 몰 안의 두 번째 줄 — 홈·전체 상품·정기구독·사무실 관리·공동구매·연간 계약·물품등록 요청·구해드림·시즌·절감액·주문·요청·내 구독. */
 const SHOP_LINKS: { href: string; label: string; match: (pathname: string) => boolean }[] = [
   { href: '/shop', label: '홈', match: pathname => pathname === '/shop' },
   { href: '/shop/products', label: '전체 상품', match: pathname => pathname.startsWith('/shop/products') },
@@ -25,7 +25,7 @@ const SHOP_LINKS: { href: string; label: string; match: (pathname: string) => bo
   { href: '/shop/services', label: '사무실 관리', match: pathname => pathname.startsWith('/shop/services') },
   { href: '/shop/group-buy', label: '공동구매', match: pathname => pathname.startsWith('/shop/group-buy') },
   { href: '/shop/annual', label: '연간 단가계약', match: pathname => pathname.startsWith('/shop/annual') },
-  { href: '/shop/request', label: '구해드림·꾸러미', match: pathname => pathname === '/shop/request' },
+  { href: '/shop/request?type=link', label: '물품등록 요청·구해드림', match: pathname => pathname === '/shop/request' },
   { href: '/shop#season', label: '시즌', match: () => false },
   { href: '/shop/savings', label: '절감액 계산', match: pathname => pathname.startsWith('/shop/savings') },
   { href: '/shop/orders', label: '주문 내역', match: pathname => pathname.startsWith('/shop/orders') },
