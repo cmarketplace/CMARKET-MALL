@@ -44,7 +44,9 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
       key: 'best',
       result: best,
       note:
-        diff === null
+        // 두 방식이 같은 금액이면(모두 한 업체로 모인 경우) 어느 쪽이 싸다고도, 배송비가 붙는다고도 말하지 않는다 —
+        // 예전에는 «배송비 0원이 붙습니다» 가 떴다.
+        diff === null || diff === 0
           ? '줄마다 가장 싼 업체'
           : diff > 0
             ? `단일 업체보다 ${won(diff)}원 절감`

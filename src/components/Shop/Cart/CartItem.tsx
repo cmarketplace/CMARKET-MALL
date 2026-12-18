@@ -104,9 +104,11 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
 
       <div className="text-right sm:w-28">
         <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
-        <span className="text-muted text-sm">
-          {won(customerUnitPrice)}원 × {quantity} · {customerPriceNote(line.taxFree)}
+        {/* «보이는 단가 × 수량» 은 한 줄로, 말(부가세 포함·면세)은 그 아래 — 좁은 칸(112px)에서 «부가 / 세» 로 끊기지 않게 */}
+        <span className="text-muted block text-sm">
+          {won(customerUnitPrice)}원 × {quantity}
         </span>
+        <span className="text-muted block text-sm">{customerPriceNote(line.taxFree)}</span>
       </div>
 
       <button

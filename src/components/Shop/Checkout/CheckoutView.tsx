@@ -790,7 +790,7 @@ export default function CheckoutView({
                 <li key={line.product.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-sm">
                   <div className="min-w-0">
                     <p className="text-text truncate font-medium">{line.product.name}</p>
-                    <p className="text-muted mt-0.5 break-words">
+                    <p className="text-muted mt-0.5 break-words break-keep">
                       {!isCompany && line.offer.supplierName ? `${line.offer.supplierName} · ` : ''}
                       {won(customerUnitOf(line))}원 × {line.quantity} · {customerPriceNote(taxFreeOf(line))}
                     </p>
