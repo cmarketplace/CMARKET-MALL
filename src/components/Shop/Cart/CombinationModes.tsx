@@ -87,7 +87,7 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
           >
             <span className="text-text text-sm font-semibold">{COMBINATION_LABEL[card.key]}</span>
             {card.result && (
-              <span className="text-muted flex flex-wrap gap-x-2.5 text-[11px]">
+              <span className="text-muted flex flex-wrap gap-x-2.5 text-sm">
                 <span>업체 {n}곳</span>
                 <span>배송 {n}건</span>
                 <span>계산서 {n}장</span>
@@ -97,7 +97,7 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
               {total !== null ? `${won(total)}원` : '—'}
             </span>
             <span
-              className={`text-[11px] leading-4 ${
+              className={`text-sm leading-5 ${
                 card.tone === 'save' && !disabled ? 'text-highlight-strong font-semibold' : 'text-muted'
               }`}
             >

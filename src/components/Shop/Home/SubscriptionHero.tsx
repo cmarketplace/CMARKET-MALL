@@ -122,7 +122,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             />
             <span className="text-muted">명</span>
           </label>
-          <p className="text-muted mt-2 text-xs">
+          <p className="text-muted mt-2 text-sm">
             {minPeople}~{maxPeople}명 · 세모 승인 오퍼의 지금 단가 기준 예상 금액
           </p>
 
@@ -130,7 +130,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             <p className="bg-white/80 text-text mt-5 inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm">
               <Coins size={16} className="text-primary" strokeWidth={1.7} />
               씨마켓 포인트 <strong className="font-semibold tabular-nums">{won(pointBalance)}원</strong>
-              <span className="text-muted text-xs">· 결제는 여기서 빠집니다</span>
+              <span className="text-muted text-sm">· 결제는 여기서 빠집니다</span>
             </p>
           )}
         </div>
@@ -172,13 +172,13 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                     })}
                   </div>
                   <div className="border-bg mt-auto border-t border-dashed pt-3">
-                    <p className="text-muted text-[11px]">
+                    <p className="text-muted text-sm">
                       {people}명 기준 월 예상 · {taxNote}
                     </p>
                     {preview ? (
                       <>
                         <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(preview.monthlySupply)}원</p>
-                        <p className="text-muted text-[11px]">
+                        <p className="text-muted text-sm">
                           1회 {won(preview.cycleSupply)}원 · {plan.frequencies[frequencyIndex]?.label}
                         </p>
                       </>
@@ -246,7 +246,7 @@ function SubscribeOutcome({ result }: { result: SubscribeResult }) {
   const { firstCycle, subscription } = result
   if (firstCycle.status === 'ORDERED') {
     return (
-      <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-[11px] leading-4">
+      <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-sm leading-5">
         <CheckCircle2 size={12} className="mr-1 inline-block" />
         첫 회 결제 완료 · 주문 {firstCycle.orderNo}
         {subscription.nextBillingAt && ` · 다음 결제 ${formatDate(subscription.nextBillingAt)}`}
@@ -258,7 +258,7 @@ function SubscribeOutcome({ result }: { result: SubscribeResult }) {
     )
   }
   return (
-    <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-[11px] leading-4 text-[#B3261E]">
+    <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-sm leading-5 text-[#B3261E]">
       <AlertCircle size={12} className="mr-1 inline-block" />
       {firstCycle.failureReason ?? '첫 결제에 실패했습니다.'} 구독은 남아 있고, 충전하시면 내일 아침 9시에 다시 시도합니다.{' '}
       <Link href="/shop/subscriptions" className="font-semibold underline">
@@ -407,7 +407,7 @@ function SubscribeDialog({
               </span>
             </div>
           )}
-          <p className="text-muted mt-2 text-xs leading-5">
+          <p className="text-muted mt-2 text-sm leading-5">
             지금 첫 회가 결제되고 주문이 섭니다. 이후는 결제일 아침 9시마다 자동이며, 내 구독에서 언제든
             일시정지·해지할 수 있습니다.
             {short && ' 잔액이 부족하면 신청은 되지만 첫 결제가 실패로 남고, 충전 후 내일 아침 다시 시도합니다.'}
@@ -517,7 +517,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
             />
             <span className="text-muted">명</span>
           </label>
-          <p className="text-muted mt-2 text-xs">
+          <p className="text-muted mt-2 text-sm">
             {MIN_PEOPLE}~{MAX_PEOPLE}명 · 예상 금액이며 견적 확정 시 달라질 수 있습니다
           </p>
           <p className="bg-white/80 text-muted mt-4 rounded-xl px-3.5 py-2.5 text-xs leading-5">
@@ -561,11 +561,11 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                     })}
                   </div>
                   <div className="border-bg mt-auto border-t border-dashed pt-3">
-                    <p className="text-muted text-[11px]">{people}명 기준 월 예상 · 부가세 별도</p>
+                    <p className="text-muted text-sm">{people}명 기준 월 예상 · 부가세 별도</p>
                     <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(monthly)}원</p>
                   </div>
                   {quote ? (
-                    <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-[11px] leading-4">
+                    <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-sm leading-5">
                       <FileText size={12} className="mr-1 inline-block" />
                       견적서 {quote.quoteNo} 발급 · 결재 후 연락 주시면 첫 배송을 잡습니다
                     </p>

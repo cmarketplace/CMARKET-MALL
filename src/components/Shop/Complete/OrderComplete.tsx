@@ -113,12 +113,12 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
               <h2 className="text-text text-base font-semibold">{ORDER_ROUTE_LABEL[order.route]}</h2>
               <span className="flex flex-wrap gap-1.5">
                 {agency && (
-                  <span className="bg-blue-tint text-primary rounded-full px-3 py-1 text-xs font-semibold">
+                  <span className="bg-blue-tint text-primary rounded-full px-3 py-1 text-sm font-semibold">
                     {DEAL_TYPE_LABEL.CMARKET_AGENCY}
                   </span>
                 )}
                 {order.paymentMethod && (
-                  <span className="bg-blue-tint-2 text-primary rounded-full px-3 py-1 text-xs font-semibold">
+                  <span className="bg-blue-tint-2 text-primary rounded-full px-3 py-1 text-sm font-semibold">
                     {PAYMENT_METHOD_LABEL[order.paymentMethod]}
                   </span>
                 )}
@@ -192,7 +192,7 @@ export default function OrderComplete({ orderedAt, order }: OrderCompleteProps) 
                 {order.totalPayable.toLocaleString()}원
               </strong>
             </div>
-            <p className="text-muted text-xs leading-5">
+            <p className="text-muted text-sm leading-5">
               {isCanceled
                 ? prepaid
                   ? '결제된 금액은 취소 시점에 되돌아갑니다(카드 승인 취소 · 포인트 반환).'

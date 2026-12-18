@@ -63,7 +63,7 @@ function RequestCard({ request }: { request: MallRequest }) {
           {MALL_REQUEST_STATUS_LABEL[request.status]}
         </span>
         <span className="text-muted text-xs">{MALL_REQUEST_TYPE_LABEL[request.type]}</span>
-        <span className="text-muted ml-auto text-xs tabular-nums">{request.requestNo}</span>
+        <span className="text-muted ml-auto text-sm tabular-nums">{request.requestNo}</span>
       </div>
       <p className="text-text mt-2 text-base font-semibold">{request.title}</p>
       <p className="text-muted mt-0.5 text-xs">{formatKDateTime(request.createdAt)} 접수</p>
