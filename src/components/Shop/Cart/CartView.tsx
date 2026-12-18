@@ -149,9 +149,11 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
           </div>
         )}
 
+        {/* 담은 상품과 같은 분류를 앞에 — 장바구니는 브라우저에 있어, 받아 둔 추천 후보 안에서 차례만 바꾼다 */}
         <RecommendedCarousel
           products={products}
           excludeIds={cartItems.map(item => item.product.id)}
+          relatedTo={cartItems.map(item => item.product)}
           className="mt-auto pt-14"
         />
       </div>
