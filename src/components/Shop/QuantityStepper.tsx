@@ -6,7 +6,10 @@ import { Minus, Plus } from "lucide-react";
 interface QuantityStepperProps {
   value: number;
   onChange: (quantity: number) => void;
-  /** 최소 수량. 기본 1 — 「최소 주문 수량 1개」와 같은 값이다. */
+  /**
+   * 최소 수량. 기본 1. 공급사가 최소 주문 수량을 정했으면 그 값(`orderMinimum`)을 넘긴다 —
+   * 직접 쳐 넣은 값도 이 아래면 이 값으로 맞추고, 이 아래에서 «+» 를 누르면 바로 이 값이 된다.
+   */
   min?: number;
   /** 최대 수량. 자리수를 넘겨 금액이 이상해지는 것만 막는 상한이다. */
   max?: number;
@@ -114,7 +117,7 @@ export default function QuantityStepper({
 
       <button
         type="button"
-        onClick={() => onChange(Math.min(max, value + 1))}
+        onClick={() => onChange(Math.min(max, Math.max(min, value + 1)))}
         disabled={value >= max}
         aria-label="수량 늘리기"
         className={`text-muted hover:bg-bg hover:text-primary flex cursor-pointer items-center justify-center transition-colors disabled:cursor-default disabled:opacity-35 ${box}`}

@@ -162,6 +162,42 @@ export async function cancelOrder(orderNo: string): Promise<StorefrontOrder> {
   return payload.order
 }
 
+/**
+ * 주문 1건 조회가 실패했다. `notFound` 는 «내 주문 중에 그 번호가 없다»(404)이고, 나머지는 «지금 못 읽었다»
+ * — 두 경우를 같은 말로 덮으면 담당자는 주문이 사라졌다고 읽는다.
+ */
+export class OrderLookupError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message)
+    this.name = 'OrderLookupError'
+  }
+
+  get notFound(): boolean {
+    return this.status === 404
+  }
+}
+
+/** 내 주문 1건(서버가 확정한 값). 연결이 끊기면 상태 0 으로 던진다. */
+export async function fetchOrder(orderNo: string): Promise<StorefrontOrder> {
+  let response: Response
+  try {
+    response = await fetch(`/api/shop/orders/${encodeURIComponent(orderNo)}`, { cache: 'no-store' })
+  } catch {
+    throw new OrderLookupError('연결이 끊겨 주문을 불러오지 못했습니다.', 0)
+  }
+
+  if (response.status === 401) throw new LoginRequiredError()
+
+  const payload = await readPayload<{ order?: StorefrontOrder; message?: string }>(response)
+  if (!response.ok || !payload?.order) {
+    throw new OrderLookupError(payload?.message ?? '주문을 불러오지 못했습니다.', response.ok ? 502 : response.status)
+  }
+  return payload.order
+}
+
 /* ── 견적서 ──────────────────────────────────────────────────────── */
 
 export type QuoteRequest =
@@ -169,7 +205,8 @@ export type QuoteRequest =
       kind: 'CART'
       route: OrderRoute | null
       mode: CombinationMode
-      items: { itemId: string; quantity: number; offerId: string | null }[]
+      /** 업체는 서버가 `mode` 로 다시 정한다(줄마다 고르는 업체는 없다). */
+      items: { itemId: string; quantity: number }[]
     }
   | { kind: 'SUBSCRIPTION'; planKey: string; people: number; frequencyIndex: number }
 
@@ -185,6 +222,42 @@ export async function requestQuote(input: QuoteRequest): Promise<StorefrontQuote
   const payload = await readPayload<{ quote?: StorefrontQuote; message?: string }>(response)
   if (!response.ok || !payload?.quote) {
     throw new Error(payload?.message ?? '견적서를 발급하지 못했습니다.')
+  }
+  return payload.quote
+}
+
+/**
+ * 견적서 1건 조회가 실패했다. `notFound` 는 «내 견적서 중에 그 번호가 없다»(404 — 남의 번호도 같다)이고,
+ * 나머지는 «지금 못 읽었다» 다. 둘을 같은 말로 덮으면 담당자는 견적서가 사라졌다고 읽는다.
+ */
+export class QuoteLookupError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message)
+    this.name = 'QuoteLookupError'
+  }
+
+  get notFound(): boolean {
+    return this.status === 404
+  }
+}
+
+/** 내 견적서 1건(세모가 확정한 값) — «견적서 보기» 화면이 부른다. 연결이 끊기면 상태 0 으로 던진다. */
+export async function fetchQuote(quoteNo: string): Promise<StorefrontQuote> {
+  let response: Response
+  try {
+    response = await fetch(`/api/shop/quotes/${encodeURIComponent(quoteNo)}`, { cache: 'no-store' })
+  } catch {
+    throw new QuoteLookupError('연결이 끊겨 견적서를 불러오지 못했습니다.', 0)
+  }
+
+  if (response.status === 401) throw new LoginRequiredError()
+
+  const payload = await readPayload<{ quote?: StorefrontQuote; message?: string }>(response)
+  if (!response.ok || !payload?.quote) {
+    throw new QuoteLookupError(payload?.message ?? '견적서를 불러오지 못했습니다.', response.ok ? 502 : response.status)
   }
   return payload.quote
 }

@@ -1,4 +1,5 @@
 import type { CatalogOffer, MarketBenchmark, Product } from '@/components/Shop/product.data'
+import { acceptsQuantity, offerMinQuantity } from '@/lib/offer-facts'
 import { quoteLinkPrice } from '@/config/link-errand'
 import { customerPriceNote, customerUnitPrice, vatFromSupply } from '@/lib/cart-amounts'
 
@@ -177,8 +178,14 @@ export function rankOffers(offers: readonly CatalogOffer[], quantity: number): C
   })
 }
 
+/**
+ * 수량 `quantity` 에서 주문을 받는 업체 — 그 수량을 받을 수 있는(공급사 최소 주문 수량 이상) 오퍼 중 가장 싼 곳.
+ * 받을 수 있는 곳이 없으면(모든 업체의 최소 수량보다 적다) 가장 싼 곳을 돌려준다 — 화면은 수량을 그 아래로
+ * 내리지 못하게 막고(`orderMinimum`) 장바구니는 «N개로 맞추기» 를 띄운다. 최소 수량이 없는 오퍼는 1개부터 받는다.
+ */
 export function bestOffer(offers: readonly CatalogOffer[], quantity: number): CatalogOffer | null {
-  return rankOffers(offers, quantity)[0] ?? null
+  const ranked = rankOffers(offers, quantity)
+  return ranked.find(offer => acceptsQuantity(offer, quantity)) ?? ranked[0] ?? null
 }
 
 export function findOffer(
@@ -283,13 +290,16 @@ export function bandPosition(value: number, range: { min: number; max: number })
  * «N개부터 1위 업체가 바뀝니다» / «N개부터 단가가 더 내려갑니다».
  *
  * 구간 단가 때문에 수량이 늘면 1위가 뒤집힌다. 손님이 슬라이더를 움직이기 전에
- * 그 문턱을 미리 알려 준다. 문턱은 모든 오퍼의 `tiers.minQuantity` 중 지금 수량보다 큰 것.
+ * 그 문턱을 미리 알려 준다. 문턱은 모든 오퍼의 `tiers.minQuantity`·최소 주문 수량 중 지금 수량보다 큰 것.
  */
 export function nextThresholdHint(offers: readonly CatalogOffer[], quantity: number): string | null {
   const current = bestOffer(offers, quantity)
   if (!current) return null
 
-  const thresholds = [...new Set(offers.flatMap(offer => offer.tiers.map(tier => tier.minQuantity)))]
+  // 구간 단가가 시작되는 수량과, 업체가 주문을 받기 시작하는 수량(최소 주문 수량) 둘 다 1위를 바꿀 수 있다.
+  const thresholds = [
+    ...new Set(offers.flatMap(offer => [...offer.tiers.map(tier => tier.minQuantity), offerMinQuantity(offer)])),
+  ]
     .filter(min => min > quantity)
     .sort((a, b) => a - b)
 

@@ -19,6 +19,7 @@ import {
 import type { StubOrderLine } from '@/lib/postpaid-mall-stub'
 import { isQuoteValid, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { getQuote } from '@/lib/quotes'
+import { shipToProblem } from '@/lib/ship-to'
 
 /** 세모 주문 등록 대기(55초) + 앞뒤 처리 여유. Vercel 함수가 먼저 끊으면 몰이 결과를 전하지 못한다. */
 export const maxDuration = 60
@@ -107,28 +108,19 @@ function parseLines(raw: unknown): StubOrderLine[] | null {
   return lines
 }
 
-/**
- * 배송지 검증 — 형식은 느슨하게, 빈 값은 엄격하게.
- *
- * 우편번호 5자리·주소 5자 이상만 본다. 더 조이면(도로명 사전 대조 등) 정당한 주소가
- * 막히고, 덜 조이면 빈 종이가 나간다 — 배송지가 비어 있는 주문이 최악이다.
- */
 function parseShipTo(raw: unknown): OrderShipTo | string {
   const value = raw as
     | { name?: unknown; zip?: unknown; address?: unknown; tel?: unknown }
     | undefined
+  const text = (field: unknown) => (typeof field === 'string' ? field.trim() : '')
 
-  const name = typeof value?.name === 'string' ? value.name.trim() : ''
-  const zip = typeof value?.zip === 'string' ? value.zip.trim() : ''
-  const address = typeof value?.address === 'string' ? value.address.trim() : ''
-  const tel = typeof value?.tel === 'string' ? value.tel.trim() : ''
-
-  if (!name || name.length > 60) return '받는 곳 이름을 확인해 주세요(1~60자).'
-  if (!/^\d{5}$/.test(zip)) return '우편번호는 숫자 5자리입니다.'
-  if (address.length < 5 || address.length > 200) return '주소를 확인해 주세요(5자 이상).'
-  if (tel && !/^[\d\-+() ]{7,20}$/.test(tel)) return '연락처 형식을 확인해 주세요.'
-
-  return { name, zip, address, tel: tel || null }
+  const shipTo: OrderShipTo = {
+    name: text(value?.name),
+    zip: text(value?.zip),
+    address: text(value?.address),
+    tel: text(value?.tel) || null,
+  }
+  return shipToProblem(shipTo) ?? shipTo
 }
 
 function parseRoute(raw: unknown): OrderRoute {

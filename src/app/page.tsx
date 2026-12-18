@@ -1,159 +1,64 @@
-import { Suspense, type ReactNode } from 'react'
-
-import CategoryStrip from '@/components/Landing/CategoryStrip'
-import ClosingCTA from '@/components/Landing/ClosingCTA'
-import Contrast from '@/components/Landing/Contrast'
-import Evidence from '@/components/Landing/Evidence'
-import AnnualContractSection from '@/components/Landing/Hub/AnnualContractSection'
-import AudienceSwitch, { type Audience } from '@/components/Landing/Hub/AudienceSwitch'
-import GroupBuySection from '@/components/Landing/Hub/GroupBuySection'
-import KitsSection from '@/components/Landing/Hub/KitsSection'
-import LegalCalendarSection from '@/components/Landing/Hub/LegalCalendarSection'
-import LinkBuySection from '@/components/Landing/Hub/LinkBuySection'
-import MandatorySection from '@/components/Landing/Hub/MandatorySection'
-import OfficeServicesSection from '@/components/Landing/Hub/OfficeServicesSection'
-import OrgFavoritesSection from '@/components/Landing/Hub/OrgFavoritesSection'
-import OrgToolsSection from '@/components/Landing/Hub/OrgToolsSection'
-import SavingsSection from '@/components/Landing/Hub/SavingsSection'
-import SeasonBestSection from '@/components/Landing/Hub/SeasonBestSection'
-import SocialValueSection from '@/components/Landing/Hub/SocialValueSection'
-import SourcingSection from '@/components/Landing/Hub/SourcingSection'
-import SwitchSection from '@/components/Landing/Hub/SwitchSection'
-import LandingFooter from '@/components/Landing/LandingFooter'
-import LandingHeader from '@/components/Landing/LandingHeader'
-import ProcurementStats from '@/components/Landing/ProcurementStats'
-import Stats from '@/components/Landing/Stats'
-import VideoHero from '@/components/Landing/VideoHero'
-import { currentAnnualRound } from '@/config/annual-contracts'
-import { currentCampaign, groupBuyRefKey, type GroupBuyCampaign } from '@/config/group-buys'
-import { seasonOf } from '@/config/season-bests'
-import { daysUntil, ddayLabel, kstToday, SEASONS } from '@/config/seasons'
-import { getLandingStats } from '@/lib/landing-stats'
-import { getPriceBenchmark } from '@/lib/price-benchmark'
-import { tallyMallRequests } from '@/lib/mall-requests'
-
-// «누구에게 보여 주나»(?for=)와 D-day 가 요청마다 다르다.
-export const dynamic = 'force-dynamic'
-
-/** 랜딩이 공동구매 집계를 기다리는 한도. 넘기면 막대는 숫자 없이 선다. */
-const TALLY_TIMEOUT_MS = 2_500
-
-type SectionKey =
-  | 'linkBuy'
-  | 'groupBuy'
-  | 'mandatory'
-  | 'orgFavorites'
-  | 'annual'
-  | 'services'
-  | 'legal'
-  | 'season'
-  | 'orgTools'
-  | 'sourcing'
-  | 'switch'
-  | 'kits'
-  | 'social'
+import BeforeAfter from "@/components/Landing/BeforeAfter";
+import CategoryStrip from "@/components/Landing/CategoryStrip";
+import ClosingCTA from "@/components/Landing/ClosingCTA";
+import LandingFooter from "@/components/Landing/LandingFooter";
+import LandingHeader from "@/components/Landing/LandingHeader";
+import MandatoryBadges from "@/components/Landing/MandatoryBadges";
+import Payment from "@/components/Landing/Payment";
+import PriceCompare from "@/components/Landing/PriceCompare";
+import StickyBuyBar from "@/components/Landing/StickyBuyBar";
+import BuyerTools from "@/components/Landing/Tools/BuyerTools";
+import VideoHero from "@/components/Landing/VideoHero";
 
 /**
- * 누구에게 무엇을 먼저 — 공공기관과 기업은 관심사가 다르다(결정 D2·D5: 기관은 후불·고른 대로,
- * 기업은 선불·최저가 자동). 기관 전용(의무구매·예산 도구·기관 유형)과 기업 전용(갈아타기·연계구매)은
- * 반대쪽 순서에서 빠진다.
+ * 랜딩 — **처음 디자인을 이어받고**, 순서만 잘 팔리는 상품 상세페이지처럼 다시 짰다.
+ *
+ * 2026-12-17 대표 말씀 세 가지가 함께 걸려 있다.
+ *   · «핵심만, 세모네모에 맞게» · «상품 상세페이지처럼 사람을 훅킹해야해»
+ *   · «히어로 지우지 말고 원래 배포되어 있는 디자인 컨셉은 가져가면서 새로 만들어줘»
+ *
+ * 그래서 영상 히어로와 파스텔 상품 띠는 **손대지 않고**, 아래 섹션도 같은 규칙으로 그린다:
+ * 흰 면과 옅은 보라 면을 번갈아, 가운데 제목에 보라 강조어 하나, 24px 둥근 카드, 강조 카드는 남색.
+ * 짙은 배경으로 화면을 덮거나 새 색을 들이지 않는다(그렇게 했다가 되돌렸다).
+ *
+ *   1. 영상 히어로 · 상품 띠      (예전 그대로)
+ *   2. 붙잡는 질문과 지금까지 ↔ 세모네모
+ *   3. 가격 비교 → 의무구매 실적 → 결제
+ *   4. 구매 담당자 도구(섹션 하나에 탭으로)
+ *   5. 마지막 문. 휴대폰은 아래에 붙는 단추
+ *
+ * 공동구매·사무실 관리·단가계약·구해드림은 몰 안 메뉴(`ShopNav.tsx`)가 맡는다. 적는 말은 **지금 운영에서
+ * 되는 것만**이고, 공개 화면이라 실제 단가는 그리지 않는다 — 화면 속 가격은 예시이고 예시라고 적는다.
+ *
+ * 한국어 줄바꿈은 낱말 단위로(`break-keep`) — «담|깁니다» 처럼 낱말 중간에서 끊기지 않게 한다.
+ *
+ * 요청마다 달라지는 값(대상·날짜·집계)이 없어 정적으로 그린다.
  */
-const ORDER: Record<Audience, SectionKey[]> = {
-  org: ['groupBuy', 'linkBuy', 'mandatory', 'orgFavorites', 'annual', 'services', 'legal', 'season', 'orgTools', 'sourcing', 'kits'],
-  biz: ['annual', 'linkBuy', 'services', 'legal', 'groupBuy', 'season', 'switch', 'sourcing', 'kits', 'social'],
-}
-
-/**
- * 랜딩.
- *
- * 숫자는 저장소에 박아 둔 스냅샷에서 온다(`npm run landing:stats` 로 갱신). 랜딩은 빌드할
- * 때 피드를 부르지 않는다 — KCL 몰이 18,000건을 세다가 빌드가 죽었다.
- *
- * 지금 `c-point` 스토어프론트는 승인 품목이 0건이라 `getLandingStats()` 가 `null` 을 주고
- * 지표 섹션이 통째로 빠진다. 그 자리에 임시 숫자를 넣지 않은 것은 실수가 아니라 규칙이다 —
- * 씨마켓 디자인 시스템이 「근거 없는 최상급 표현」과 「실제 수치 없는 페이지」를 함께 금지한다.
- *
- * 조달 허브(구독·공동구매·단가계약·시즌·기관별·의무구매·구해드림·꾸러미…)는 설정 파일(`src/config/`)
- * 에서 그려지고 몰 안의 화면(`/shop/services` 등)으로 들어간다. 공개 화면이라 **단가는 그리지 않는다.**
- * 네트워크를 타는 것은 공동구매 집계 하나뿐이고, 그것도 Suspense 뒤에서 짧은 한도로 기다린다.
- */
-export default async function LandingPage({ searchParams }: { searchParams: Promise<{ for?: string }> }) {
-  const stats = getLandingStats()
-  const audience: Audience = (await searchParams).for === 'biz' ? 'biz' : 'org'
-  const today = kstToday()
-
-  const campaign = currentCampaign(today)
-  const round = currentAnnualRound(today)
-  const priceBenchmark = getPriceBenchmark()
-  const yearEndEvent = SEASONS.find(season => season.key.startsWith('yearend') && daysUntil(season.date, today) >= 0)
-
-  const sections: Record<SectionKey, ReactNode> = {
-    groupBuy: campaign ? (
-      <Suspense key="groupBuy" fallback={<GroupBuySection campaign={campaign} today={today} tallies={null} />}>
-        <GroupBuyWithTally campaign={campaign} today={today} />
-      </Suspense>
-    ) : null,
-    linkBuy: <LinkBuySection key="linkBuy" />,
-    mandatory: <MandatorySection key="mandatory" />,
-    orgFavorites: <OrgFavoritesSection key="orgFavorites" />,
-    annual: round ? (
-      <AnnualContractSection key="annual" round={round} today={today} benchmark={priceBenchmark} />
-    ) : null,
-    services: <OfficeServicesSection key="services" month={Number(today.slice(5, 7))} />,
-    legal: <LegalCalendarSection key="legal" />,
-    season: <SeasonBestSection key="season" current={seasonOf(today).key} />,
-    orgTools: (
-      <OrgToolsSection
-        key="orgTools"
-        yearEnd={
-          yearEndEvent ? { dday: ddayLabel(daysUntil(yearEndEvent.date, today)), deadline: yearEndEvent.deadline } : null
-        }
-      />
-    ),
-    sourcing: <SourcingSection key="sourcing" />,
-    switch: <SwitchSection key="switch" />,
-    kits: <KitsSection key="kits" />,
-    social: <SocialValueSection key="social" />,
-  }
-
+export default function LandingPage() {
   return (
-    <div className="landing-theme flex flex-1 flex-col">
+    <div className="landing-theme flex flex-1 flex-col break-keep">
       <LandingHeader />
 
       <main className="flex-1">
         <VideoHero />
 
-        {/* 히어로와 2번 섹션 사이의 낮은 띠 — 몰의 갈래를 한 줄로 훑는다 */}
-        <CategoryStrip />
+        {/* 히어로 다음 본문 — 맨 위(영상 화면 가득)에서는 화면 끝에 붙어 있다가
+            영상이 카드로 줄어들 때 함께 올라온다. 그 뒤로는 카드와 함께 스크롤된다 */}
+        <div className="landing-hero-follow relative z-10 bg-white">
+          {/* 히어로와 첫 섹션 사이의 낮은 띠 — 몰의 갈래를 한 줄로 훑는다 */}
+          <CategoryStrip />
 
-        <AudienceSwitch audience={audience} />
-
-        {/* 배경은 자리가 정한다(globals.css `.hub-sections`) — 순서가 바뀌어도 같은 색이 붙지 않게 */}
-        <div className="hub-sections">{ORDER[audience].map(key => sections[key])}</div>
-
-        <Stats stats={stats} />
-
-        <Evidence />
-
-        <ProcurementStats />
-
-        <Contrast />
-
-        <SavingsSection />
-
-        <ClosingCTA />
+          <BeforeAfter />
+          <PriceCompare />
+          <MandatoryBadges />
+          <Payment />
+          <BuyerTools />
+          <ClosingCTA />
+        </div>
       </main>
 
       <LandingFooter />
+      <StickyBuyBar />
     </div>
-  )
-}
-
-async function GroupBuyWithTally({ campaign, today }: { campaign: GroupBuyCampaign; today: string }) {
-  const tallies = await tallyMallRequests(
-    'GROUP_BUY_PLEDGE',
-    campaign.items.map(item => groupBuyRefKey(campaign.key, item.key)),
-    { timeoutMs: TALLY_TIMEOUT_MS },
-  )
-  return <GroupBuySection campaign={campaign} today={today} tallies={tallies.length > 0 ? tallies : null} />
+  );
 }

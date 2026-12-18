@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import Image from 'next/image'
 
 import { signInWithCmarket } from '@/app/actions/auth'
+import { LoginErrorNotice } from '@/app/login/LoginErrorNotice'
 import { SignInButton } from '@/app/login/SignInButton'
 import { auth } from '@/auth'
 import { TENANT } from '@/config/tenant'
@@ -48,6 +49,11 @@ export default async function LoginPage({
         세모네모는 씨마켓 회원만 이용할 수 있습니다. 발주기관은 공급사별 단가와 낙찰가 기준을
         비교해 주문하고, 공급사 회원은 세모네모 판매가로 안전결제 구매를 할 수 있습니다.
       </p>
+      {/* 기업 회원이 «몰에 따로 가입해야 하나» 를 묻지 않게 — 로그인은 씨마켓 SSO 하나뿐이다(auth.ts) */}
+      <p className="text-muted mt-2 text-sm leading-6 break-keep">
+        발주기관도 공급사(기업 회원)도 씨마켓에서 쓰는 아이디 그대로 로그인합니다. 이 몰에 따로 가입하지
+        않습니다.
+      </p>
 
       {error === 'not_allowed' ? (
         <p className="mt-6 rounded-2xl bg-[#fdecec] px-4 py-3 text-sm leading-6 text-[#b42318]">
@@ -62,22 +68,26 @@ export default async function LoginPage({
         </p>
       ) : null}
 
+      {/* 위 둘 말고 Auth.js 가 붙여 오는 실패 이유(취소·오래된 로그인 창 등) + 연락처 */}
+      <LoginErrorNotice code={error} />
+
       <form action={signInWithCmarket} className="mt-8">
         <input type="hidden" name="redirectTo" value={safeNextPath(next)} />
         <SignInButton label={error ? '다시 시도' : '씨마켓 계정으로 로그인'} />
       </form>
 
-      <p className="text-muted mt-4 text-center text-xs leading-5">
+      {/* 가입 화면으로 바로 가는 주소가 아직 없어 씨마켓 홈페이지로 연다 — 글도 그렇게 적는다(tenant.ts) */}
+      <p className="text-muted mt-4 text-center text-sm leading-6">
         아직 씨마켓 회원이 아니라면{' '}
         <a
-          href={TENANT.bidRegisterUrl}
+          href={TENANT.signupUrl}
           target="_blank"
           rel="noreferrer"
           className="text-primary font-semibold underline underline-offset-2"
         >
-          씨마켓에서 회원가입
+          씨마켓 홈페이지에서 회원가입<span className="sr-only">(새 창)</span>
         </a>
-        {' '}후 이용할 수 있습니다.
+        한 뒤 이용하세요.
       </p>
     </LoginShell>
   )

@@ -5,15 +5,24 @@ import Link from "next/link";
 import { Check, ExternalLink, Repeat, ShoppingCart } from "lucide-react";
 
 import { TENANT } from "@/config/tenant";
+import { addedMessage, quantitySetMessage } from "@/lib/cart-feedback";
+import { showToast } from "@/lib/shop-toast";
 import { useShop } from "@/app/providers/ShopProvider";
 import GradeBadge from "@/components/Shop/GradeBadge";
 import PriceBand from "@/components/Shop/PriceBand";
+import {
+  TRUST_SCORE_NOTE,
+  minimumReason,
+  offerFacts,
+  orderMinimum,
+  shippingNote,
+  trustScoreText,
+} from "@/lib/offer-facts";
 import {
   bestOffer,
   customerMedianPrice,
   customerUnitPriceAt,
   extraOverLowest,
-  findOffer,
   nextThresholdHint,
   priceGrade,
   productCustomerPrice,
@@ -34,8 +43,9 @@ interface ProductPurchaseProps {
   /** 제한 고객(공급사) — 서버가 오퍼를 «몰 판매가» 하나로 접어 보냈다. 문구만 그에 맞춘다. */
   restricted: boolean;
   /**
-   * 업체를 골라 담을 수 있는가 — 발주기관만(고객 유형, 보기 등급과 별개). 공급기업(직원 포함)은 실명·표가
-   * 보여도 고르지 못한다: 세모가 최저가 공급사로 확정하므로, 고른 업체로 담기면 장바구니가 거짓말을 한다.
+   * 발주기관인가(고객 유형, 보기 등급과 별개). 업체를 고르게 하지는 않는다 — 판매 업체는 수량 기준 최저가로
+   * 이미 정해진다(대표 규칙, «직접 고르기» 없음). 발주기관에게만 보이는 줄(공급사별 거래 방식)을 가른다.
+   * 이름은 «직접 고르기» 가 있던 때 것을 그대로 둔다(같은 값을 쓰는 다른 변경과 맞물려 있다).
    */
   canChooseSupplier: boolean;
 }
@@ -47,8 +57,9 @@ const SLIDER_MAX = 100;
  * 상세의 구매 칸 — 가격 밴드 · 수량 · 대표 오퍼 · 공급사별 카드 · 담기.
  *
  * 축은 «수량» 하나다. 수량이 바뀌면 밴드의 점이 움직이고, 1위 업체가 바뀌고, 합계가
- * 바뀐다. 손님이 카드에서 다른 업체를 누르면 «직접 고른 공급사» 로 담긴다 — 그 선택은
- * 장바구니 줄(`offerId`)에 실려 결제까지 간다.
+ * 바뀐다. 업체는 손님이 고르지 않는다 — 수량 기준 최저가(장바구니에서는 «업체 최소화» 도)로 정해진다.
+ * 공급사가 최소 주문 수량을 정했으면 수량은 그 아래로 내려가지 않고, 이유를 수량 칸에 적는다.
+ * 대표 오퍼 칸에는 배송비·무료배송 기준·납품까지 N영업일을 값이 있는 것만 나란히 둔다(`offer-facts.ts`).
  *
  * 오퍼가 하나뿐이거나(한 곳) 아직 안 내려오면 밴드·카드 없이 예전처럼 단가 한 줄이다.
  */
@@ -58,15 +69,16 @@ export default function ProductPurchase({
   restricted,
   canChooseSupplier,
 }: ProductPurchaseProps) {
-  const [quantity, setQuantity] = useState(1);
-  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
-  const { cartItems, addToCart, updateQuantity, chooseOffer } = useShop();
-
   const offers = product.offers ?? [];
+  // 공급사가 정한 최소 주문 수량(없으면 1). 수량 칸·슬라이더의 하한이고, 처음 수량이다.
+  const minimum = orderMinimum(offers);
+  const [quantity, setQuantity] = useState(minimum);
+  const { cartItems, addToCart, updateQuantity } = useShop();
+
   const benchmark = product.benchmark ?? null;
   const auto = bestOffer(offers, quantity);
-  const picked = canChooseSupplier ? findOffer(offers, selectedOfferId) : null;
-  const chosen = picked ?? auto;
+  // 담기는 업체 — 수량 기준 최저가 하나뿐이다(손님이 고르는 업체는 없다).
+  const chosen = auto;
   // 고객에게 보이는 단가는 부가세 포함가다(`customerUnitPriceAt`). 낙찰가 중앙값(공급가액)도 같은 축으로 올려 견준다.
   const priceOf = (offer: (typeof offers)[number]) => customerUnitPriceAt(offer, quantity, product);
   const unitPrice = chosen ? priceOf(chosen) : productCustomerPrice(product);
@@ -78,23 +90,36 @@ export default function ProductPurchase({
   const hint = nextThresholdHint(offers, quantity);
 
   const isInCart = cartItems.some(item => item.product.id === product.id);
+  const inCartLine = cartItems.find(item => item.product.id === product.id) ?? null;
   const brandLabel = [...new Set([product.brand, product.manufacturer].filter(Boolean))].join(" · ");
   const showBand = !restricted && (offers.length >= 2 || Boolean(benchmark));
 
+  const facts = chosen && !restricted ? offerFacts(chosen) : [];
+  const shipping = chosen && !restricted ? shippingNote(chosen) : null;
+  const showTrustNote = !restricted && offers.some(offer => offer.trustScore !== null);
+  const minimumText = minimumReason(minimum);
+
+  /*
+   * 이미 담긴 상품이면 «더 담기» 와 «수량 바꾸기» 를 나눠 묻는다(문제 25). 예전에는 단추 하나가
+   * «담김 · 수량 N개로 변경» 이라, 더 담으려던 손님의 수량이 말없이 N개로 덮였다.
+   * 어느 쪽이든 아래 알림으로 결과를 말한다.
+   */
+  const toCart = { label: "장바구니 보기", href: "/shop/cart" };
+
   const handleAddToCart = () => {
-    const offerId = picked ? picked.offerId : null;
-    if (isInCart) {
-      updateQuantity(product.id, quantity);
-      chooseOffer(product.id, offerId);
-    } else {
-      addToCart(product, quantity, offerId);
-    }
+    // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine).
+    const total = (inCartLine?.quantity ?? 0) + quantity;
+    addToCart(product, quantity);
+    showToast(addedMessage(product.name, quantity, total), toCart);
   };
 
-  // null 이면 자동 선정(수량 기준 최저가)으로 되돌린다.
-  const selectOffer = canChooseSupplier
-    ? (offerId: string | null) => setSelectedOfferId(offerId)
-    : undefined;
+  const handleSetQuantity = () => {
+    updateQuantity(product.id, quantity);
+    showToast(quantitySetMessage(product.name, quantity), toCart);
+  };
+
+  // 담긴 수량 그대로면 «바꾸기» 할 것이 없다.
+  const sameAsCart = inCartLine !== null && inCartLine.quantity === quantity;
 
   return (
     <div className="mt-6">
@@ -119,8 +144,7 @@ export default function ProductPurchase({
               quantity={quantity}
               benchmark={benchmark}
               bestOfferId={auto?.offerId ?? null}
-              selectedOfferId={picked?.offerId ?? null}
-              onSelect={selectOffer}
+              selectedOfferId={null}
               product={product}
             />
           </div>
@@ -151,16 +175,28 @@ export default function ProductPurchase({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="text-sm font-semibold text-text">주문 수량</span>
-            <p className="mt-0.5 text-xs text-muted">{hint ?? "최소 주문 수량 1개"}</p>
+            {minimumText ? (
+              <>
+                <p className="mt-0.5 text-xs leading-5 break-keep text-muted-strong">{minimumText}</p>
+                {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+              </>
+            ) : (
+              <p className="mt-0.5 text-xs text-muted">{hint ?? "최소 주문 수량 1개"}</p>
+            )}
           </div>
-          <QuantityStepper value={quantity} onChange={setQuantity} label={`${product.name} 주문 수량`} />
+          <QuantityStepper
+            value={quantity}
+            onChange={setQuantity}
+            min={minimum}
+            label={`${product.name} 주문 수량`}
+          />
         </div>
         {offers.some(offer => offer.tiers.length > 0) && (
           <input
             type="range"
-            min={1}
-            max={SLIDER_MAX}
-            value={Math.min(quantity, SLIDER_MAX)}
+            min={minimum}
+            max={Math.max(SLIDER_MAX, minimum)}
+            value={Math.min(quantity, Math.max(SLIDER_MAX, minimum))}
             onChange={event => setQuantity(Number(event.target.value))}
             aria-label="주문 수량 슬라이더"
             className="accent-primary mt-3 w-full"
@@ -175,11 +211,9 @@ export default function ProductPurchase({
             <p className="text-primary text-xs font-semibold">
               {restricted || !chosen
                 ? TENANT.priceLabel
-                : picked
-                  ? "직접 고른 공급사"
-                  : canChooseSupplier
-                    ? "자동 선정 공급사"
-                    : "최저가 공급사 · 씨마켓 구매대행"}
+                : canChooseSupplier
+                  ? "최저가 공급사"
+                  : "최저가 공급사 · 씨마켓 구매대행"}
             </p>
             {restricted && (
               <p className="text-muted mt-1 text-xs leading-5">
@@ -192,7 +226,7 @@ export default function ProductPurchase({
                   {supplierLabel(chosen)}
                   {chosen.trustScore !== null && (
                     <span className="bg-highlight-soft text-highlight-strong rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                      신뢰 {chosen.trustScore}
+                      {trustScoreText(chosen.trustScore)}
                     </span>
                   )}
                   {canChooseSupplier && (
@@ -213,13 +247,7 @@ export default function ProductPurchase({
                       )}
                     </li>
                   )}
-                  {(chosen.leadDays !== null || chosen.recentAwards !== null) && (
-                    <li>
-                      {chosen.leadDays !== null && `리드타임 ${chosen.leadDays}일`}
-                      {chosen.leadDays !== null && chosen.recentAwards !== null && " · "}
-                      {chosen.recentAwards !== null && `최근 6개월 공고 낙찰 ${chosen.recentAwards}건`}
-                    </li>
-                  )}
+                  {chosen.recentAwards !== null && <li>최근 6개월 공고 낙찰 {chosen.recentAwards}건</li>}
                   {trendDirection(chosen.trend) && (
                     <li>
                       6개월간 단가{" "}
@@ -247,6 +275,24 @@ export default function ProductPurchase({
             </p>
           </div>
         </div>
+
+        {/* 배송·납품 — 이 업체가 정한 값만 나란히(없는 값은 칸째 뺀다). 장바구니 배송비 계산과 같은 값이다 */}
+        {facts.length > 0 && (
+          <dl className="mt-4 flex flex-wrap gap-2">
+            {facts.map(fact => (
+              <div key={fact.key} className="min-w-[7.5rem] flex-1 rounded-lg bg-white px-3 py-2.5">
+                <dt className="text-xs text-muted">{fact.label}</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-text tabular-nums">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {(shipping || showTrustNote) && (
+          <div className="mt-3 space-y-1 text-xs leading-5 break-keep text-muted-strong">
+            {shipping && <p>{shipping}</p>}
+            {showTrustNote && <p>{TRUST_SCORE_NOTE}</p>}
+          </div>
+        )}
       </div>
 
       {/* ── 공급사별 카드 ── */}
@@ -256,34 +302,54 @@ export default function ProductPurchase({
             offers={offers}
             quantity={quantity}
             bestOfferId={auto?.offerId ?? null}
-            selectedOfferId={picked?.offerId ?? null}
-            onSelect={selectOffer}
+            institution={canChooseSupplier}
             product={product}
           />
           <p className="text-muted mt-2 text-[11px] leading-relaxed">
             {offers.some(offer => offer.trend.length >= 2) && "추이는 공급사가 몰에 등록한 단가의 월별 변동입니다. "}
             {canChooseSupplier
-              ? "업체를 고르지 않으면 수량 기준 최저가로 담기고, 세모 자동매칭과 같은 업체가 잡힙니다."
+              ? "판매 업체는 수량 기준 최저가로 정해집니다 — 세모 자동매칭과 같은 업체입니다. 업체 수를 줄이려면 장바구니에서 «업체 최소화» 를 고르세요."
               : "이 계정의 주문은 업체를 고르지 않습니다 — 수량 기준 최저가 공급사로 씨마켓이 대신 구매합니다."}
           </p>
         </div>
       )}
 
       {/* ── 실행 ── */}
-      <button
-        type="button"
-        onClick={handleAddToCart}
-        className={`mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
-          isInCart ? "bg-highlight-soft text-highlight-strong" : "bg-primary text-white hover:bg-primary-dark"
-        }`}
-      >
-        {isInCart ? <Check size={18} strokeWidth={1.5} /> : <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" />}
-        {isInCart
-          ? `장바구니에 담김 · 수량 ${quantity}개로 변경`
-          : chosen && picked
-            ? "직접 고른 공급사로 장바구니 담기"
-            : "장바구니 담기"}
-      </button>
+      {isInCart && inCartLine ? (
+        <div className="mt-5">
+          <p className="text-muted-strong flex items-center gap-1.5 text-sm">
+            <Check size={16} strokeWidth={2} className="text-highlight-strong shrink-0" aria-hidden="true" />
+            장바구니에 이미 {inCartLine.quantity}개 담겨 있습니다.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="bg-primary hover:bg-primary-dark flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white transition-colors"
+            >
+              <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
+              {quantity}개 더 담기
+            </button>
+            <button
+              type="button"
+              onClick={handleSetQuantity}
+              disabled={sameAsCart}
+              className="text-text hover:bg-bg flex h-14 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-sm font-semibold transition-colors disabled:cursor-default disabled:text-muted disabled:hover:bg-white"
+            >
+              {sameAsCart ? "담긴 수량과 같습니다" : `수량을 ${quantity}개로 바꾸기`}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          className="bg-primary hover:bg-primary-dark mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors"
+        >
+          <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
+          장바구니 담기
+        </button>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <PriceWatchButton productId={product.id} currentPrice={autoPrice} />
@@ -292,7 +358,9 @@ export default function ProductPurchase({
           className="text-text hover:bg-bg flex h-12 items-center gap-2 rounded-control border border-border bg-white px-4 text-sm font-semibold transition-colors"
         >
           <Repeat size={16} strokeWidth={1.8} />
-          정기배송으로
+          {/* 정기구독은 이 상품 하나가 아니라 몰 홈의 정기구독 칸에서 신청한다 — 가는 곳을 함께 적는다 */}
+          정기구독 보기
+          <span className="text-muted text-xs font-normal">몰 홈으로</span>
         </Link>
       </div>
 
@@ -320,16 +388,18 @@ export default function ProductPurchase({
 
       {/* ── 입찰로 탈출하는 문 ── */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 py-3">
-        <p className="text-muted text-xs leading-5">
+        <p className="text-muted text-sm leading-5">
           더 낮은 가격을 받고 싶다면 같은 품목을 씨마켓 공고로 올릴 수 있습니다.
         </p>
+        {/* 공고 등록 화면으로 바로 가는 주소가 아직 없어 씨마켓 홈페이지로 연다 — 글도 그렇게 적는다(tenant.ts) */}
         <a
           href={TENANT.bidRegisterUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+          className="text-primary inline-flex min-h-11 items-center gap-1 text-sm font-semibold hover:underline"
         >
-          공고 올리기 <ExternalLink size={12} />
+          씨마켓 홈페이지에서 공고 올리기 <ExternalLink aria-hidden="true" size={14} />
+          <span className="sr-only">(새 창)</span>
         </a>
       </div>
     </div>

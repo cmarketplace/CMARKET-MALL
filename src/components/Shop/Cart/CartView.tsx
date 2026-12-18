@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Info, X } from "lucide-react";
 
 import { syncPrices } from "@/lib/cart";
 
@@ -14,6 +15,8 @@ import type { Product } from "@/components/Shop/product.data";
 import { useShop } from "@/app/providers/ShopProvider";
 import { useCartCombination } from "@/components/Shop/Cart/useCartCombination";
 import type { CustomerType } from "@/lib/order-types";
+import { cartSyncChangeText, describeCartSync, removedMessage, restoreCartLines, type CartSyncChange } from "@/lib/cart-feedback";
+import { showToast } from "@/lib/shop-toast";
 
 interface CartViewProps {
   /** 장바구니 하단 추천 상품. 피드를 못 불러오면 빈 배열이 오고 캐러셀은 렌더되지 않는다. */
@@ -22,7 +25,7 @@ interface CartViewProps {
   isStub: boolean;
   /**
    * 발주기관 / 공급기업(공급사·직원). 서버가 세션 역할로 정한다. 공급기업은 업체 조합을 고르지 않는다 —
-   * 공급사 실명이 보이는 직원(보기 FULL)이어도 조합 카드·직접 고르기 없이 최저가로 계산한다.
+   * 공급사 실명이 보이는 직원(보기 FULL)이어도 조합 카드 없이 최저가로 계산한다.
    */
   customerType: CustomerType;
 }
@@ -43,14 +46,32 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
     setAllSelected,
   } = useCartCombination({ lowestOnly: isCompany });
 
+  // 되돌리기(다시 담기)와 «맞추면서 바뀐 것» 안내
+  const { addToCart } = useShop();
+  const [syncChanges, setSyncChanges] = useState<CartSyncChange[]>([]);
+
   /*
    * 담아 둔 값은 «담던 순간» 의 사본이다. 며칠 전에 담은 줄이 그대로 남아 있으면
    * 합계가 지금 값과 다르므로, 이 화면이 열릴 때 한 번 최신값으로 맞춘다.
    * **공급사별 값도 이때 붙는다** — 목록에서 담은 상품은 오퍼가 비어 있어 조합을 계산할 수 없다.
    */
   useEffect(() => {
-    void syncPrices();
+    void syncPrices().then(diff => {
+      // 맞추면서 줄을 빼거나 값을 바꿨으면 말한다 — 말없이 바뀌면 손님은 담은 게 사라졌다고 읽는다.
+      if (diff) setSyncChanges(describeCartSync(diff.before, diff.after));
+    });
   }, []);
+
+  // 줄 빼기(«−»·×·선택삭제)는 «되돌리기» 와 함께 — 실수로 뺀 줄을 다시 찾아 담지 않게(문제 36).
+  const removeWithUndo = (productIds: string[]) => {
+    const removed = cartItems.filter(item => productIds.includes(item.product.id));
+    if (removed.length === 0) return;
+    removed.forEach(item => removeFromCart(item.product.id));
+    showToast(removedMessage(removed), {
+      label: "되돌리기",
+      onClick: () => restoreCartLines(removed, { addToCart, removeFromCart }),
+    });
+  };
 
   const isEmpty = cartItems.length === 0;
   const allSelected = !isEmpty && selected.length === cartItems.length;
@@ -72,7 +93,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
             {!isEmpty && (
               <p className="text-muted mt-2 text-sm">
                 {hasChoices
-                  ? "업체는 자동으로 조합됩니다. 마음에 안 들면 «직접 고르기» 로 품목마다 지정하세요."
+                  ? "판매 업체는 따로 고르지 않습니다. 품목마다 가장 싼 곳(최저가 조합) 또는 한 업체(업체 최소화)로 정해집니다."
                   : isCompany && !anonymous
                     ? "업체는 수량 기준 최저가로 자동 배정됩니다(씨마켓 구매대행). 주문은 씨마켓 안전결제로 진행됩니다."
                     : "세모네모 판매가로 담겼습니다. 주문은 씨마켓 안전결제로 진행됩니다."}
@@ -85,6 +106,30 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
             </span>
           )}
         </div>
+
+        {syncChanges.length > 0 && (
+          <div role="status" className="bg-blue-tint mt-6 flex items-start gap-3 rounded-xl px-4 py-3.5 text-sm sm:px-5">
+            <Info size={18} strokeWidth={1.8} className="text-primary mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-text font-semibold">장바구니를 지금 판매 정보로 맞췄습니다</p>
+              <ul className="text-muted-strong mt-1 space-y-1 leading-6">
+                {syncChanges.map(change => (
+                  <li key={`${change.kind}:${change.id}`}>
+                    <strong className="text-text font-semibold">{change.name}</strong> — {cartSyncChangeText(change)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncChanges([])}
+              aria-label="안내 닫기"
+              className="text-muted hover:text-text -mt-2 -mr-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
+            >
+              <X size={16} strokeWidth={2} />
+            </button>
+          </div>
+        )}
 
         {isEmpty ? (
           <div className="mt-8">
@@ -114,7 +159,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
 
                 <button
                   type="button"
-                  onClick={() => selected.forEach(item => removeFromCart(item.product.id))}
+                  onClick={() => removeWithUndo(selected.map(item => item.product.id))}
                   disabled={selected.length === 0}
                   className="text-muted hover:text-text flex min-h-11 cursor-pointer items-center text-sm transition-colors disabled:cursor-default disabled:opacity-40"
                 >
@@ -133,7 +178,12 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                 if (!line) return null;
                 return (
                   <div key={item.product.id} className={isSelected ? undefined : "opacity-55"}>
-                    <CartItem line={line} mode={plan.mode} selected={isSelected} onToggleSelect={toggleSelect} />
+                    <CartItem
+                      line={line}
+                      selected={isSelected}
+                      onToggleSelect={toggleSelect}
+                      onRemove={productId => removeWithUndo([productId])}
+                    />
                   </div>
                 );
               })}
@@ -149,9 +199,11 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
           </div>
         )}
 
+        {/* 담은 상품과 같은 분류를 앞에 — 장바구니는 브라우저에 있어, 받아 둔 추천 후보 안에서 차례만 바꾼다 */}
         <RecommendedCarousel
           products={products}
           excludeIds={cartItems.map(item => item.product.id)}
+          relatedTo={cartItems.map(item => item.product)}
           className="mt-auto pt-14"
         />
       </div>

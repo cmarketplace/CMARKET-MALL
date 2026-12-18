@@ -32,7 +32,7 @@ const CONFIDENT = 0.6
  * 부풀리지도, 감추지도 않는다. 후보가 없는 줄은 «구해드림» 으로 보낸다.
  */
 export default function SavingsCalculator() {
-  const { addToCart } = useShop()
+  const { addToCart, openRounds } = useShop()
   const [raw, setRaw] = useState('')
   const [results, setResults] = useState<Result[] | null>(null)
   const [skipped, setSkipped] = useState(0)
@@ -268,9 +268,12 @@ export default function SavingsCalculator() {
                 장바구니 보기
               </Link>
             )}
-            <Link href="/shop/annual" className="text-muted-strong hover:text-primary ml-auto text-sm font-semibold">
-              매달 사는 품목이면 연간 단가계약으로 →
-            </Link>
+            {/* 신청을 받는 연간 단가계약이 있을 때만 — 없으면 빈 화면으로 보내지 않는다 */}
+            {openRounds.annual && (
+              <Link href="/shop/annual" className="text-muted-strong hover:text-primary ml-auto text-sm font-semibold">
+                매달 사는 품목이면 연간 단가계약으로 →
+              </Link>
+            )}
           </div>
         </>
       )}

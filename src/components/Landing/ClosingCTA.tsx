@@ -1,5 +1,18 @@
-import Link from 'next/link'
-import { RevealCard, RevealSection, RevealTitle } from './SectionReveal'
+import Link from "next/link";
+
+import { TENANT } from "@/config/tenant";
+
+import {
+  landingButtonClass,
+  SECTION_TITLE_CLASS,
+  SECTION_TITLE_STYLE,
+} from "./SectionHeading";
+import {
+  RevealCard,
+  RevealLines,
+  RevealSection,
+  RevealTitle,
+} from "./SectionReveal";
 
 /**
  * 마지막 문 — 디자인 시스템 §6① 「마지막 페이지 하단 그라데이션 워시」.
@@ -9,36 +22,39 @@ import { RevealCard, RevealSection, RevealTitle } from './SectionReveal'
  */
 export default function ClosingCTA() {
   return (
-    <RevealSection className="relative overflow-hidden bg-white py-16 sm:py-20">
+    <RevealSection
+      id="start"
+      className="relative overflow-hidden bg-white py-24 sm:py-36"
+    >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[radial-gradient(70%_100%_at_50%_100%,var(--color-blue-tint-2)_0%,var(--color-blue-tint)_50%,transparent_100%)]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[radial-gradient(70%_100%_at_50%_100%,transparent_0%,transparent_100%)]"
       />
 
       <div className="container-content relative z-[2] px-5 text-center sm:px-10">
         <RevealTitle>
-          <h2 className="text-text text-[28px] leading-[1.32] font-semibold sm:text-[38px] lg:text-[40px]">
-            필요한 상품을
-            <br />
-            <span className="keyword-gradient-glow">C-Market Mall</span>에서 바로 찾아보세요
+          <h2 className={SECTION_TITLE_CLASS} style={SECTION_TITLE_STYLE}>
+            <RevealLines>
+              <>
+                오늘 살 물건,
+                <br />
+                <span className="keyword-gradient-glow">{TENANT.shopName}</span>
+                에서 비교해 보세요
+              </>
+            </RevealLines>
           </h2>
         </RevealTitle>
 
         <RevealCard>
-          {/* 「가입 없이 열립니다」 같은 문장은 쓰지 않는다 — 지금은 맞지만 씨마켓 SSO 가
-            * 붙는 순간 거짓이 되고, 랜딩은 그때 아무도 다시 안 읽는다. */}
-          <p className="text-muted mt-6 text-[15px] leading-[1.8] sm:text-base">
-            승인된 상품을 둘러보고 필요한 품목을 담아보세요.
+          <p className="text-muted mt-6 text-base leading-[1.8] sm:text-lg">
+            {TENANT.orgName} 아이디로 로그인하면 바로 둘러볼 수 있습니다.
           </p>
 
-          <Link
-            href="/shop/products"
-            className="bg-violet hover:bg-violet-strong mt-9 inline-flex h-13 items-center rounded-control px-8 text-sm font-semibold text-white transition-colors"
-          >
+          <Link href="/shop/products" className={`${landingButtonClass} mt-9`}>
             상품 보러 가기
           </Link>
         </RevealCard>
       </div>
     </RevealSection>
-  )
+  );
 }

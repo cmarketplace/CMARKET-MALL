@@ -34,7 +34,7 @@ export default function RecommendedProducts({
                 alt={product.name}
                 fill
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 20vw, 16.66vw"
-                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
               />
             </div>
 

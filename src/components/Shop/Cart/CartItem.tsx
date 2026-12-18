@@ -4,17 +4,19 @@ import Image from "next/image";
 import { X } from "lucide-react";
 
 import { useShop } from "@/app/providers/ShopProvider";
-import type { AssignedLine, CombinationMode } from "@/lib/cart-combination";
+import type { AssignedLine } from "@/lib/cart-combination";
 import { readAtLabel } from "@/lib/link-items-types";
 import { customerPriceNote } from "@/lib/cart-amounts";
-import { customerUnitPriceAt, effectiveOffers, rankOffers, supplierLabel } from "@/lib/offer-pricing";
+import { orderMinimum } from "@/lib/offer-facts";
+import { effectiveOffers, supplierLabel } from "@/lib/offer-pricing";
 import QuantityStepper from "../QuantityStepper";
 
 interface CartItemProps {
   line: AssignedLine;
-  mode: CombinationMode;
   selected: boolean;
   onToggleSelect: (productId: string) => void;
+  /** 줄 빼기(«−»·×). 장바구니 화면은 «되돌리기» 알림과 함께 뺀다. 없으면 그냥 뺀다. */
+  onRemove?: (productId: string) => void;
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -22,23 +24,29 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 /**
  * 장바구니 한 줄 — 상품 · 수량 · **업체** · 금액.
  *
- * 업체 칸은 조합 방식이 정한다. «직접 고르기» 에서만 셀렉트가 되고, 나머지 모드에서는
- * 조합이 잡은 업체가 칩으로 보인다. 최저가가 아닌 업체로 잡혔으면 «최저 대비 +N원» 을
+ * 업체 칸은 조합 방식(최저가 조합 / 업체 최소화)이 정하고 칩으로만 보인다 — 손님이 줄마다 업체를
+ * 고르지 않는다(판매 업체는 이미 정해짐). 최저가가 아닌 업체로 잡혔으면 «최저 대비 +N원» 을
  * 같이 보여 준다 — 업체 최소화가 무엇을 대가로 치르는지 줄 단위로 보인다.
+ *
+ * 공급사가 최소 주문 수량을 정했으면 수량은 그 아래로 내려가지 않는다(상세와 같은 `orderMinimum`).
+ * 그 값이 생기기 전에 담긴 줄은 이유와 «N개로 맞추기» 를 보인다 — 말없이 수량을 바꾸지 않는다.
  */
-export default function CartItem({ line, mode, selected, onToggleSelect }: CartItemProps) {
-  const { updateQuantity, removeFromCart, chooseOffer } = useShop();
+export default function CartItem({ line, selected, onToggleSelect, onRemove }: CartItemProps) {
+  const { updateQuantity, removeFromCart } = useShop();
   // 고객에게는 부가세 포함 단가와 «단가 × 수량» 을 보인다. 공급가액·부가세·합계는 요약(`CartSummary`)이 정한다.
   const { product, quantity, offer, customerUnitPrice, cheapestCustomerUnitPrice } = line;
 
   const extra = (customerUnitPrice - cheapestCustomerUnitPrice) * quantity;
-  const offers = rankOffers(effectiveOffers(product), quantity);
+  const offers = effectiveOffers(product);
+  const minimum = orderMinimum(offers);
+  const belowMinimum = quantity < minimum;
   const metaLine = [
     product.tag,
     product.codeLabel && product.code ? `${product.codeLabel} ${product.code}` : product.code,
   ]
     .filter(Boolean)
     .join(" · ");
+  const remove = () => (onRemove ?? removeFromCart)(product.id);
 
   return (
     <article className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-2xl bg-light-soft px-5 py-4 sm:grid-cols-[auto_auto_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] sm:px-6">
@@ -51,14 +59,14 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
       />
 
       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white">
-        <Image src={product.img} alt={product.name} fill sizes="56px" className="object-cover" />
+        <Image src={product.img} alt={product.name} fill sizes="56px" className="object-contain" />
       </div>
 
       <div className="min-w-0">
         <h3 className="text-text truncate text-sm font-semibold sm:text-[15px]">{product.name}</h3>
         {metaLine && <p className="text-muted mt-0.5 truncate text-xs">{metaLine}</p>}
         {offer.link && (
-          <p className="text-muted mt-0.5 truncate text-[11px]">
+          <p className="text-muted mt-0.5 break-words text-sm">
             {offer.link.shopName} {won(offer.link.linkPrice)}원
             {offer.link.readAt
               ? ` (${offer.link.priceMethod === "pasted" ? "붙여 넣은 페이지 " : ""}${readAtLabel(offer.link.readAt)} 기준)`
@@ -68,22 +76,9 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
         )}
       </div>
 
-      {/* 업체 — 모드에 따라 셀렉트 또는 칩 */}
+      {/* 업체 — 조합 방식이 잡은 곳 */}
       <div className="col-span-3 min-w-0 sm:col-span-1">
-        {mode === "manual" && offers.length > 1 ? (
-          <select
-            value={offer.offerId}
-            onChange={event => chooseOffer(product.id, event.target.value)}
-            aria-label={`${product.name} 공급사`}
-            className="text-text w-full rounded-lg border border-border bg-white px-2.5 py-2 text-xs"
-          >
-            {offers.map(candidate => (
-              <option key={candidate.offerId} value={candidate.offerId}>
-                {supplierLabel(candidate)} · {won(customerUnitPriceAt(candidate, quantity, product))}원
-              </option>
-            ))}
-          </select>
-        ) : offers.length <= 1 && !offer.supplierName ? (
+        {offers.length <= 1 && !offer.supplierName ? (
           <span className="text-muted text-xs">{offer.link ? "씨마켓 구매대행" : "세모네모 판매가"}</span>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -91,7 +86,7 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
               <span aria-hidden="true" className="bg-primary h-1.5 w-1.5 rounded-full" />
               {supplierLabel(offer)}
             </span>
-            {extra > 0 && <span className="text-muted text-[11px]">최저 대비 +{won(extra)}원</span>}
+            {extra > 0 && <span className="text-muted text-sm">최저 대비 +{won(extra)}원</span>}
           </div>
         )}
       </div>
@@ -100,27 +95,46 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
         <QuantityStepper
           size="sm"
           value={quantity}
+          min={minimum}
           onChange={next => updateQuantity(product.id, next)}
-          onDecrementAtMin={() => removeFromCart(product.id)}
+          onDecrementAtMin={remove}
           label={`${product.name} 수량`}
         />
       </div>
 
       <div className="text-right sm:w-28">
         <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
-        <span className="text-muted text-[11px]">
+        <span className="text-muted text-sm">
           {won(customerUnitPrice)}원 × {quantity} · {customerPriceNote(line.taxFree)}
         </span>
       </div>
 
       <button
         type="button"
-        onClick={() => removeFromCart(product.id)}
+        onClick={remove}
         className="text-muted hover:text-text relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-full transition-colors before:absolute before:-inset-1.5 before:content-['']"
         aria-label={`${product.name} 삭제`}
       >
         <X size={16} strokeWidth={2} />
       </button>
+
+      {minimum > 1 &&
+        (belowMinimum ? (
+          <p className="col-span-full flex flex-wrap items-center gap-x-3 rounded-lg bg-[#FDECEC] px-3 py-1 text-sm leading-5 break-keep text-[#B3261E]">
+            <span className="py-2">
+              공급사가 정한 최소 주문 수량은 {won(minimum)}개입니다. 수량을 {won(minimum)}개 이상으로 맞춰 주세요.
+            </span>
+            <button
+              type="button"
+              onClick={() => updateQuantity(product.id, minimum)}
+              className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2"
+            >
+              {won(minimum)}개로 맞추기
+            </button>
+          </p>
+        ) : (
+          <p className="text-muted col-span-full text-xs leading-5">공급사 최소 주문 수량 {won(minimum)}개</p>
+        ))}
     </article>
   );
 }

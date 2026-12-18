@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 
 import ShopNav from '@/components/Shop/ShopNav'
 import CancelOrderButton from '@/components/Shop/Orders/CancelOrderButton'
@@ -63,6 +64,8 @@ export default async function ShopOrdersPage() {
           </p>
           {orders.length > 0 && (
             // 인수인계용 — 담당자가 바뀌면 새 담당자는 이 목록을 몰에서 볼 수 없다.
+            // 파일 내려받기(API)라 Link 가 아니다. 주문 상세(/shop/orders/[orderNo])가 생긴 뒤로 규칙이 이 주소를 화면으로 잘못 읽는다.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a
               href="/api/shop/orders/export"
               className="text-primary bg-blue-tint-2 hover:bg-accent mt-3 inline-flex items-center rounded-control px-3.5 py-2 text-xs font-semibold transition-colors"
@@ -94,6 +97,7 @@ export default async function ShopOrdersPage() {
                 const isCanceled = order.status === 'CANCELED'
                 const hint = ORDER_STATUS_HINT[order.status]
                 const prepaid = isPrepaid(order.paymentMethod)
+                const detailHref = `/shop/orders/${encodeURIComponent(order.orderNo)}`
                 const meta = [
                   formatOrderedAt(order.createdAt),
                   ORDER_ROUTE_LABEL[order.route],
@@ -108,12 +112,12 @@ export default async function ShopOrdersPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <Link
-                          href={`/shop/order-complete?orderNo=${encodeURIComponent(order.orderNo)}`}
+                          href={detailHref}
                           className="text-text font-mono text-base font-semibold hover:underline"
                         >
                           {order.orderNo}
                         </Link>
-                        <p className="text-muted mt-0.5 text-xs">{meta.join(' · ')}</p>
+                        <p className="text-muted mt-0.5 text-sm">{meta.join(' · ')}</p>
                       </div>
 
                       <span
@@ -127,13 +131,22 @@ export default async function ShopOrdersPage() {
                       </span>
                     </div>
 
-                    {/* 품목 요약 — 첫 품목 + N건. 전체는 영수증에서 본다 */}
-                    <p className="text-text mt-3 truncate text-sm">
-                      {order.items[0]?.name}
-                      {order.items.length > 1 && (
-                        <span className="text-muted"> 외 {order.items.length - 1}건</span>
-                      )}
-                    </p>
+                    {/* 품목 요약 — 첫 품목 + N건. 전체·진행 단계는 «주문 상세» 에서 본다 */}
+                    <Link
+                      href={detailHref}
+                      className="group mt-2 flex min-h-11 items-center justify-between gap-3 text-sm"
+                    >
+                      <span className="text-text min-w-0 truncate group-hover:underline">
+                        {order.items[0]?.name}
+                        {order.items.length > 1 && (
+                          <span className="text-muted"> 외 {order.items.length - 1}건</span>
+                        )}
+                      </span>
+                      <span className="text-primary inline-flex shrink-0 items-center font-semibold">
+                        주문 상세
+                        <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+                      </span>
+                    </Link>
 
                     {hint && !isCanceled && (
                       <p className="text-muted mt-1 text-xs leading-5">{hint}</p>
@@ -141,14 +154,17 @@ export default async function ShopOrdersPage() {
 
                     <div className="border-bg mt-3 flex items-end justify-between border-t border-dashed pt-3">
                       <div className="text-sm">
-                        <span className="text-muted">
-                          {isCanceled ? '취소된 금액 ' : prepaid ? '결제된 금액 ' : '청구 예정 금액 '}
-                        </span>
+                        {/* 금액 이름은 «총 결제 금액» 하나 — 결제됐는지·청구 전인지는 뒤에 붙인다 */}
+                        <span className="text-muted">총 결제 금액 </span>
                         <strong
                           className={`font-semibold ${isCanceled ? 'text-muted line-through' : 'text-primary'}`}
                         >
                           {order.totalPayable.toLocaleString()}원
                         </strong>
+                        <span className="text-muted">
+                          {' · '}
+                          {isCanceled ? '취소됨' : prepaid ? '결제 완료' : '검수 뒤 청구'}
+                        </span>
                       </div>
 
                       {CANCELABLE_STATUSES.includes(order.status) && (

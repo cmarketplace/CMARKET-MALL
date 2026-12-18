@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { Cookie, Package, SprayCan, FileText, Coins, CheckCircle2, AlertCircle } from 'lucide-react'
 
@@ -123,15 +123,15 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             />
             <span className="text-muted">명</span>
           </label>
-          <p className="text-muted mt-2 text-xs">
+          <p className="text-muted mt-2 text-sm">
             {minPeople}~{maxPeople}명 · 세모 승인 오퍼의 지금 단가 기준 예상 금액
           </p>
 
           {loggedIn && pointBalance !== null && (
             <p className="bg-white/80 text-text mt-5 inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm">
               <Coins size={16} className="text-primary" strokeWidth={1.7} />
-              씨마켓 포인트 <strong className="font-semibold tabular-nums">{won(pointBalance)}원</strong>
-              <span className="text-muted text-xs">· 결제는 여기서 빠집니다</span>
+              씨마켓 포인트 <strong className="font-semibold tabular-nums">{won(pointBalance)}P</strong>
+              <span className="text-muted text-sm">· 결제는 여기서 빠집니다</span>
             </p>
           )}
         </div>
@@ -153,6 +153,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`${plan.name} 주기`}>
                     {plan.frequencies.map((item, index) => {
                       const active = frequencyIndex === index
+                      // 보이는 알약(22px)은 그대로 두고 `before` 로 누르는 곳만 위아래 44px 로 넓힌다(상품 카드 찜 단추와 같은 방식).
                       return (
                         <button
                           key={item.label}
@@ -160,7 +161,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                           role="radio"
                           aria-checked={active}
                           onClick={() => setFrequency(current => ({ ...current, [plan.key]: index }))}
-                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                          className={`relative cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-[11px] before:content-[''] ${
                             active
                               ? 'border-primary bg-blue-tint-2 text-primary font-semibold'
                               : 'border-border text-muted hover:text-text'
@@ -172,13 +173,13 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                     })}
                   </div>
                   <div className="border-bg mt-auto border-t border-dashed pt-3">
-                    <p className="text-muted text-[11px]">
+                    <p className="text-muted text-sm">
                       {people}명 기준 월 예상 · 부가세 포함
                     </p>
                     {preview ? (
                       <>
                         <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(preview.monthlyPayable)}원</p>
-                        <p className="text-muted text-[11px]">
+                        <p className="text-muted text-sm">
                           1회 {won(preview.cyclePayable)}원 · {plan.frequencies[frequencyIndex]?.label}
                         </p>
                       </>
@@ -194,7 +195,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                       type="button"
                       onClick={() => setApplying(plan)}
                       disabled={!plan.available || !preview}
-                      className="bg-primary hover:bg-primary-dark h-10 cursor-pointer rounded-control text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                      className="bg-primary hover:bg-primary-dark h-11 cursor-pointer rounded-control text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       신청하기
                     </button>
@@ -213,11 +214,11 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
               <strong className="font-semibold tabular-nums">{won(total)}원</strong> · 씨마켓 안전결제라 계산서는 씨마켓 발행
             </span>
             {loggedIn ? (
-              <Link href="/shop/subscriptions" className="text-primary ml-auto text-xs font-semibold hover:underline">
+              <Link href="/shop/subscriptions" className="text-primary relative ml-auto text-xs font-semibold hover:underline before:absolute before:inset-x-0 before:-inset-y-[14px] before:content-['']">
                 내 구독 보기
               </Link>
             ) : (
-              <Link href="/login?next=/shop" className="text-primary ml-auto text-xs font-semibold hover:underline">
+              <Link href="/login?next=/shop" className="text-primary relative ml-auto text-xs font-semibold hover:underline before:absolute before:inset-x-0 before:-inset-y-[14px] before:content-['']">
                 로그인하고 신청하기
               </Link>
             )}
@@ -246,7 +247,7 @@ function SubscribeOutcome({ result }: { result: SubscribeResult }) {
   const { firstCycle, subscription } = result
   if (firstCycle.status === 'ORDERED') {
     return (
-      <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-[11px] leading-4">
+      <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-sm leading-5">
         <CheckCircle2 size={12} className="mr-1 inline-block" />
         첫 회 결제 완료 · 주문 {firstCycle.orderNo}
         {subscription.nextBillingAt && ` · 다음 결제 ${formatDate(subscription.nextBillingAt)}`}
@@ -258,7 +259,7 @@ function SubscribeOutcome({ result }: { result: SubscribeResult }) {
     )
   }
   return (
-    <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-[11px] leading-4 text-[#B3261E]">
+    <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-sm leading-5 text-[#B3261E]">
       <AlertCircle size={12} className="mr-1 inline-block" />
       {firstCycle.failureReason ?? '첫 결제에 실패했습니다.'} 구독은 남아 있고, 충전하시면 내일 아침 9시에 다시 시도합니다.{' '}
       <Link href="/shop/subscriptions" className="font-semibold underline">
@@ -332,6 +333,40 @@ function SubscribeDialog({
     }
   }
 
+  // 창을 열면 첫 칸(받는 곳)으로 초점을 옮기고, 닫히면 연 단추(«신청하기»)로 돌려준다.
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    formRef.current?.querySelector<HTMLInputElement>('input')?.focus()
+    return () => {
+      if (opener?.isConnected) opener.focus()
+    }
+  }, [])
+
+  // Esc 로 닫는다 — 결제 중에는 «닫기» 단추처럼 막는다. Tab 은 뒤 화면으로 나가지 않고 창 안을 돈다.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (!busy) onClose()
+        return
+      }
+      const form = formRef.current
+      if (event.key !== 'Tab' || !form) return
+      const items = [...form.querySelectorAll<HTMLElement>('input, button:not(:disabled), a[href]')]
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const edge = event.shiftKey ? first : last
+      if (!form.contains(document.activeElement) || document.activeElement === edge) {
+        event.preventDefault()
+        const target = event.shiftKey ? last : first
+        target.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [busy, onClose])
+
   return (
     <div
       role="dialog"
@@ -341,6 +376,7 @@ function SubscribeDialog({
       onClick={onClose}
     >
       <form
+        ref={formRef}
         onSubmit={submit}
         onClick={event => event.stopPropagation()}
         className="w-full max-w-md rounded-2xl bg-white p-6 shadow-[0_24px_64px_rgba(1,35,80,0.3)]"
@@ -399,11 +435,11 @@ function SubscribeDialog({
             <div className="mt-1 flex items-center justify-between">
               <span className="text-muted">씨마켓 포인트 잔액</span>
               <span className={`tabular-nums ${short ? 'font-semibold text-[#B3261E]' : 'text-text'}`}>
-                {won(pointBalance)}원
+                {won(pointBalance)}P
               </span>
             </div>
           )}
-          <p className="text-muted mt-2 text-xs leading-5">
+          <p className="text-muted mt-2 text-sm leading-5">
             지금 첫 회가 결제되고 주문이 섭니다. 이후는 결제일 아침 9시마다 자동이며, 내 구독에서 언제든
             일시정지·해지할 수 있습니다.
             {short && ' 잔액이 부족하면 신청은 되지만 첫 결제가 실패로 남고, 충전 후 내일 아침 다시 시도합니다.'}
@@ -421,14 +457,14 @@ function SubscribeDialog({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="text-muted hover:bg-bg h-10 cursor-pointer rounded-control px-4 text-sm font-semibold transition-colors"
+            className="text-muted hover:bg-bg h-11 cursor-pointer rounded-control px-4 text-sm font-semibold transition-colors"
           >
             닫기
           </button>
           <button
             type="submit"
             disabled={busy || !preview}
-            className="bg-primary hover:bg-primary-dark h-10 cursor-pointer rounded-control px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60"
+            className="bg-primary hover:bg-primary-dark h-11 cursor-pointer rounded-control px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60"
           >
             {busy ? '결제 중…' : '신청하고 첫 회 결제'}
           </button>
@@ -514,7 +550,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
             />
             <span className="text-muted">명</span>
           </label>
-          <p className="text-muted mt-2 text-xs">
+          <p className="text-muted mt-2 text-sm">
             {MIN_PEOPLE}~{MAX_PEOPLE}명 · 예상 금액이며 견적 확정 시 달라질 수 있습니다
           </p>
           <p className="bg-white/80 text-muted mt-4 rounded-xl px-3.5 py-2.5 text-xs leading-5">
@@ -546,7 +582,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                           role="radio"
                           aria-checked={active}
                           onClick={() => setFrequency(current => ({ ...current, [plan.key]: index }))}
-                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
+                          className={`relative cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-[11px] before:content-[''] ${
                             active
                               ? 'border-primary bg-blue-tint-2 text-primary font-semibold'
                               : 'border-border text-muted hover:text-text'
@@ -558,11 +594,11 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                     })}
                   </div>
                   <div className="border-bg mt-auto border-t border-dashed pt-3">
-                    <p className="text-muted text-[11px]">{people}명 기준 월 예상 · 부가세 포함</p>
+                    <p className="text-muted text-sm">{people}명 기준 월 예상 · 부가세 포함</p>
                     <p className="text-text mt-0.5 text-xl font-semibold tabular-nums">{won(monthly)}원</p>
                   </div>
                   {quote ? (
-                    <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-[11px] leading-4">
+                    <p className="bg-highlight-soft text-highlight-strong rounded-lg px-3 py-2 text-sm leading-5">
                       <FileText size={12} className="mr-1 inline-block" />
                       견적서 {quote.quoteNo} 발급 · 결재 후 연락 주시면 첫 배송을 잡습니다
                     </p>
@@ -571,10 +607,18 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                       type="button"
                       onClick={() => handleQuote(plan)}
                       disabled={busy === plan.key}
-                      className="text-primary hover:bg-blue-tint-2 h-10 cursor-pointer rounded-control border border-primary/40 text-sm font-semibold transition-colors disabled:opacity-60"
+                      className="text-primary hover:bg-blue-tint-2 h-11 cursor-pointer rounded-control border border-primary/40 text-sm font-semibold transition-colors disabled:opacity-60"
                     >
                       {busy === plan.key ? '발급 중…' : '구독 견적서 받기'}
                     </button>
+                  )}
+                  {quote && (
+                    <Link
+                      href={`/shop/quotes/${encodeURIComponent(quote.quoteNo)}`}
+                      className="text-primary hover:bg-blue-tint-2 flex h-11 items-center justify-center rounded-control border border-primary/40 text-sm font-semibold transition-colors"
+                    >
+                      견적서 보기 · 인쇄 ›
+                    </Link>
                   )}
                 </article>
               )
@@ -590,7 +634,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
               <strong className="font-semibold tabular-nums">{won(bundleSave)}원</strong> 절감, 계산서는 한 장
             </span>
             {!loggedIn && (
-              <Link href="/login?next=/shop" className="text-primary ml-auto text-xs font-semibold hover:underline">
+              <Link href="/login?next=/shop" className="text-primary relative ml-auto text-xs font-semibold hover:underline before:absolute before:inset-x-0 before:-inset-y-[14px] before:content-['']">
                 로그인하고 견적서 받기
               </Link>
             )}

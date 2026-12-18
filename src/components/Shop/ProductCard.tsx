@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Bookmark, Heart, ShoppingCart } from "lucide-react";
+import { Heart, ShoppingCart } from "lucide-react";
 
+import { addedMessage, removedMessage, restoreCartLines } from "@/lib/cart-feedback";
+import { showToast } from "@/lib/shop-toast";
 import { cardBadges } from "@/lib/mandatory";
 import type { Product } from "./product.data";
 import GradeBadge from "./GradeBadge";
@@ -24,7 +26,7 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { cartItems, addToCart, removeFromCart, isBookmarked, toggleBookmark, reactionsEnabled } = useShop();
+  const { cartItems, addToCart, removeFromCart, isBookmarked, toggleBookmark } = useShop();
 
   const isInCart = cartItems.some(item => item.product.id === product.id);
   const bookmarked = isBookmarked(product.id);
@@ -61,12 +63,19 @@ export default function ProductCard({ product }: ProductCardProps) {
     event.preventDefault();
     event.stopPropagation();
 
-    if (isInCart) {
+    // 담기·빼기 모두 아래 알림으로 말한다 — 아이콘 색만 바뀌면 담겼는지 몰라 한 번 더 누른다(문제 25).
+    const inCart = cartItems.find(item => item.product.id === product.id);
+    if (inCart) {
       removeFromCart(product.id);
+      showToast(removedMessage([inCart]), {
+        label: "되돌리기",
+        onClick: () => restoreCartLines([inCart], { addToCart, removeFromCart }),
+      });
       return;
     }
 
     addToCart(product);
+    showToast(addedMessage(product.name, 1, 1), { label: "장바구니 보기", href: "/shop/cart" });
   };
 
   return (
@@ -81,7 +90,8 @@ export default function ProductCard({ product }: ProductCardProps) {
           alt={product.name}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          // 사진 전체를 보인다(cover 는 가로로 긴 사진·긴 상품의 끝을 잘랐다). 남는 칸은 카드 면색이다.
+          className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
 
         {/* 상단 딤드. 흰 아이콘이 밝은 상품 사진 위에서도 보이게 한다.
@@ -95,11 +105,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         <button
           type="button"
           onClick={handleBookmarkClick}
-          aria-label={
-            reactionsEnabled
-              ? `${product.name} 찜 ${bookmarked ? "해제" : "하기"}`
-              : `${product.name} 북마크 ${bookmarked ? "해제" : "저장"}`
-          }
+          aria-label={`${product.name} 찜 ${bookmarked ? "해제" : "하기"}`}
           aria-pressed={bookmarked}
           /* 보이는 크기는 32px 그대로 두고 `before` 로 터치 영역만 44px 로 넓힌다.
            * 목록 한 화면에 이 버튼이 20개 넘게 깔리는데 32px 은 손가락으로 누르기에
@@ -107,17 +113,14 @@ export default function ProductCard({ product }: ProductCardProps) {
            * 시각 크기는 건드리지 않는다. */
           className="absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white transition-colors duration-200 before:absolute before:-inset-1.5 before:content-[''] hover:bg-white/15"
         >
-          {/* 반응 스위치가 켜지면 찜(하트·세모 저장), 꺼져 있으면 예전 북마크(브라우저 저장) 그대로 */}
-          {reactionsEnabled ? (
-            <Heart
-              size={18}
-              strokeWidth={1.8}
-              fill={bookmarked ? "currentColor" : "none"}
-              className={bookmarked ? "text-rose-500" : undefined}
-            />
-          ) : (
-            <Bookmark size={18} strokeWidth={1.8} fill={bookmarked ? "currentColor" : "none"} />
-          )}
+          {/* 이름은 «찜» 하나, 아이콘은 하트 하나. 반응 스위치는 찜을 어디에 두는지만 가른다
+            * — 켜지면 세모(내 찜·알림), 꺼져 있으면 이 브라우저. 예전에는 꺼지면 «북마크» 였다. */}
+          <Heart
+            size={18}
+            strokeWidth={1.8}
+            fill={bookmarked ? "currentColor" : "none"}
+            className={bookmarked ? "text-rose-500" : undefined}
+          />
         </button>
 
         {/* Add Cart */}
@@ -192,7 +195,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         */}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           {product.offerCount > 1 && (
-            <p className="text-[11px] font-medium text-muted">공급사 {product.offerCount}곳 중 최저가</p>
+            <p className="text-sm font-medium text-muted">공급사 {product.offerCount}곳 중 최저가</p>
           )}
           <GradeBadge grade={grade} />
         </div>

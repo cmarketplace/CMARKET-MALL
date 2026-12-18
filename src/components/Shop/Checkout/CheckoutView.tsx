@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CreditCard, FileText } from 'lucide-react'
@@ -39,10 +40,12 @@ import {
   toOrderLine,
 } from '@/lib/place-order'
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
+import { SHIP_TO_FIELDS, shipToFieldProblems, type ShipToField } from '@/lib/ship-to'
 import { useShop } from '@/app/providers/ShopProvider'
 import { syncPrices } from '@/lib/cart'
 import { refreshLinkPrices } from '@/lib/link-items-client'
 import { readAtLabel } from '@/lib/link-items-types'
+import { rememberPlacedOrder } from '@/lib/placed-orders'
 
 interface CheckoutViewProps {
   /** 로그인한 담당자 이름. 없으면 주문 버튼이 로그인 문으로 안내한다. */
@@ -206,11 +209,28 @@ export default function CheckoutView({
     (selectedCard !== null && (!selectedCard.requiresPassword || /^\d{6}$/.test(cardPassword)))
   const pointShortage = points ? Math.max(0, amounts.total - points.balance) : 0
 
+  // 배송지 — 떠난 칸, 또는 확정을 한 번 누른 뒤에는 모든 칸의 문제를 그 칸 밑에 보인다. 고치는 대로 문구가 사라진다.
+  // 규칙은 주문 API 와 같은 한 벌(`shipToFieldProblems`)이고, 화면은 연락처만 더 꼭 받는다.
+  const [shipToTouched, setShipToTouched] = useState<ReadonlySet<ShipToField>>(() => new Set())
+  const [shipToChecked, setShipToChecked] = useState(false)
+  const shipToProblems = shipToFieldProblems(shipTo, { requireTel: true })
+  const firstShipToProblem = SHIP_TO_FIELDS.find(field => shipToProblems[field])
+  const shipToShown = (field: ShipToField) =>
+    shipToChecked || shipToTouched.has(field) ? shipToProblems[field] : undefined
+  const shipToInputId = (field: ShipToField) => `ship-to-${field}`
+
   const setField = (field: keyof OrderShipTo) => (value: string) =>
     setShipTo({ ...shipTo, [field]: field === 'tel' ? value || null : value })
 
   const handleOrder = async () => {
     if (lines.length === 0 || isPlacing || !cardReady || payBlocked) return
+    // 배송지가 비었거나 틀리면 보내지 않는다 — 주문 API 가 같은 규칙으로 400 을 낼 주문이다. 모든 칸의 문구를 켜고,
+    // 그린 뒤에 첫 칸으로 초점을 옮긴다(화면 읽기 프로그램이 그 칸의 문구를 함께 읽는다).
+    if (firstShipToProblem) {
+      flushSync(() => setShipToChecked(true))
+      document.getElementById(shipToInputId(firstShipToProblem))?.focus()
+      return
+    }
     setOrderError(null)
     setNeedsLogin(false)
     setIsPlacing(true)
@@ -266,6 +286,8 @@ export default function CheckoutView({
             : null,
         shipping: result.shipping,
       })
+      // 주문이 섰다 — 완료 화면이 주문 조회에 실패해도 «접수됨» 을 말하고 이 품목만 장바구니에서 빼도록 적어 둔다.
+      rememberPlacedOrder(order.orderNo, lines.map(line => line.product.id))
       orderKeyRef.current = null
       setActiveQuote(null)
       router.push(`/shop/order-complete?orderNo=${encodeURIComponent(order.orderNo)}`)
@@ -297,6 +319,27 @@ export default function CheckoutView({
 
   const inputClass =
     'text-text placeholder:text-muted w-full rounded-xl bg-bg px-3 py-2.5 text-sm focus-visible:outline-primary focus-visible:outline-2'
+
+  /** 배송지 칸의 공통 속성 — 이름표와 잇는 id, 필수, 틀림 표시와 그 문구 연결, 떠날 때 확인. */
+  const shipToInputProps = (field: ShipToField) => {
+    const problem = shipToShown(field)
+    return {
+      id: shipToInputId(field),
+      required: true,
+      'aria-invalid': problem ? true : undefined,
+      'aria-describedby': problem ? `${shipToInputId(field)}-error` : undefined,
+      onBlur: () => setShipToTouched(current => (current.has(field) ? current : new Set(current).add(field))),
+      className: `${inputClass} mt-1.5${problem ? ' ring-1 ring-[#B3261E]' : ''}`,
+    }
+  }
+  const shipToError = (field: ShipToField) => {
+    const problem = shipToShown(field)
+    return problem ? (
+      <p id={`${shipToInputId(field)}-error`} className="mt-1 text-xs leading-5 text-[#B3261E]">
+        {problem}
+      </p>
+    ) : null
+  }
 
   if (cartItems.length === 0 || lines.length === 0) {
     return (
@@ -352,7 +395,7 @@ export default function CheckoutView({
           <h1 className="text-text text-xl font-semibold tracking-[-0.03rem]">주문 방법 선택</h1>
           {activeQuote && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${
                 quoteUsable ? 'bg-highlight-soft text-highlight-strong' : 'bg-bg text-muted'
               }`}
             >
@@ -377,15 +420,15 @@ export default function CheckoutView({
                 className="border-primary bg-blue-tint rounded-2xl border p-5"
               >
                 <p className="text-primary text-xs font-semibold">{DEAL_TYPE_LABEL.CMARKET_AGENCY}</p>
-                <h2 className="text-text mt-1 text-base font-semibold">{ORDER_ROUTE_LABEL.SAFE}로 주문합니다</h2>
-                <p className="text-muted mt-2 text-xs leading-5">
+                <h2 className="text-text mt-1 text-base font-semibold">{TENANT.orgName} 한 곳과 거래합니다</h2>
+                <p className="text-muted mt-2 text-sm leading-5">
                   {paysWithAffiliate ? '직원' : '공급기업'} 계정의 주문은 {TENANT.orgName}이 최저가 공급사에게서 사서
                   판매하는 «{DEAL_TYPE_LABEL.CMARKET_AGENCY}»입니다. 계약·세금계산서 상대는{' '}
                   {TENANT.safePaymentCounterpart} 한 곳이고, 공급사는 {TENANT.orgName}이 정합니다(업체 선택 없음). 결제는
                   카드 또는 {TENANT.orgName} 포인트 선불이며 후불은 고를 수 없습니다.
                   {paysWithAffiliate && ' 카드·포인트는 소속 회원의 것으로 결제됩니다.'}
                 </p>
-                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                   {[
                     ['계약 상대', summary.counterpart],
                     ['세금계산서', summary.invoice],
@@ -431,8 +474,8 @@ export default function CheckoutView({
                         </span>
                         <span className="text-text text-base font-semibold">{card.title}</span>
                       </span>
-                      <span className="text-muted text-xs leading-5">{card.who}</span>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                      <span className="text-muted text-sm leading-5">{card.who}</span>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                         {[
                           ['계약 상대', detail.counterpart],
                           ['세금계산서', detail.invoice],
@@ -446,7 +489,7 @@ export default function CheckoutView({
                           </div>
                         ))}
                       </dl>
-                      <span className="text-muted flex flex-wrap items-center gap-1 text-[11px]">
+                      <span className="text-muted flex flex-wrap items-center gap-1 text-sm">
                         {card.steps.map((step, index) => (
                           <span key={step} className="contents">
                             {index > 0 && <span aria-hidden="true">→</span>}
@@ -455,7 +498,7 @@ export default function CheckoutView({
                         ))}
                       </span>
                       {disabled && (
-                        <span className="text-[#B3261E] text-[11px] leading-4">
+                        <span className="text-[#B3261E] text-sm leading-5">
                           {directBlockers.some(line => !line.offer.supplierId)
                             ? '공급사 실명이 없는 품목이 있어 직접 계약할 수 없습니다.'
                             : `안전결제 전용 업체가 ${directBlockers.length}품목에 있습니다. 장바구니에서 업체를 바꾸면 열립니다.`}
@@ -472,7 +515,7 @@ export default function CheckoutView({
               <div className="mt-6 overflow-x-auto">
                 <table className="w-full min-w-[520px] text-sm">
                   <thead>
-                    <tr className="text-muted text-left text-xs">
+                    <tr className="text-muted text-left text-sm">
                       <th className="w-32 py-2 font-medium" />
                       <th className="py-2 font-medium">{ORDER_ROUTE_LABEL.SAFE}</th>
                       <th className="py-2 font-medium">{ORDER_ROUTE_LABEL.DIRECT}</th>
@@ -525,20 +568,20 @@ export default function CheckoutView({
                       }`}
                     >
                       {PAYMENT_METHOD_LABEL[method]}
-                      {method === 'TAX_INVOICE' && <span className="text-muted ml-1 text-xs">· 납품 후 30일</span>}
+                      {method === 'TAX_INVOICE' && <span className="text-muted ml-1 text-sm">· 납품 후 30일</span>}
                     </button>
                   ))}
                 </div>
 
                 {/* 결제 명의 없음 — 카드·포인트를 읽지 않고 사유만 */}
                 {payBlocked && (
-                  <p role="alert" className="mt-4 rounded-xl bg-[#FDECEC] px-4 py-3 text-xs leading-5 text-[#B3261E]">
+                  <p role="alert" className="mt-4 rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-5 text-[#B3261E]">
                     {payerBlockedMessage}
                   </p>
                 )}
 
                 {paymentMethod === 'TAX_INVOICE' && (
-                  <p className="text-muted mt-3 text-xs leading-5">
+                  <p className="text-muted mt-3 text-sm leading-5">
                     지금 결제되지 않습니다. 납품 검수 후 {TENANT.orgName}이 청구서와 세금계산서를 발행합니다.
                     {!isCompany && ` 직접 구매를 고르면 카드·포인트 결제창은 사라지고 공급사 ${n}곳의 계좌가 안내됩니다.`}
                   </p>
@@ -547,20 +590,20 @@ export default function CheckoutView({
                 {/* 카드 — 씨마켓 결제관리에 저장된 카드 중 하나 */}
                 {paymentMethod === 'CARD' && !payBlocked && (
                   <div className="mt-4" aria-label="결제 카드">
-                    <p className="text-text text-xs font-semibold">
+                    <p className="text-text text-sm font-semibold">
                       {paysWithAffiliate && '소속 회원의 '}
                       {TENANT.orgName} 결제관리에 저장된 카드
                     </p>
                     {optionsLoading && (
-                      <p className="text-muted mt-2 text-xs">저장된 카드를 불러오는 중…</p>
+                      <p className="text-muted mt-2 text-sm">저장된 카드를 불러오는 중…</p>
                     )}
                     {paymentOptions.status === 'error' && (
-                      <p role="alert" className="mt-2 rounded-xl bg-[#FDECEC] px-4 py-3 text-xs leading-5 text-[#B3261E]">
+                      <p role="alert" className="mt-2 rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-5 text-[#B3261E]">
                         {paymentOptions.message}
                       </p>
                     )}
                     {paymentOptions.status === 'ready' && cards.length === 0 && (
-                      <p className="text-muted mt-2 text-xs leading-5">
+                      <p className="text-muted mt-2 text-sm leading-5">
                         저장된 카드가 없습니다. {TENANT.orgName} 결제관리에서 카드를 등록한 뒤 다시 시도하거나, 다른
                         결제수단을 골라 주세요.
                       </p>
@@ -586,10 +629,10 @@ export default function CheckoutView({
                               <CreditCard size={16} className={active ? 'text-primary' : 'text-muted'} aria-hidden="true" />
                               <span className="min-w-0 flex-1">
                                 <span className="text-text block font-medium">{card.cardNickname}</span>
-                                <span className="text-muted block text-xs tabular-nums">{card.maskedCardNumber}</span>
+                                <span className="text-muted block text-sm tabular-nums">{card.maskedCardNumber}</span>
                               </span>
                               {card.requiresPassword && (
-                                <span className="text-muted shrink-0 text-[11px]">비밀번호 확인</span>
+                                <span className="text-muted shrink-0 text-sm">비밀번호 확인</span>
                               )}
                             </button>
                           )
@@ -598,7 +641,7 @@ export default function CheckoutView({
                     )}
                     {selectedCard?.requiresPassword && (
                       <div className="mt-3">
-                        <label htmlFor="card-password" className="text-text text-xs font-semibold">
+                        <label htmlFor="card-password" className="text-text text-sm font-semibold">
                           결제 확인 비밀번호 <span className="text-muted font-normal">(숫자 6자리 · 이 카드에 설정된 값)</span>
                         </label>
                         <input
@@ -614,7 +657,7 @@ export default function CheckoutView({
                         />
                       </div>
                     )}
-                    <p className="text-muted mt-3 text-xs leading-5">
+                    <p className="text-muted mt-3 text-sm leading-5">
                       주문 확정과 동시에 {TENANT.orgName} 결제창(빌키)으로 승인됩니다. 거절되면 주문은 남지 않습니다.
                     </p>
                   </div>
@@ -624,10 +667,10 @@ export default function CheckoutView({
                 {paymentMethod === 'POINT' && !payBlocked && (
                   <div className="mt-4" aria-label="포인트 잔액">
                     {optionsLoading && (
-                      <p className="text-muted text-xs">포인트 잔액을 불러오는 중…</p>
+                      <p className="text-muted text-sm">포인트 잔액을 불러오는 중…</p>
                     )}
                     {paymentOptions.status === 'error' && (
-                      <p role="alert" className="rounded-xl bg-[#FDECEC] px-4 py-3 text-xs leading-5 text-[#B3261E]">
+                      <p role="alert" className="rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-5 text-[#B3261E]">
                         {paymentOptions.message}
                       </p>
                     )}
@@ -643,7 +686,7 @@ export default function CheckoutView({
                         </dd>
                       </dl>
                     )}
-                    <p className="text-muted mt-3 text-xs leading-5">
+                    <p className="text-muted mt-3 text-sm leading-5">
                       보너스 → 충전 → 판매대금 순으로 차감됩니다. 취소하면 같은 순서로 돌아옵니다.
                     </p>
                   </div>
@@ -653,52 +696,85 @@ export default function CheckoutView({
             {effectiveRoute === 'DIRECT' && (
               <div className="mt-6 rounded-2xl bg-light-soft p-5">
                 <p className="text-text text-sm font-semibold">결제 · {PAYMENT_METHOD_LABEL.TAX_INVOICE}</p>
-                <p className="text-muted mt-2 text-xs leading-5">
+                <p className="text-muted mt-2 text-sm leading-5">
                   납품 검수 후 공급사 {n}곳이 각각 세금계산서를 발행하고, 계좌로 후불 결제합니다.
                   카드·포인트 결제는 {TENANT.orgName}이 받는 안전결제에서만 고를 수 있습니다.
                 </p>
               </div>
             )}
 
-            {/* ── 배송지 ── */}
-            <div className="mt-6 rounded-2xl bg-light-soft p-5">
-              <p className="text-text text-sm font-semibold">배송지</p>
-              <p className="text-muted mt-1 text-xs">마지막에 적은 주소가 미리 채워집니다.</p>
-              <div className="mt-3 space-y-2.5">
-                <input
-                  value={shipTo.name}
-                  onChange={event => setField('name')(event.target.value)}
-                  placeholder="받는 곳 (기관·부서명)"
-                  autoComplete="organization"
-                  className={inputClass}
-                />
-                <div className="flex gap-2.5">
+            {/* ── 배송지 — 칸마다 보이는 이름표, 칸을 떠나면(또는 확정을 누르면) 그 칸의 문제를 바로 밑에 ── */}
+            <section aria-labelledby="ship-to-title" className="mt-6 rounded-2xl bg-light-soft p-5">
+              <h2 id="ship-to-title" className="text-text text-sm font-semibold">
+                배송지
+              </h2>
+              <p className="text-muted mt-1 text-xs leading-5">
+                네 칸 모두 적어야 주문할 수 있습니다. 마지막에 적은 배송지가 미리 채워집니다.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor={shipToInputId('name')} className="text-text block text-xs font-semibold">
+                    받는 곳·받는 분 <span className="text-muted font-normal">(기관·부서와 받는 분 이름)</span>
+                  </label>
                   <input
-                    value={shipTo.zip}
-                    onChange={event => setField('zip')(event.target.value.replace(/\D/g, '').slice(0, 5))}
-                    placeholder="우편번호 5자리"
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    className={`${inputClass} w-36`}
+                    {...shipToInputProps('name')}
+                    value={shipTo.name}
+                    onChange={event => setField('name')(event.target.value)}
+                    placeholder="예: ○○연구소 구매팀 홍길동"
+                    maxLength={60}
+                    autoComplete="organization"
                   />
+                  {shipToError('name')}
+                </div>
+                <div>
+                  <label htmlFor={shipToInputId('tel')} className="text-text block text-xs font-semibold">
+                    연락처 <span className="text-muted font-normal">(배송 때 연락받을 번호)</span>
+                  </label>
                   <input
+                    {...shipToInputProps('tel')}
+                    type="tel"
                     value={shipTo.tel ?? ''}
                     onChange={event => setField('tel')(event.target.value)}
-                    placeholder="연락처 (선택)"
+                    placeholder="예: 010-1234-5678"
+                    maxLength={20}
                     inputMode="tel"
                     autoComplete="tel"
-                    className={inputClass}
                   />
+                  {shipToError('tel')}
                 </div>
-                <input
-                  value={shipTo.address}
-                  onChange={event => setField('address')(event.target.value)}
-                  placeholder="주소"
-                  autoComplete="street-address"
-                  className={inputClass}
-                />
               </div>
-            </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <div>
+                  <label htmlFor={shipToInputId('zip')} className="text-text block text-xs font-semibold">
+                    우편번호 <span className="text-muted font-normal">(5자리)</span>
+                  </label>
+                  <input
+                    {...shipToInputProps('zip')}
+                    value={shipTo.zip}
+                    onChange={event => setField('zip')(event.target.value.replace(/\D/g, '').slice(0, 5))}
+                    placeholder="숫자 5자리"
+                    maxLength={5}
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                  />
+                  {shipToError('zip')}
+                </div>
+                <div>
+                  <label htmlFor={shipToInputId('address')} className="text-text block text-xs font-semibold">
+                    주소 <span className="text-muted font-normal">(층·호수까지)</span>
+                  </label>
+                  <input
+                    {...shipToInputProps('address')}
+                    value={shipTo.address}
+                    onChange={event => setField('address')(event.target.value)}
+                    placeholder="도로명 주소와 상세 주소"
+                    maxLength={200}
+                    autoComplete="street-address"
+                  />
+                  {shipToError('address')}
+                </div>
+              </div>
+            </section>
           </div>
 
           {/* ── 요약 ── */}
@@ -711,10 +787,10 @@ export default function CheckoutView({
 
             <ol className="divide-bg mt-4 divide-y divide-dashed rounded-xl bg-white px-4">
               {lines.map(line => (
-                <li key={line.product.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-xs">
+                <li key={line.product.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-sm">
                   <div className="min-w-0">
                     <p className="text-text truncate font-medium">{line.product.name}</p>
-                    <p className="text-muted mt-0.5 truncate">
+                    <p className="text-muted mt-0.5 break-words">
                       {!isCompany && line.offer.supplierName ? `${line.offer.supplierName} · ` : ''}
                       {won(customerUnitOf(line))}원 × {line.quantity} · {customerPriceNote(taxFreeOf(line))}
                     </p>
@@ -747,10 +823,12 @@ export default function CheckoutView({
               ))}
             </dl>
 
+            {/* 금액 이름은 «총 결제 금액» 하나 — 언제 결제되는지는 아래 글이 말한다 */}
             <div className="border-bg mt-4 flex items-end justify-between border-t border-dashed pt-4">
-              <span className="text-text font-semibold">{prepaid ? '결제 금액' : '결제 예정'}</span>
+              <span className="text-text font-semibold">총 결제 금액</span>
               <strong className="text-primary text-2xl font-semibold tabular-nums">{won(amounts.total)}원</strong>
             </div>
+            <p className="text-muted mt-1 text-right text-xs leading-5">부가세·배송비 포함</p>
 
             {needsLogin && (
               <p className="mt-4 rounded-xl bg-highlight-soft px-4 py-3 text-sm leading-6 text-highlight-strong">
@@ -791,7 +869,7 @@ export default function CheckoutView({
               {orderButtonLabel}
             </button>
             {paymentMethod === 'CARD' && !cardReady && !isPlacing && !payBlocked && (
-              <p className="text-muted mt-2 text-center text-xs">
+              <p className="text-muted mt-2 text-center text-sm">
                 {selectedCard ? '결제 확인 비밀번호 6자리를 입력해 주세요.' : '결제할 카드를 골라 주세요.'}
               </p>
             )}
@@ -801,11 +879,32 @@ export default function CheckoutView({
             >
               장바구니로
             </Link>
-            <p className="text-muted mt-3 text-xs leading-5">
+            <p className="text-muted mt-3 text-sm leading-5">
               {prepaid
                 ? `주문 확정과 동시에 ${TENANT.orgName}에 결제됩니다. 공급사가 수락하기 전에는 취소할 수 있고, 취소하면 전액 되돌아옵니다.`
                 : '후불이므로 지금 결제되지 않습니다. 납품 검수 후 청구서가 발행됩니다.'}
             </p>
+            {/* 이용약관 제4조(몰의 주문·결제·취소·반품엔 이 약관)·제20조(개인정보)를 옮긴 말. «주문하면 약관에 동의한 것으로 본다»
+              * 는 조항은 약관에 없어 적지 않는다. 새 창으로 열어 적던 배송지가 날아가지 않게 한다. */}
+            <div className="border-bg mt-3 border-t border-dashed pt-3 text-xs leading-5">
+              <p className="text-muted">주문·결제·취소·반품에는 {TENANT.shopName} 이용약관이 적용됩니다.</p>
+              <div className="flex flex-wrap gap-x-4">
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="text-muted-strong hover:text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-2 sm:min-h-8"
+                >
+                  이용약관 보기<span className="sr-only"> 새 창으로 열기</span>
+                </Link>
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="text-muted-strong hover:text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-2 sm:min-h-8"
+                >
+                  개인정보처리방침<span className="sr-only"> 새 창으로 열기</span>
+                </Link>
+              </div>
+            </div>
           </aside>
         </div>
       </div>

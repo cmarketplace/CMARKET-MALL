@@ -48,7 +48,7 @@ export default function CancelOrderButton({ orderNo, prepaid = false }: CancelOr
   return (
     <div className="flex flex-col items-end gap-2">
       {error && (
-        <p role="alert" className="text-xs leading-5 text-[#B3261E]">
+        <p role="alert" className="text-sm leading-5 text-[#B3261E]">
           {error}
         </p>
       )}
@@ -57,7 +57,7 @@ export default function CancelOrderButton({ orderNo, prepaid = false }: CancelOr
         type="button"
         onClick={handleCancel}
         disabled={isCanceling}
-        className={`min-h-9 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
           isArmed
             ? 'bg-[#B3261E] text-white hover:bg-[#9A1F19]'
             : 'text-muted-strong bg-bg hover:bg-bg-secondary'
