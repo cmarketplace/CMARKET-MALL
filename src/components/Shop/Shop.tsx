@@ -41,8 +41,8 @@ interface ShopProps {
 const PAGE_SIZE = 120;
 const ALL = "전체";
 const OTHER = "기타";
-/** 대분류 탭 하나 — 세모 분류가 아니라 의무구매 제도로 거른다 */
-const MANDATORY = "법적 구매";
+/** 대분류 탭 하나 — 세모 분류가 아니라 의무구매 제도로 거른다. 이름은 «의무구매» 하나로 쓴다(메뉴·요청 탭과 같게) */
+const MANDATORY = "의무구매";
 
 export default function Shop({
   categories,
@@ -64,7 +64,7 @@ export default function Shop({
     [mandatory],
   );
   const hasMandatory = programChips.length > 0;
-  /** `?program=women`(또는 any) 로 열면 그 칩으로 바로 들어간다 — 메뉴 «법적 구매» 링크 */
+  /** `?program=women`(또는 any) 로 열면 그 칩으로 바로 들어간다 — 메뉴 «의무구매 상품» 링크 */
   const initialProgram = searchParams.get("program")?.trim() ?? "";
   const initialProgramLabel =
     programChips.find(program => program.code === initialProgram)?.label ?? ALL;
