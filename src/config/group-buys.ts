@@ -1,4 +1,5 @@
 import { kstToday } from '@/config/seasons'
+import { pickRound, roundState, type RoundPick, type RoundWindow } from '@/lib/open-round'
 
 /**
  * 이번 달 공동구매 — «수요를 먼저 모으고, 모인 수량으로 입찰해 최저가로 납품» 한다.
@@ -41,6 +42,8 @@ export interface GroupBuyCampaign {
   title: string
   /** 품목을 고른 근거. 화면에 그대로 나간다 */
   basis: string
+  /** 수요조사 시작(포함) YYYY-MM-DD. 비워 두면 이 파일에 올린 때부터 받는다 — 다음 회차를 미리 적을 때 쓴다. */
+  surveyOpensAt?: string
   /** 수요조사 마감(포함) YYYY-MM-DD */
   surveyClosesAt: string
   /** 공급사 입찰 기간 */
@@ -105,18 +108,33 @@ export const GROUP_BUY_CAMPAIGNS: readonly GroupBuyCampaign[] = [
   },
 ]
 
-export type GroupBuyStage = 'survey' | 'bidding' | 'closed'
+/** `upcoming` = 수요조사 시작 전, `survey` = 수요조사 중, `bidding` = 수요조사가 끝난 뒤(입찰·확정·납품). */
+export type GroupBuyStage = 'upcoming' | 'survey' | 'bidding' | 'closed'
 
-/** 지금 열려 있는(또는 가장 최근) 캠페인. 수요조사 마감이 안 지난 것 중 가장 가까운 것. */
+const surveyWindow = (campaign: GroupBuyCampaign): RoundWindow => ({
+  opensAt: campaign.surveyOpensAt,
+  closesAt: campaign.surveyClosesAt,
+})
+
+/**
+ * 오늘 수요조사를 받는 캠페인(`open`)과, 없을 때 화면에 적을 지난 회차(`last`)·다음 회차(`next`).
+ * 판단은 `src/lib/open-round.ts` 가 한다.
+ */
+export function groupBuyRounds(today = kstToday()): RoundPick<GroupBuyCampaign> {
+  return pickRound(GROUP_BUY_CAMPAIGNS, surveyWindow, today)
+}
+
+/**
+ * 지금 수요조사를 받는 캠페인. 없으면 null 이다 — 예전처럼 마지막 캠페인으로 떨어지지 않는다
+ * (그래서 12월에 «10월 공동구매» 가 이번 회차처럼 걸렸다).
+ */
 export function currentCampaign(today = kstToday()): GroupBuyCampaign | null {
-  const open = GROUP_BUY_CAMPAIGNS.filter(campaign => campaign.surveyClosesAt >= today).sort((a, b) =>
-    a.surveyClosesAt.localeCompare(b.surveyClosesAt),
-  )
-  return open[0] ?? GROUP_BUY_CAMPAIGNS[GROUP_BUY_CAMPAIGNS.length - 1] ?? null
+  return groupBuyRounds(today).open
 }
 
 export function campaignStage(campaign: GroupBuyCampaign, today = kstToday()): GroupBuyStage {
-  return campaign.surveyClosesAt >= today ? 'survey' : 'bidding'
+  const state = roundState(surveyWindow(campaign), today)
+  return state === 'open' ? 'survey' : state === 'upcoming' ? 'upcoming' : 'bidding'
 }
 
 export function findCampaignItem(

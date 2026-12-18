@@ -7,7 +7,8 @@ import { ChevronLeft, Heart, ReceiptText, ShoppingCart } from 'lucide-react'
 
 import { TENANT } from '@/config/tenant'
 import { useShop } from '@/app/providers/ShopProvider'
-import { SHOP_MENU, visibleShopMenu } from '@/lib/shop-menu'
+import type { RoundProgram } from '@/lib/open-round'
+import { SHOP_MENU, visibleShopMenu, type ShopMenuItem } from '@/lib/shop-menu'
 
 import ShopMenu from './ShopMenu'
 import ShopSearch from './ShopSearch'
@@ -18,12 +19,20 @@ interface ShopNavProps {
   showBack?: boolean
 }
 
+/** 회차가 있는 칸 — 그 행사에 오늘 열린 회차가 없으면 메뉴에서 뺀다(판단은 레이아웃·`src/lib/open-round.ts`). */
+const ROUND_LINKS: Readonly<Record<string, RoundProgram>> = { '/shop/group-buy': 'groupBuy', '/shop/annual': 'annual' }
+
 export default function ShopNav({ showBack = false }: ShopNavProps) {
-  const { cartCount, reactionsEnabled } = useShop()
+  const { cartCount, reactionsEnabled, openRounds } = useShop()
   const router = useRouter()
   const pathname = usePathname()
+  // 열린 회차가 없는 칸은 뺀다 — 주소로 바로 들어와 그 화면에 있을 때만 남긴다(어디 있는지 보이게).
+  const shownToday = (item: ShopMenuItem) => {
+    const round: RoundProgram | undefined = ROUND_LINKS[item.href]
+    return !round || openRounds[round] || (item.match?.(pathname) ?? false)
+  }
   // 메뉴 칸은 `lib/shop-menu.ts` 한 곳에 있다. 조건으로 칸을 뺄 때는 두 번째 인자로 거른다.
-  const menu = visibleShopMenu(SHOP_MENU)
+  const menu = visibleShopMenu(SHOP_MENU, shownToday)
   // 상품 목록은 자기 검색창이 있다 — 한 화면에 검색창이 둘이면 어느 쪽에 쳐야 할지 헷갈린다.
   const showSearch = !pathname.startsWith('/shop/products')
 
