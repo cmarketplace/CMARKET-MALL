@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, ChevronDown, Heart, Search } from "lucide-react";
+import { ChevronDown, Heart, Search } from "lucide-react";
 
 import { useShop } from "@/app/providers/ShopProvider";
 import type { Product } from "./product.data";
@@ -293,11 +293,8 @@ export default function ProductGrid({
                 : "bg-highlight-soft text-highlight-strong hover:bg-highlight/30"
             }`}
           >
-            {reactionsEnabled ? (
-              <Heart size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
-            ) : (
-              <Bookmark size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
-            )}
+            {/* 이름은 «찜» 하나, 아이콘은 하트 하나 — 반응 스위치는 찜을 어디에 두는지만 가른다(카드와 같다) */}
+            <Heart size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
             찜한 상품만
           </button>
         </div>

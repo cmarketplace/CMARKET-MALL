@@ -49,7 +49,7 @@ export default function CartItem({ line, mode, selected, onToggleSelect }: CartI
       />
 
       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white">
-        <Image src={product.img} alt={product.name} fill sizes="56px" className="object-cover" />
+        <Image src={product.img} alt={product.name} fill sizes="56px" className="object-contain" />
       </div>
 
       <div className="min-w-0">
