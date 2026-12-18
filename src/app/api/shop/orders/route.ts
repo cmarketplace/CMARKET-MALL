@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 
-import { pointChargeEnabled } from '@/config/point-charge'
 import { toErrorResponse } from '@/lib/api-errors'
 import { createOrder, listOrders, OrderError } from '@/lib/orders'
 import {
@@ -151,13 +150,13 @@ function resolveTerms(
     if (requestedRoute !== 'SAFE') {
       return '공급기업·씨마켓 직원 주문은 씨마켓 구매대행(안전결제)으로만 받습니다 — 직접구매는 발주기관만 고를 수 있습니다.'
     }
-    if (requested !== 'CARD' && requested !== 'POINT') {
-      return '공급기업·씨마켓 직원 주문은 카드 또는 포인트 선불로만 결제할 수 있습니다(후불 불가).'
-    }
-    if (pointChargeEnabled() && requested === 'CARD') {
+    if (requested === 'CARD') {
       return '기업 주문은 포인트로 결제합니다. 화면을 새로고침한 뒤 카드로 포인트를 충전해 주세요.'
     }
-    return { route: 'SAFE', paymentMethod: requested }
+    if (requested !== 'POINT') {
+      return '공급기업·씨마켓 직원 주문은 포인트 선불로만 결제할 수 있습니다(후불 불가).'
+    }
+    return { route: 'SAFE', paymentMethod: 'POINT' }
   }
 
   if (requestedRoute === 'DIRECT') {

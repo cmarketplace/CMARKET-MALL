@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 
-import { pointChargeEnabled } from '@/config/point-charge'
 import { toErrorResponse } from '@/lib/api-errors'
 import { OrderError } from '@/lib/orders'
 import { chargePoints } from '@/lib/payment-options'
@@ -26,8 +25,6 @@ const OUTCOME_UNKNOWN_MESSAGE =
  * 들고 있다가 다시 보내야 카드가 두 번 승인되지 않는다.
  */
 export async function POST(request: Request) {
-  if (!pointChargeEnabled()) return NextResponse.json({ message: 'Not Found' }, { status: 404 })
-
   const member = await getShopMember()
   if (!member) {
     return NextResponse.json({ message: '로그인이 필요합니다.' }, { status: 401 })

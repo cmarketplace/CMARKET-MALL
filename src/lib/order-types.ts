@@ -87,17 +87,13 @@ export function isPrepaid(method: PaymentMethod | null | undefined): boolean {
  *
  *   발주기관 · 안전결제  세금계산서 후불 · 카드 · 포인트
  *   발주기관 · 직접 구매  세금계산서 후불만 (카드·포인트는 씨마켓이 받는 안전결제에만 있다)
- *   공급기업 · 안전결제  카드 · 포인트 (후불 불가, 직접 구매 불가)
+ *   공급기업 · 안전결제  포인트 (모자라면 주문 확정 때 카드로 충전 — 후불·직접 구매 불가)
  *
  * 순서가 곧 화면 순서이고 첫 번째가 기본 선택이다.
  */
-export function allowedPaymentMethods(
-  customerType: CustomerType,
-  route: OrderRoute,
-  /** `SHOP_POINT_CHARGE` 가 켜진 몰 — 기업은 포인트로만 결제한다(모자라면 카드로 충전). */
-  companyPaysByPoints = false,
-): PaymentMethod[] {
-  if (customerType === "COMPANY") return companyPaysByPoints ? ["POINT"] : ["CARD", "POINT"];
+export function allowedPaymentMethods(customerType: CustomerType, route: OrderRoute): PaymentMethod[] {
+  // 기업끼리의 거래는 대금이 씨마켓에 예치된 뒤 접수된다(대표 2026-12-16) — 카드는 포인트 충전에만 쓴다.
+  if (customerType === "COMPANY") return ["POINT"];
   if (route === "DIRECT") return ["TAX_INVOICE"];
   return ["TAX_INVOICE", "CARD", "POINT"];
 }

@@ -59,10 +59,10 @@ interface CheckoutViewProps {
   /** 결제 명의를 정할 수 없는 사유(소속 회원이 없는 직원). 있으면 결제수단을 읽지 않고 이 말을 보여 준다. */
   payerBlockedMessage: string | null
   /**
-   * 기업은 포인트로만 결제하고 모자라면 주문 확정 때 카드로 충전한다(`SHOP_POINT_CHARGE`). 꺼져 있으면 null —
-   * 예전처럼 카드·포인트 중에 고른다. `registerUrl` 은 씨마켓의 카드 등록 창이다.
+   * 기업은 포인트로만 결제하고 모자라면 주문 확정 때 카드로 충전한다. `registerUrl` 은 씨마켓의 카드 등록 창이고,
+   * 주소를 모르는 환경이면 null 이다(충전 창이 등록 단추 대신 안내를 보인다).
    */
-  pointCharge: { registerUrl: string | null } | null
+  pointCharge: { registerUrl: string | null }
 }
 
 /** idle = 아직 안 읽음(카드·포인트를 고른 순간 읽기 시작한다) → ready | error. */
@@ -85,10 +85,10 @@ const formatDate = (iso: string) =>
  *
  * 고객 유형이 화면을 가른다(`allowedPaymentMethods` — 세모 서버 규칙의 사본):
  *   발주기관  경로 2개 · 안전결제면 후불·카드·포인트, 직접 구매면 후불만.
- *   공급기업  경로 선택 없음(안전결제 고정) · 카드·포인트 선불만 · 업체 조합 없음 —
+ *   공급기업  경로 선택 없음(안전결제 고정) · 포인트 선불 하나 · 업체 조합 없음 —
  *            세모가 최저가 공급사로 확정하고 «씨마켓 구매대행» 으로 남긴다. 씨마켓 직원 계정도
- *            여기다(2026-09-16) — 소속 회원의 카드·포인트로 결제한다.
- *            `pointCharge` 가 켜지면 포인트 하나뿐이다: 대금이 씨마켓에 예치된 뒤 주문이 접수된다(2026-12-16).
+ *            여기다(2026-09-16) — 소속 회원의 포인트로 결제한다.
+ *            대금이 씨마켓에 예치된 뒤 주문이 접수된다(2026-12-16) — 카드는 포인트 충전에만 쓴다.
  *            잔액이 모자라면 주문 확정 때 이 화면 위에 충전 창이 뜬다(`PointChargeDialog`).
  *
  * 카드·포인트는 **주문 등록과 같은 요청에서** 씨마켓이 승인한다. 거절되면 주문은 남지 않고
@@ -154,7 +154,7 @@ export default function CheckoutView({
   const effectiveRoute: OrderRoute = isCompany || (route === 'DIRECT' && !directAvailable) ? 'SAFE' : route
 
   // 고를 수 있는 결제수단은 고객 유형 × 경로가 정한다. 경로를 바꿔 지금 고른 수단이 사라지면 첫 번째로.
-  const methods = allowedPaymentMethods(customerType, effectiveRoute, pointCharge !== null)
+  const methods = allowedPaymentMethods(customerType, effectiveRoute)
   const paymentMethod: PaymentMethod =
     chosenMethod && methods.includes(chosenMethod) ? chosenMethod : methods[0]
   const prepaid = isPrepaid(paymentMethod)
@@ -197,8 +197,6 @@ export default function CheckoutView({
     (selectedCard !== null && (!selectedCard.requiresPassword || /^\d{6}$/.test(cardPassword)))
   const pointShortage = points ? Math.max(0, amounts.total - points.balance) : 0
 
-  const paysByCharge = isCompany && pointCharge !== null
-
   const setField = (field: keyof OrderShipTo) => (value: string) =>
     setShipTo({ ...shipTo, [field]: field === 'tel' ? value || null : value })
 
@@ -225,7 +223,7 @@ export default function CheckoutView({
   const handleOrder = async () => {
     if (lines.length === 0 || isPlacing || !cardReady || payBlocked) return
     // 기업은 주문 직전에 카드로 충전한다 — 주소 때문에 거절될 주문이면 카드를 긁기 전에 알린다.
-    const addressProblem = paysByCharge ? shipToProblem(shipTo) : null
+    const addressProblem = isCompany ? shipToProblem(shipTo) : null
     if (addressProblem) {
       setOrderError(addressProblem)
       return
@@ -269,7 +267,7 @@ export default function CheckoutView({
 
     // 주문 키가 남아 있으면 앞 주문의 결과를 아직 모르는 것이다 — 그 주문이 포인트를 이미 썼을 수 있어 충전을 권하지
     // 않고 같은 키로 먼저 묻는다.
-    if (paysByCharge && !orderKeyRef.current && !(await hasEnoughPoints())) {
+    if (isCompany && !orderKeyRef.current && !(await hasEnoughPoints())) {
       setIsPlacing(false)
       return
     }
@@ -320,7 +318,7 @@ export default function CheckoutView({
         setActiveQuote(null)
       }
       // 세모가 잔액 부족이라고 답했다 — 잔액을 다시 읽어 충전 창에서 이어 간다. 못 읽으면 아래 문구로 남긴다.
-      if (paysByCharge && error instanceof OrderSubmitError && error.status === 402) {
+      if (isCompany && error instanceof OrderSubmitError && error.status === 402) {
         const refreshed = await loadPaymentOptions().catch(() => null)
         if (refreshed) return 'shortage'
       }
@@ -429,16 +427,14 @@ export default function CheckoutView({
                   {paysWithAffiliate ? '직원' : '공급기업'} 계정의 주문은 {TENANT.orgName}이 최저가 공급사에게서 사서
                   판매하는 «{DEAL_TYPE_LABEL.CMARKET_AGENCY}»입니다. 계약·세금계산서 상대는{' '}
                   {TENANT.safePaymentCounterpart} 한 곳이고, 공급사는 {TENANT.orgName}이 정합니다(업체 선택 없음).{' '}
-                  {paysByCharge
-                    ? `결제는 ${TENANT.orgName} 포인트로 합니다. 포인트가 모자라면 주문을 확정할 때 카드로 충전하고, 대금이 ${TENANT.orgName}에 예치되면 주문이 접수됩니다.`
-                    : `결제는 카드 또는 ${TENANT.orgName} 포인트 선불이며 후불은 고를 수 없습니다.`}
+                  {`결제는 ${TENANT.orgName} 포인트로 합니다. 포인트가 모자라면 주문을 확정할 때 카드로 충전하고, 대금이 ${TENANT.orgName}에 예치되면 주문이 접수됩니다.`}
                   {paysWithAffiliate && ' 카드·포인트는 소속 회원의 것으로 결제됩니다.'}
                 </p>
                 <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                   {[
                     ['계약 상대', summary.counterpart],
                     ['세금계산서', summary.invoice],
-                    ['결제', paysByCharge ? '주문 시 포인트로 선불 (모자라면 카드로 충전)' : '주문 시 카드 또는 포인트로 선불'],
+                    ['결제', '주문 시 포인트로 선불 (모자라면 카드로 충전)'],
                     ['문제 생기면', summary.support],
                   ].map(([label, value]) => (
                     <div key={label} className="contents">
@@ -695,7 +691,7 @@ export default function CheckoutView({
                     <p className="text-muted mt-3 text-xs leading-5">
                       보너스 → 충전 → 판매대금 순으로 차감됩니다. 취소하면 같은 순서로 돌아옵니다.
                     </p>
-                    {paysByCharge && pointShortage > 0 && (
+                    {isCompany && pointShortage > 0 && (
                       <p className="bg-blue-tint text-muted-strong mt-3 rounded-xl px-4 py-3 text-xs leading-5">
                         주문을 확정하면 모자란 {won(pointShortage)}P를 카드로 충전하는 창이 열립니다.
                       </p>
@@ -865,7 +861,7 @@ export default function CheckoutView({
         </div>
       </div>
 
-      {chargeOpen && pointCharge && paymentOptions.status === 'ready' && (
+      {chargeOpen && paymentOptions.status === 'ready' && (
         <PointChargeDialog
           orderTotal={amounts.total}
           options={paymentOptions.data}
