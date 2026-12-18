@@ -139,7 +139,8 @@ body {
   background: var(--color-white);
   line-height: 1.7;
   letter-spacing: -0.03rem;
-  font-family: var(--font-pretendard), sans-serif;
+  /* 자주 쓰는 글자 파일 → 그 밖의 글자 파일(드문 글자가 있을 때만 받는다) → 시스템 글꼴. layout.tsx 참고 */
+  font-family: var(--font-pretendard), var(--font-pretendard-rest), sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
