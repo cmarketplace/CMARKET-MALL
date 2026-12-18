@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, ChevronDown, Heart, Search } from "lucide-react";
+import { ChevronDown, Heart, Search } from "lucide-react";
 
 import { useShop } from "@/app/providers/ShopProvider";
 import type { Product } from "./product.data";
@@ -14,7 +14,12 @@ interface ProductGridProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   activeCategory: string;
+  /** 지금 조건의 목록을 못 받았다. «상품 0건» 과 다르게 안내하고 다시 시도하게 한다. */
   loadFailed?: boolean;
+  /** 「더 보기」만 못 받았다. 받아 둔 목록은 그대로 두고 그 아래에서 다시 시도하게 한다. */
+  loadMoreFailed?: boolean;
+  /** 지금 조건으로 처음부터 다시 받기(«다시 시도»). 없으면 버튼을 그리지 않는다. */
+  onRetry?: () => void;
   /**
    * 서버가 이미 거르고 정렬해서 준 목록인가.
    *
@@ -93,6 +98,8 @@ export default function ProductGrid({
   onSearchChange,
   activeCategory,
   loadFailed = false,
+  loadMoreFailed = false,
+  onRetry,
   serverMode = false,
   serverTotal = 0,
   serverSubcategories = null,
@@ -195,13 +202,9 @@ export default function ProductGrid({
     <ProductCardSkeleton key={`skeleton-${index}`} />
   ));
 
-  if (loadFailed) {
-    return (
-      <p className="text-muted mt-20 text-center text-sm">
-        상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.
-      </p>
-    );
-  }
+  /** «다시 시도»·「더 보기」 공용 모양 — 손가락 기준 44px 높이 */
+  const outlineButton =
+    "min-h-11 cursor-pointer rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-text transition-colors hover:bg-bg disabled:cursor-default disabled:opacity-50";
 
   return (
     <section>
@@ -215,7 +218,8 @@ export default function ProductGrid({
           {isReloading ? (
             // 아직 세지 못한 값이다. 직전 분류의 숫자를 남겨 두면 «필기구 4,712» 가 된다.
             <span className="inline-block h-4 w-12 animate-pulse rounded bg-bg align-middle" />
-          ) : (
+          ) : loadFailed ? null : (
+            // 못 받았으면 건수도 모른다 — 직전 조건의 숫자를 남기지 않는다.
             <span className="text-highlight">
               {/* 뎁스3 을 서버가 걸러 준 경우에도 `serverTotal` 이 그 칸의 전체 건수다.
                 * 실린 개수를 쓰면 「더 보기」 전에는 120 으로 보인다. */}
@@ -291,17 +295,25 @@ export default function ProductGrid({
                 : "bg-highlight-soft text-highlight-strong hover:bg-highlight/30"
             }`}
           >
-            {reactionsEnabled ? (
-              <Heart size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
-            ) : (
-              <Bookmark size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
-            )}
+            {/* 이름은 «찜» 하나, 아이콘은 하트 하나 — 반응 스위치는 찜을 어디에 두는지만 가른다(카드와 같다) */}
+            <Heart size={16} strokeWidth={1.8} fill={bookmarksOnly ? "currentColor" : "none"} />
             찜한 상품만
           </button>
         </div>
       </header>
 
-      {isReloading && subcategories.length === 0 ? (
+      {loadFailed ? (
+        // 장애는 «조건에 맞는 상품이 없습니다» 와 다르게 말한다 — 0건으로 보이면 품절·고장으로 읽힌다.
+        // 검색창·정렬은 위에 그대로 두어, 조건을 바꾸거나 같은 조건으로 다시 받을 수 있게 한다.
+        <div role="alert" className="mt-20 flex flex-col items-center gap-4 text-center">
+          <p className="text-sm text-muted">상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className={outlineButton}>
+              다시 시도
+            </button>
+          )}
+        </div>
+      ) : isReloading && subcategories.length === 0 ? (
         <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {skeletons}
         </div>
@@ -356,18 +368,21 @@ export default function ProductGrid({
       {/*
         「더 보기」. 무한 스크롤로 하지 않은 이유는 이 몰이 «담고 결재하는» 화면이라
         목록 끝(장바구니로 가는 길)이 스크롤에 계속 밀리면 안 되기 때문이다.
+        실패해도 받아 둔 목록은 그대로 두고, 같은 자리에서 이어 받게 한다.
       */}
-      {hasMore ? (
-        <div className="mt-10 flex justify-center">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={onLoadMore}
-            className="rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-text transition-colors hover:bg-bg disabled:opacity-50"
-          >
+      {hasMore && !loadFailed ? (
+        <div className="mt-10 flex flex-col items-center gap-3">
+          {loadMoreFailed && (
+            <p role="alert" className="text-sm text-muted">
+              다음 상품을 불러오지 못했습니다.
+            </p>
+          )}
+          <button type="button" disabled={isLoading} onClick={onLoadMore} className={outlineButton}>
             {isLoading
               ? "불러오는 중…"
-              : `더 보기 (${sortedProducts.length.toLocaleString()} / ${serverTotal.toLocaleString()})`}
+              : loadMoreFailed
+                ? "다시 시도"
+                : `더 보기 (${sortedProducts.length.toLocaleString()} / ${serverTotal.toLocaleString()})`}
           </button>
         </div>
       ) : null}

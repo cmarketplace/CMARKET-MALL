@@ -97,7 +97,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 45vw"
-                className="object-cover transition-transform duration-700 hover:scale-[1.015]"
+                // 사진 전체를 보인다 — cover 는 가로로 긴 사진의 양 끝(상품 일부)을 잘랐다
+                className="object-contain transition-transform duration-700 hover:scale-[1.015]"
               />
             </div>
           </div>
