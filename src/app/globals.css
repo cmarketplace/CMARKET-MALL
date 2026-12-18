@@ -359,6 +359,16 @@ body {
   }
 }
 
+/* 모달이 떠 있는 동안 뒤 화면이 따라 움직이지 않게 — ::backdrop 은 기본이 스크롤 영역이 아니라서 hidden 을 준다. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Landing copy tracking: -3% of each element's font size. */
 .landing-theme,
 .landing-theme :is(h1, h2, h3, h4, p, a, button, span, dt, dd) {
