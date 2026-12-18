@@ -43,7 +43,8 @@ function quoteOf(inputs, mode, extra = {}) {
 const offerOf = (p, supplierId) => p.offers.find(offer => offer.supplierId === supplierId).offerId;
 
 test("줄 금액 = 보이는 단가 × 수량 — 별도·포함·면세", () => {
-  assert.deepEqual(quoteLineAmount({ quantity: 3, unitPrice: 1000 }), { unitPrice: 1000, amount: 3000, note: null });
+  // 포함가가 없는 과세 줄(스위치 전 견적서)은 세모가 적은 공급가 단가 그대로 — 몰이 ×1.1 하지 않고 «부가세 별도» 라고 적는다
+  assert.deepEqual(quoteLineAmount({ quantity: 3, unitPrice: 1000 }), { unitPrice: 1000, amount: 3000, note: "부가세 별도" });
   // 포함가로 정한 줄은 포함가를 보인다(공급가 909 × 3 이 아니라 1,100 × 3)
   assert.deepEqual(quoteLineAmount({ quantity: 3, unitPrice: 1000, unitGrossPrice: 1100 }), {
     unitPrice: 1100,
