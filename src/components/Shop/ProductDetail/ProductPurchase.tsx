@@ -309,16 +309,18 @@ export default function ProductPurchase({
 
       {/* ── 입찰로 탈출하는 문 ── */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border px-4 py-3">
-        <p className="text-muted text-xs leading-5">
+        <p className="text-muted text-sm leading-5">
           더 낮은 가격을 받고 싶다면 같은 품목을 씨마켓 공고로 올릴 수 있습니다.
         </p>
+        {/* 공고 등록 화면으로 바로 가는 주소가 아직 없어 씨마켓 홈페이지로 연다 — 글도 그렇게 적는다(tenant.ts) */}
         <a
           href={TENANT.bidRegisterUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+          className="text-primary inline-flex min-h-11 items-center gap-1 text-sm font-semibold hover:underline"
         >
-          공고 올리기 <ExternalLink size={12} />
+          씨마켓 홈페이지에서 공고 올리기 <ExternalLink aria-hidden="true" size={14} />
+          <span className="sr-only">(새 창)</span>
         </a>
       </div>
     </div>
