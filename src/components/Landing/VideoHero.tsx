@@ -26,7 +26,8 @@ const MAX_W = 1280; // .landing-gutter 의 본문 최대 폭
  *     본문(.landing-hero-follow)은 그만큼(`--hero-push`) 아래로 밀려 화면 끝에 붙어 있다.
  *     줄어들 때 둘이 같은 0.7초·같은 곡선으로 움직여, 본문이 영상 아래 끝에 붙은 채 함께 올라온다.
  *  2. 그다음은 보통 페이지처럼 카드와 본문이 함께 위로 스크롤된다(본문이 카드를 덮지 않는다).
- * 모션 최소화 설정이면 처음부터 카드 자리에 있고 움직이지 않는다. 영상도 받지 않고 표지 그림만 보인다
+ * 모션 최소화 설정이면 처음부터 카드 자리에 있고 움직이지 않는다. 영상도 받지 않고 표지 그림만 보인다.
+ * 휴대폰(폭 640px 미만)도 영상(약 13.7MB)을 받지 않고 표지 그림만 보인다(2026-12-18 대표).
  * (`<source media>` — 이 속성을 모르는 옛 브라우저는 예전처럼 영상을 받는다).
  */
 export default function VideoHero() {
@@ -112,12 +113,12 @@ export default function VideoHero() {
               aria-hidden="true"
               className="landing-hero-media absolute inset-0 h-full w-full object-cover"
             >
-              {/* 움직임 줄이기를 켠 사람에게는 영상을 고르지 않는다 — 받지도 않고 표지 그림(poster)만 보인다.
-                  JS 가 돌기 전(서버 그림)부터 브라우저가 스스로 거른다 */}
+              {/* 움직임 줄이기를 켠 사람과 휴대폰(640px 미만)에는 영상을 고르지 않는다 — 받지도 않고 표지 그림(poster)만 보인다.
+                  JS 가 돌기 전(서버 그림)부터 브라우저가 스스로 거른다. 처음 열 때 폭으로 정하므로 휴대폰을 눕혀도 새로 받지 않는다 */}
               <source
                 src={HERO_MEDIA.src}
                 type={HERO_MEDIA.type}
-                media="(prefers-reduced-motion: no-preference)"
+                media="(prefers-reduced-motion: no-preference) and (min-width: 640px)"
               />
             </video>
           ) : (
