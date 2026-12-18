@@ -410,7 +410,7 @@ export default function CheckoutView({
                 className="border-primary bg-blue-tint rounded-2xl border p-5"
               >
                 <p className="text-primary text-xs font-semibold">{DEAL_TYPE_LABEL.CMARKET_AGENCY}</p>
-                <h2 className="text-text mt-1 text-base font-semibold">{ORDER_ROUTE_LABEL.SAFE}로 주문합니다</h2>
+                <h2 className="text-text mt-1 text-base font-semibold">{TENANT.orgName} 한 곳과 거래합니다</h2>
                 <p className="text-muted mt-2 text-xs leading-5">
                   {paysWithAffiliate ? '직원' : '공급기업'} 계정의 주문은 {TENANT.orgName}이 최저가 공급사에게서 사서
                   판매하는 «{DEAL_TYPE_LABEL.CMARKET_AGENCY}»입니다. 계약·세금계산서 상대는{' '}
