@@ -65,7 +65,7 @@ const TOOLS: {
         body: "분야를 누르면 실적이 되는 업체의 상품으로 바로 넘어가요",
       },
     ],
-    more: { href: "/shop/products?program=any", label: "법적구매 상품 보기" },
+    more: { href: "/shop/products?program=any", label: "의무구매 상품 보기" },
   },
   {
     key: "budget",

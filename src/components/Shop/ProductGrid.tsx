@@ -7,6 +7,7 @@ import { useShop } from "@/app/providers/ShopProvider";
 import type { Product } from "./product.data";
 import ProductCard from "./ProductCard";
 import ProductCardSkeleton from "./ProductCardSkeleton";
+import { PRODUCT_SEARCH_PLACEHOLDER } from "./ShopSearch";
 
 interface ProductGridProps {
   products: Product[];
@@ -233,7 +234,8 @@ export default function ProductGrid({
               type="search"
               value={searchQuery}
               onChange={event => onSearchChange(event.target.value)}
-              placeholder="품명 · CAS · 규격 검색"
+              // «CAS» 는 시약몰(KCL)에서 온 말이다 — 이 몰 손님이 찾는 말로 적는다(머리말 검색창과 같은 말)
+              placeholder={PRODUCT_SEARCH_PLACEHOLDER}
               className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-muted"
             />
             <Search aria-hidden="true" size={18} strokeWidth={1.8} className="shrink-0 text-muted" />

@@ -67,17 +67,18 @@ export default async function LoginPage({
         <SignInButton label={error ? '다시 시도' : '씨마켓 계정으로 로그인'} />
       </form>
 
-      <p className="text-muted mt-4 text-center text-xs leading-5">
+      {/* 가입 화면으로 바로 가는 주소가 아직 없어 씨마켓 홈페이지로 연다 — 글도 그렇게 적는다(tenant.ts) */}
+      <p className="text-muted mt-4 text-center text-sm leading-6">
         아직 씨마켓 회원이 아니라면{' '}
         <a
-          href={TENANT.bidRegisterUrl}
+          href={TENANT.signupUrl}
           target="_blank"
           rel="noreferrer"
           className="text-primary font-semibold underline underline-offset-2"
         >
-          씨마켓에서 회원가입
+          씨마켓 홈페이지에서 회원가입<span className="sr-only">(새 창)</span>
         </a>
-        {' '}후 이용할 수 있습니다.
+        한 뒤 이용하세요.
       </p>
     </LoginShell>
   )
