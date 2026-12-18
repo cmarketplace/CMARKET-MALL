@@ -1,6 +1,10 @@
 'use server'
 
-import { signIn, signOut } from '@/auth'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+
+import { CMARKET_AUTHORIZE_URL, signIn, signOut } from '@/auth'
+import { cmarketLogoutUrl, shopOriginFrom } from '@/lib/cmarket-logout'
 
 /**
  * 씨마켓 SSO 로그인 시작.
@@ -16,7 +20,28 @@ export async function signInWithCmarket(formData?: FormData) {
   })
 }
 
-/** 몰 세션만 끊는다 — 씨마켓 세션은 그대로다(그쪽 로그아웃은 씨마켓에서 한다). */
+/**
+ * 몰에서 로그아웃 — 몰 세션을 지우고 **씨마켓 세션까지** 끝낸다(대표 12-14).
+ *
+ * 몰 세션만 지우면 씨마켓 세션이 살아 있어서, 다음 «씨마켓 계정으로 로그인» 이 비밀번호 없이
+ * 곧장 다시 들어간다 — 사용자에겐 «로그아웃이 안 된다» 로 보였다. 씨마켓 쿠키는 다른 등록
+ * 도메인이라 몰이 지울 수 없으므로 씨마켓 `/sso/logout` 으로 보내 그쪽이 끝내게 하고, 씨마켓은
+ * 확인한 뒤 이 몰 첫 화면으로 되돌려 보낸다(`lib/cmarket-logout.ts`).
+ *
+ * SSO 키가 없는 환경(로컬 확인용 로그인)에서는 지금처럼 몰 세션만 지우고 첫 화면으로 간다.
+ */
 export async function signOutFromShop() {
-  await signOut({ redirectTo: '/' })
+  await signOut({ redirect: false })
+
+  const requestHeaders = await headers()
+  const origin = shopOriginFrom(name => requestHeaders.get(name))
+  const target = origin
+    ? cmarketLogoutUrl({
+        authorizeUrl: CMARKET_AUTHORIZE_URL,
+        clientId: process.env.CMARKET_CLIENT_ID,
+        returnTo: `${origin}/`,
+      })
+    : null
+
+  redirect(target ?? '/')
 }

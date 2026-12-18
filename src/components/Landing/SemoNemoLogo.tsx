@@ -15,6 +15,8 @@ type Props = {
   /** 꽃 색 */
   flower?: string;
   title?: string;
+  /** 로딩용 — 글자는 똑같이 바뀌고, 꽃은 쉬지 않고 빙글빙글 돈다 */
+  loading?: boolean;
 };
 
 const S_PATH =
@@ -34,6 +36,7 @@ const SHIFT = 22;
 const CSS = `
 .snl-s, .snl-n, .snl-rest, .snl-flower {
   animation-duration: var(--snl-dur);
+  animation-delay: var(--snl-delay, 0s);
   animation-iteration-count: infinite;
   animation-timing-function: cubic-bezier(.7,0,.2,1);
 }
@@ -45,6 +48,12 @@ const CSS = `
   transform-box: fill-box;
   transform-origin: center;
 }
+.snl-flower-spin {
+  animation: snl-spin 1.6s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes snl-spin { to { transform: rotate(360deg); } }
 @keyframes snl-s {
   0%, 40%     { transform: translateY(0);      opacity: 1; }
   45%         { transform: translateY(-100px); opacity: 1; }
@@ -70,7 +79,7 @@ const CSS = `
   95%, 100%{ transform: rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .snl-s, .snl-n, .snl-rest, .snl-flower { animation: none; }
+  .snl-s, .snl-n, .snl-rest, .snl-flower, .snl-flower-spin { animation: none; }
 }
 `;
 
@@ -79,6 +88,7 @@ export function SemoNemoLogo({
   duration = 5,
   flower = "#C4A3D5",
   title = "semo",
+  loading = false,
 }: Props) {
   return (
     <svg
@@ -86,7 +96,12 @@ export function SemoNemoLogo({
       className={className}
       role="img"
       aria-label={title}
-      style={{ ["--snl-dur" as string]: `${duration}s`, overflow: "visible" }}
+      style={{
+        ["--snl-dur" as string]: `${duration}s`,
+        // 로딩은 금방 끝난다 — 첫 바뀜(40% 지점)이 0.4초 만에 오도록 앞부분을 건너뛴다
+        ["--snl-delay" as string]: loading ? `${0.4 - duration * 0.4}s` : "0s",
+        overflow: "visible",
+      }}
     >
       <style>{CSS}</style>
       <defs>
@@ -106,7 +121,7 @@ export function SemoNemoLogo({
           <path d={E_PATH} transform="translate(65 0)" />
           <path d={M_PATH} transform="translate(155 0)" />
           <g transform="translate(273 -10)">
-            <g className="snl-flower">
+            <g className={loading ? "snl-flower-spin" : "snl-flower"}>
               <path d={FLOWER_PATH} fill={flower} />
               <line
                 x1={66}
