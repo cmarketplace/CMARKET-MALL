@@ -129,6 +129,8 @@ export function trustScoreText(score: number): string {
  * 산식은 세모 `recalculate_supplier_trust_scores_with_percentiles`(매일 03:00 KST 일괄) — 여섯 요소의 합이다:
  * 인증 0~20 · 총 참여 0~10 · 계약 건수 0~20 · 총 금액 0~20 · 총 수수료 0~20 · 최근 참여 0~10
  * (`supplier-trust-score.dto.ts`). 산식이 바뀌면 이 글도 같이 바꾼다.
+ *
+ * 손님 화면에는 요소별 배점(특히 «수수료»)을 싣지 않는다 — 보일지는 대표 결정 대기(PR 본문 «여쭐 것»).
  */
 export const TRUST_SCORE_NOTE =
-  '신뢰 점수는 세모가 매일 새벽 다시 매기는 공급사 점수입니다. 100점 만점 — 인증 20 · 계약 건수 20 · 계약 금액 20 · 수수료 20 · 견적 참여 10 · 최근 참여 10을 더합니다.'
+  '신뢰 점수는 세모가 매일 새벽 다시 매기는 공급사 점수입니다(100점 만점). 인증, 계약 실적, 견적 참여 같은 거래 기록으로 셉니다.'

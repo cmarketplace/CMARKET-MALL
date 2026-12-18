@@ -116,11 +116,10 @@ test("배송비 안내 — 장바구니 계산과 같은 규칙(업체마다 한
   assert.equal(combine([{ product: a, quantity: 1 }, { product: b, quantity: 1 }], "best").shipping, 0);
 });
 
-test("신뢰 점수 — «신뢰 85» 대신 «신뢰 점수 85», 설명은 세모 산식(여섯 요소 합, 100점) 그대로", () => {
+test("신뢰 점수 — «신뢰 85» 대신 «신뢰 점수 85», 설명은 만점과 다시 매기는 때만(요소별 배점은 싣지 않음)", () => {
   assert.equal(facts.trustScoreText(85), "신뢰 점수 85");
-  const parts = [...facts.TRUST_SCORE_NOTE.matchAll(/(\d+)(?= ·|을)/g)].map(m => Number(m[1]));
-  assert.equal(parts.length, 6);
-  assert.equal(parts.reduce((s, n) => s + n, 0), 100);
+  assert.match(facts.TRUST_SCORE_NOTE, /100점 만점/);
+  assert.doesNotMatch(facts.TRUST_SCORE_NOTE, /수수료/);
 });
 
 /* ── 21 최소 주문 수량 ────────────────────────────────────────── */
