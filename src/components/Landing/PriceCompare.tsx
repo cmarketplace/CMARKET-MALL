@@ -70,8 +70,8 @@ export default function PriceCompare() {
         <SectionHeading
           title={
             <>
-              전화, 기다림 없이
-              <br />한 화면에서 가격을 견줘요
+              견적부터 계약까지
+              <br />모두 한 화면에서
             </>
           }
         />
