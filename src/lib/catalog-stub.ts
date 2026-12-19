@@ -29,6 +29,10 @@ interface StubSupplier {
   /** 단순 변심 반품비(공급가액)와 무료배송으로 받았을 때의 값 */
   returnFee?: number | null
   returnFeeFreeShipping?: number | null
+  /** 부가세 포함가로 정한 배송비·반품비(세모 기본 조건 «3,000원은 부가세 포함», 대표 2026-12-19) */
+  shippingFeeGross?: number | null
+  returnFeeGross?: number | null
+  returnFeeFreeShippingGross?: number | null
 }
 
 /** 예시 업체가 따로 둔 배송조건 — 오퍼가 `policy` 로 고르면 업체 기본 조건 대신 쓴다 */
@@ -37,8 +41,9 @@ const STUB_POLICIES: Record<string, Pick<CatalogOffer, 'shippingPolicyType' | 's
 }
 
 const SUPPLIERS: Record<string, StubSupplier> = {
-  S1: { id: 'sup-hanbit', name: '한빛오피스(주)', leadDays: 2, trustScore: 92, recentAwards: 8, directPurchase: true, shippingFee: 3_000, freeShippingOver: 100_000, returnFee: 3_000, returnFeeFreeShipping: 6_000 },
-  S2: { id: 'sup-daehan', name: '대한문구유통', leadDays: 3, trustScore: 88, recentAwards: 5, directPurchase: true, shippingFee: 3_000, freeShippingOver: 50_000, returnFee: 3_000 },
+  // 세모 기본 조건 모양 — 포함가 3,000(옛 공급가액 칸에는 역산 2,727 을 함께), 반품비 3,000·6,000 포함가
+  S1: { id: 'sup-hanbit', name: '한빛오피스(주)', leadDays: 2, trustScore: 92, recentAwards: 8, directPurchase: true, shippingFee: 2_727, shippingFeeGross: 3_000, freeShippingOver: 100_000, returnFee: 2_727, returnFeeFreeShipping: 5_455, returnFeeGross: 3_000, returnFeeFreeShippingGross: 6_000 },
+  S2: { id: 'sup-daehan', name: '대한문구유통', leadDays: 3, trustScore: 88, recentAwards: 5, directPurchase: true, shippingFee: 2_727, shippingFeeGross: 3_000, freeShippingOver: 50_000, returnFee: 2_727, returnFeeGross: 3_000 },
   S3: { id: 'sup-seoulmro', name: '서울MRO', leadDays: 1, trustScore: 81, recentAwards: 2, directPurchase: false, shippingFee: null, freeShippingOver: null },
   S4: { id: 'sup-green', name: '그린위생', leadDays: 2, trustScore: 85, recentAwards: 3, directPurchase: true, shippingFee: 3_000, freeShippingOver: 80_000, returnFee: 2_500, returnFeeFreeShipping: 5_000 },
 }
@@ -189,12 +194,15 @@ function buildOffers(spec: StubProductSpec): CatalogOffer[] {
       recentAwards: supplier.recentAwards,
       directPurchase: supplier.directPurchase,
       shippingFee: supplier.shippingFee,
+      shippingFeeGross: supplier.shippingFeeGross ?? null,
       freeShippingOver: supplier.freeShippingOver,
       // 배송조건이 있는 업체는 기본 조건 «basic», 오퍼가 고른 조건이 있으면 그 조건(같은 업체라도 묶음이 갈린다)
       ...(supplier.shippingFee !== null ? { shippingPolicyId: offer.policy ?? 'basic' } : {}),
       ...(offer.policy ? STUB_POLICIES[offer.policy] : {}),
       returnFee: supplier.returnFee ?? null,
       returnFeeFreeShipping: supplier.returnFeeFreeShipping ?? null,
+      returnFeeGross: supplier.returnFeeGross ?? null,
+      returnFeeFreeShippingGross: supplier.returnFeeFreeShippingGross ?? null,
     }
   })
 }

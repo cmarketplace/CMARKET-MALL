@@ -1,3 +1,4 @@
+import type { ShippingParts } from '@/lib/cart-amounts'
 import {
   stubCancelOrder,
   stubGetOrder,
@@ -51,6 +52,8 @@ export interface CreateOrderInput {
   shipping: number
   /** 그중 면세 몫(같은 스냅샷) */
   shippingTaxFree?: number
+  /** 배송비 세 몫(공급가액 축 과세 · 포함가 축 과세 · 면세) — 장바구니 조합이 낸 값(`shipping-policy.ts`) */
+  shippingParts?: ShippingParts | null
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<StorefrontOrder> {

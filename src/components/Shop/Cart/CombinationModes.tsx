@@ -1,6 +1,5 @@
 'use client'
 
-import { vatFromSupply } from '@/lib/cart-amounts'
 import {
   COMBINATION_LABEL,
   combinationAmounts,
@@ -36,7 +35,7 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
   const diff = singleTotal !== null ? singleTotal - bestTotal : null
   // 배송비는 부가세 포함으로 말한다 — 면세 몫은 부가세 없음(`shipping-policy.ts`, 대표 2026-12-19)
   const allTaxFree = best.shippingTaxFree === best.shipping
-  const bestShipping = `${won(best.shipping + vatFromSupply(best.shipping - best.shippingTaxFree))}원(${allTaxFree ? '면세' : '부가세 포함'})`
+  const bestShipping = `${won(combinationAmounts(best).shippingPayable ?? 0)}원(${allTaxFree ? '면세' : '부가세 포함'})`
 
   const cards: {
     key: CombinationMode

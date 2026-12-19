@@ -104,20 +104,20 @@ test("포함가가 0·소수·음수·문자면 공급가액으로 계산한다(
 
 test("배송비는 별도 축과 함께 부가세를 낸다(과세 줄이 있으면 예전과 같다)", () => {
   const amounts = calculateCartAmounts([{ unitPrice: 10_000, quantity: 1 }], { shipping: 3_000 });
-  assert.deepEqual(amounts, { supply: 10_000, shipping: 3_000, vat: 1_300, total: 14_300 });
+  assert.deepEqual(amounts, { supply: 10_000, shipping: 3_000, vat: 1_300, total: 14_300, shippingPayable: 3_300 });
   // 과세·면세가 섞여도 배송비 전부를 과세로(나누는 법은 대표 확인 전 — PR 본문)
   const mixed = calculateCartAmounts(
     [{ unitPrice: 10_000, quantity: 1 }, { unitPrice: 20_000, quantity: 1, taxFree: true }],
     { shipping: 3_000 },
   );
-  assert.deepEqual(mixed, { supply: 30_000, shipping: 3_000, vat: 1_300, total: 34_300 });
+  assert.deepEqual(mixed, { supply: 30_000, shipping: 3_000, vat: 1_300, total: 34_300, shippingPayable: 3_300 });
 });
 
 test("면세 줄만 있는 주문은 배송비도 면세 — 부가세 0(부수 용역은 주된 거래를 따름, 대표 2026-12-19)", () => {
   const amounts = calculateCartAmounts([{ unitPrice: 39_500, quantity: 1, taxFree: true }], { shipping: 3_000 });
-  assert.deepEqual(amounts, { supply: 39_500, shipping: 3_000, vat: 0, total: 42_500 });
+  assert.deepEqual(amounts, { supply: 39_500, shipping: 3_000, vat: 0, total: 42_500, shippingPayable: 3_000 });
   // 빈 장바구니는 «면세만» 이 아니다
-  assert.deepEqual(calculateCartAmounts([], { shipping: 3_000 }), { supply: 0, shipping: 3_000, vat: 300, total: 3_300 });
+  assert.deepEqual(calculateCartAmounts([], { shipping: 3_000 }), { supply: 0, shipping: 3_000, vat: 300, total: 3_300, shippingPayable: 3_300 });
 });
 
 test("배송비 1원 대조 — 무작위 2만 개: 배송비를 «주된 거래의 과세 구분을 따르는 한 줄» 로 넣은 세모 주문 금액과 1원까지 같다", () => {
@@ -179,7 +179,7 @@ const rowMap = rows => Object.fromEntries(rows.map(r => [r.key, r]));
 
 test("요약 줄 — 배송비는 부가세 포함, 부가세 줄은 나머지(상품 부가세), 세 줄 합 = 총액", () => {
   const amounts = calculateCartAmounts([{ unitPrice: 10_000, quantity: 3 }], { shipping: 3_000 });
-  assert.deepEqual(amounts, { supply: 30_000, shipping: 3_000, vat: 3_300, total: 36_300 });
+  assert.deepEqual(amounts, { supply: 30_000, shipping: 3_000, vat: 3_300, total: 36_300, shippingPayable: 3_300 });
   const rows = amountRows(amounts);
   assert.deepEqual(rows.map(r => r.key), ["supply", "vat", "shipping"]);
   const m = rowMap(rows);
@@ -201,7 +201,7 @@ test("요약 줄 — 면세 줄만 있으면 배송비도 면세(공급가액 ·
   const lines = [{ unitPrice: 20_000, quantity: 2, taxFree: true }];
   assert.equal(onlyTaxFree(lines), true);
   const amounts = calculateCartAmounts(lines, { shipping: 3_000 });
-  assert.deepEqual(amounts, { supply: 40_000, shipping: 3_000, vat: 0, total: 43_000 });
+  assert.deepEqual(amounts, { supply: 40_000, shipping: 3_000, vat: 0, total: 43_000, shippingPayable: 3_000 });
   const rows = amountRows(amounts, { taxFreeOnly: true });
   assert.deepEqual(rows.map(r => [r.key, r.text]), [
     ["supply", "40,000원"],
@@ -248,4 +248,21 @@ test("요약 줄 — 서버 주문의 부가세가 배송비 몫보다 작으면
     ["shipping", "3,000원"],
     ["vat", "0원"],
   ]);
+});
+
+test("배송비 포함가 축 — 3,000원(부가세 포함)은 손님이 3,000원 그대로 내고, 상품 축과 섞지 않고 한 번 역산(대표 2026-12-19)", () => {
+  // 과세 포함가 상품 22,000 + 포함가 배송비 3,000 → 배송비 공급가액 2,727 · 부가세 273, 상품은 20,000 · 2,000 그대로
+  const lines = [{ unitPrice: 10_000, unitGrossPrice: 11_000, quantity: 2 }];
+  const a = calculateCartAmounts(lines, { shippingParts: { exclusiveTaxable: 0, inclusiveTaxable: 3_000, taxFree: 0 } });
+  assert.deepEqual(a, { supply: 20_000, shipping: 2_727, vat: 2_273, total: 25_000, shippingPayable: 3_000 });
+  assert.deepEqual(amountRows(a, { shippingTaxFree: 0 }).map(r => [r.key, r.text]), [
+    ["supply", "20,000원"],
+    ["vat", "2,000원"],
+    ["shipping", "3,000원(부가세 포함)"],
+  ]);
+  // 면세 몫(포함가 = 공급가액)은 그대로, 섞인 축은 각자
+  const mixed = calculateCartAmounts([{ unitPrice: 10_000, quantity: 1 }, { unitPrice: 30_000, quantity: 1, taxFree: true }], {
+    shippingParts: { exclusiveTaxable: 0, inclusiveTaxable: 750, taxFree: 2_250 },
+  });
+  assert.deepEqual(mixed, { supply: 40_000, shipping: 2_932, vat: 1_068, total: 44_000, shippingPayable: 3_000 });
 });

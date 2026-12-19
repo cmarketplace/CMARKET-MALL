@@ -13,7 +13,7 @@ registerHooks({
 });
 
 const { calculateCartAmounts, supplyFromGross } = await import("./cart-amounts.ts");
-const { groupShipping, shippingFeeFor, shippingPolicyTypeOf, returnFeeFor } = await import("./shipping-policy.ts");
+const { groupShipping, shippingFeeFor, shippingPolicyTypeOf, returnFeeFor, shippingPartsOf } = await import("./shipping-policy.ts");
 const table = JSON.parse(readFileSync(new URL("./shipping-policy.cases.json", import.meta.url), "utf8"));
 
 /** 세모 줄 → 몰 금액 줄(`cart-amounts.ts`). 면세는 축과 무관하게 판매가 그대로(세모와 같음) */
@@ -31,6 +31,7 @@ function toTerms(policy, policyId) {
     shippingPolicyId: policyId ?? null,
     shippingPolicyType: policy?.type ?? null,
     shippingFee: policy?.shippingFee ?? (policy?.type === "FREE" ? 0 : null),
+    shippingFeeGross: policy?.shippingFeeGross ?? null,
     freeShippingOver: policy?.freeShippingOver ?? null,
     shippingPerQuantity: policy?.perQuantity ?? null,
   };
@@ -42,13 +43,13 @@ export function computeCase(c) {
     return { supplier: line.supplierId, terms: toTerms(c.policies[key], line.shippingPolicyId), line: toAmountLine(line), item: line };
   });
   const groups = groupShipping(inputs);
-  const shipping = groups.reduce((sum, g) => sum + g.shippingFee, 0);
-  const shippingTaxFree = groups.reduce((sum, g) => sum + g.shippingTaxFree, 0);
-  const amounts = calculateCartAmounts(inputs.map(i => i.line), { shipping, shippingTaxFree });
+  const parts = shippingPartsOf(groups);
+  const amounts = calculateCartAmounts(inputs.map(i => i.line), { shippingParts: parts });
   return {
     goodsSupply: amounts.supply,
     shipping: amounts.shipping,
-    shippingTaxFree,
+    shippingTaxFree: parts.taxFree,
+    shippingPayable: amounts.shippingPayable,
     vat: amounts.vat,
     total: amounts.total,
     groups: groups.map(g => ({ key: g.key, goodsGross: g.goodsGross, quantity: g.quantity, shippingFee: g.shippingFee, shippingTaxFree: g.shippingTaxFree })),
@@ -79,11 +80,16 @@ test("수량별 — ⌈수량 ÷ every⌉ × fee, 0개는 0, 조건이 깨졌으
   assert.equal(shippingFeeFor({ ...terms, shippingPerQuantity: null, shippingFee: 3_000 }, { goodsGross: 0, quantity: 30 }), 3_000);
 });
 
-test("반품비 — 처음 배송이 무료였으면 업체가 정한 값, 없으면 기본 값 · 반품비가 없으면 null", () => {
-  assert.equal(returnFeeFor({ shippingFee: 3_000, freeShippingOver: null, returnFee: 3_000, returnFeeFreeShipping: 6_000 }, false), 3_000);
-  assert.equal(returnFeeFor({ shippingFee: 3_000, freeShippingOver: null, returnFee: 3_000, returnFeeFreeShipping: 6_000 }, true), 6_000);
-  assert.equal(returnFeeFor({ shippingFee: 3_000, freeShippingOver: null, returnFee: 3_000 }, true), 3_000);
-  assert.equal(returnFeeFor({ shippingFee: 3_000, freeShippingOver: null }, true), null);
+test("반품비 — 처음 배송이 무료였으면 업체가 정한 값, 없으면 기본 값 · 포함가가 있으면 포함가 · 반품비가 없으면 null", () => {
+  const base = { shippingFee: 3_000, freeShippingOver: null };
+  assert.deepEqual(returnFeeFor({ ...base, returnFee: 3_000, returnFeeFreeShipping: 6_000 }, false), { amount: 3_000, includesVat: false });
+  assert.deepEqual(returnFeeFor({ ...base, returnFee: 3_000, returnFeeFreeShipping: 6_000 }, true), { amount: 6_000, includesVat: false });
+  assert.deepEqual(returnFeeFor({ ...base, returnFee: 3_000 }, true), { amount: 3_000, includesVat: false });
+  assert.equal(returnFeeFor(base, true), null);
+  // 포함가 3,000·6,000(대표 12-19) — 옛 공급가액 칸(2,727·5,455)보다 먼저
+  const gross = { ...base, returnFee: 2_727, returnFeeFreeShipping: 5_455, returnFeeGross: 3_000, returnFeeFreeShippingGross: 6_000 };
+  assert.deepEqual(returnFeeFor(gross, false), { amount: 3_000, includesVat: true });
+  assert.deepEqual(returnFeeFor(gross, true), { amount: 6_000, includesVat: true });
 });
 
 /* ── 무작위 대조 — 세모 주문 산식으로 따로 셈한 값과 1원까지 ───────────────────────────── */
@@ -102,7 +108,7 @@ function semoOrderAmounts(lines) {
   return { supply: totalSupply, vat: totalVat, total: totalSupply + totalVat };
 }
 
-test("무작위 대조 2만 개 — 묶음마다 비율로 나눈 배송비(과세 몫 내림)를 세모 산식에 별도가 줄로 넣은 값과 같다", () => {
+test("무작위 대조 2만 개 — 묶음마다 비율로 나눈 배송비(과세 몫 내림): 공급가액 축은 별도가 줄로, 포함가 축은 배송비끼리 한 번 역산한 값과 같다", () => {
   let seed = 20261219;
   const rand = n => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -118,8 +124,17 @@ test("무작위 대조 2만 개 — 묶음마다 비율로 나눈 배송비(과�
       const key = `${supplierId}|${shippingPolicyId ?? ""}`;
       if (!policies[key]) {
         const type = kinds[rand(kinds.length)];
+        const gross = rand(2) === 0; // 포함가 축 조건(대표 12-19 «3,000원은 부가세 포함»)
+        const fee = 500 + rand(9_500);
+        const perFee = 100 + rand(5_000);
         policies[key] = type
-          ? { type, shippingFee: 500 + rand(9_500), freeShippingOver: 10_000 + rand(200_000), perQuantity: { every: 1 + rand(12), fee: 100 + rand(5_000) } }
+          ? {
+              type,
+              shippingFee: gross ? supplyFromGross(fee) : fee,
+              ...(gross ? { shippingFeeGross: fee } : {}),
+              freeShippingOver: 10_000 + rand(200_000),
+              perQuantity: { every: 1 + rand(12), fee: gross ? supplyFromGross(perFee) : perFee, ...(gross ? { feeGross: perFee } : {}) },
+            }
           : undefined;
       }
       const taxCategory = rand(3) === 0 ? "EXEMPT" : "TAXABLE";
@@ -129,8 +144,9 @@ test("무작위 대조 2만 개 — 묶음마다 비율로 나눈 배송비(과�
     const c = { lines, policies };
     const mall = computeCase(c);
 
-    // 따로 셈: 묶음마다 F(몰 shippingFeeFor 와 같은 표의 값) → T·E 는 세모 산식 → 과세 몫 ⌊F × T ÷ (T + E)⌋
+    // 따로 셈: 묶음마다 F(몰 shippingFeeFor 와 같은 표의 값, 조건의 축 그대로) → T·E 는 세모 산식 → 과세 몫 ⌊F × T ÷ (T + E)⌋
     let taxableShipping = 0;
+    let inclusiveShipping = 0;
     let taxFreeShipping = 0;
     for (const group of mall.groups) {
       const gl = lines.filter(l => `${l.supplierId}|${l.shippingPolicyId ?? ""}` === group.key);
@@ -146,7 +162,9 @@ test("무작위 대조 2만 개 — 묶음마다 비율로 나눈 배송비(과�
         const E = semoOrderAmounts(exempt).supply;
         share = T + E === 0 ? F : Number((BigInt(F) * BigInt(T)) / BigInt(T + E));
       }
-      taxableShipping += share;
+      const policy = policies[group.key];
+      if (policy?.shippingFeeGross !== undefined || (policy?.type === "PER_QUANTITY" && policy?.perQuantity?.feeGross !== undefined)) inclusiveShipping += share;
+      else taxableShipping += share;
       taxFreeShipping += F - share;
     }
     const semo = semoOrderAmounts([
@@ -154,12 +172,16 @@ test("무작위 대조 2만 개 — 묶음마다 비율로 나눈 배송비(과�
       { quantity: 1, salePrice: taxableShipping, priceTaxType: "EXCLUSIVE", taxCategory: "TAXABLE" },
       { quantity: 1, salePrice: taxFreeShipping, priceTaxType: "EXCLUSIVE", taxCategory: "EXEMPT" },
     ]);
+    // 포함가 축 배송비는 상품과 섞지 않고 배송비끼리 한 번 역산
+    const inSupply = Math.floor((20 * inclusiveShipping + 11) / 22);
+    const expected = { supply: semo.supply + inSupply, vat: semo.vat + (inclusiveShipping - inSupply), total: semo.total + inclusiveShipping };
     assert.deepEqual(
       { supply: mall.goodsSupply + mall.shipping, vat: mall.vat, total: mall.total },
-      semo,
+      expected,
       JSON.stringify(c),
     );
     assert.equal(mall.shippingTaxFree, taxFreeShipping);
+    assert.equal(mall.shippingPayable, taxableShipping + Math.round(taxableShipping * 0.1) + inclusiveShipping + taxFreeShipping);
   }
   assert.ok(mixedGroups > 3_000, `섞인 묶음 ${mixedGroups}개`);
 });

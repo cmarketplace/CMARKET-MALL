@@ -86,6 +86,7 @@ interface SemoQuotePayload {
   shipping: number
   /** 배송비의 면세 몫(공급가액) — 배송 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`shipping-policy.ts`). 없으면 줄이 모두 면세일 때만 전부 */
   shippingTaxFree?: number | null
+  shippingPayable?: number | null
   vat: number
   total: number
   supplierCount: number
@@ -115,6 +116,7 @@ function toMallQuote(quote: SemoQuotePayload): StorefrontQuote {
     supply: quote.supply,
     shipping: quote.shipping,
     shippingTaxFree: typeof quote.shippingTaxFree === 'number' ? quote.shippingTaxFree : null,
+    shippingPayable: typeof quote.shippingPayable === 'number' ? quote.shippingPayable : null,
     vat: quote.vat,
     total: quote.total,
     supplierCount: quote.supplierCount,

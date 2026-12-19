@@ -48,7 +48,7 @@ export function quoteLineAmount(
  *   (대표 2026-12-19 «이미 나간 옛 견적서는 그대로»).
  */
 export function quoteAmountRows(
-  quote: Pick<StorefrontQuote, 'lines' | 'supply' | 'shipping' | 'vat' | 'total' | 'shippingTaxFree'>,
+  quote: Pick<StorefrontQuote, 'lines' | 'supply' | 'shipping' | 'vat' | 'total' | 'shippingTaxFree' | 'shippingPayable'>,
 ): AmountRow[] {
   const legacy = quote.lines.some(line => quoteLineAmount(line).note === '부가세 별도')
   if (legacy) {
@@ -60,7 +60,13 @@ export function quoteAmountRows(
     ]
   }
   return amountRows(
-    { supply: quote.supply, shipping: quote.shipping, vat: quote.vat, total: quote.total },
+    {
+      supply: quote.supply,
+      shipping: quote.shipping,
+      vat: quote.vat,
+      total: quote.total,
+      ...(typeof quote.shippingPayable === 'number' ? { shippingPayable: quote.shippingPayable } : {}),
+    },
     typeof quote.shippingTaxFree === 'number'
       ? { shippingTaxFree: quote.shippingTaxFree }
       : { taxFreeOnly: onlyTaxFree(quote.lines) },

@@ -70,12 +70,19 @@ export interface CatalogOffer {
   shippingPolicyId?: string | null;
   /** 배송조건 유형. 없으면 값으로 정한다(`shippingPolicyTypeOf`) */
   shippingPolicyType?: ShippingPolicyType | null;
-  /** 수량별 배송비 — ⌈묶음 수량 합 ÷ every⌉ × fee(공급가액) */
-  shippingPerQuantity?: { every: number; fee: number } | null;
+  /** 수량별 배송비 — ⌈묶음 수량 합 ÷ every⌉ × fee(공급가액). `feeGross` 가 있으면 그 포함가로 */
+  shippingPerQuantity?: { every: number; fee: number; feeGross?: number | null } | null;
   /** 단순 변심 반품비(편도, 공급가액). 불량·오배송은 받지 않는다 */
   returnFee?: number | null;
   /** 처음 배송이 무료였을 때의 단순 변심 반품비(공급가액). 비면 `returnFee` 와 같다 */
   returnFeeFreeShipping?: number | null;
+  /**
+   * 부가세 포함가로 정한 배송비·반품비(대표 2026-12-19 «기본 배송비 3,000원은 부가세 포함»). 있으면 이 값을 그대로
+   * 보이고 계산에 쓴다(`shipping-policy.ts`) — 세모는 옛 공급가액 칸에도 역산 값(3,000 → 2,727)을 함께 싣는다.
+   */
+  shippingFeeGross?: number | null;
+  returnFeeGross?: number | null;
+  returnFeeFreeShippingGross?: number | null;
   /** 이 판매처의 업체 단위 의무구매 제도. 선택 필드 — 장바구니에 남은 옛 줄 대비 */
   programs?: string[];
   /**

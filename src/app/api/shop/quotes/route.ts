@@ -157,6 +157,7 @@ export async function POST(request: Request) {
       lines,
       shipping: result.shipping,
       shippingTaxFree: result.shippingTaxFree,
+      shippingParts: result.shippingParts,
       subscription: null,
     })
     return NextResponse.json({ quote }, { status: 201 })

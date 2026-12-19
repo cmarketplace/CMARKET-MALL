@@ -54,6 +54,8 @@ export interface StorefrontQuote {
   shipping: number
   /** 배송비의 면세 몫(공급가액) — 배송 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`shipping-policy.ts`). 없으면 줄이 모두 면세일 때만 전부 */
   shippingTaxFree?: number | null
+  /** 손님이 내는 배송비(부가세 포함) — 포함가 축 배송비 그대로 + 공급가액 축 과세 몫과 그 부가세 + 면세 몫. 없으면(옛 주문) 공급가액에서 셈 */
+  shippingPayable?: number | null
   vat: number
   total: number
   supplierCount: number

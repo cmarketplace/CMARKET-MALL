@@ -112,9 +112,13 @@ interface StorefrontOfferRow {
   /** 업체 배송조건(2026-12-19 세모 — 없으면 null, 지금처럼 동작). 금액 축은 `shipping-policy.ts` */
   shippingPolicyId?: string | null;
   shippingPolicyType?: string | null;
-  shippingPerQuantity?: { every?: number | null; fee?: number | null } | null;
+  shippingPerQuantity?: { every?: number | null; fee?: number | null; feeGross?: number | null } | null;
   returnFee?: number | null;
   returnFeeFreeShipping?: number | null;
+  /** 부가세 포함가로 정한 배송비·반품비(있으면 몰이 먼저 읽는다) */
+  shippingFeeGross?: number | null;
+  returnFeeGross?: number | null;
+  returnFeeFreeShippingGross?: number | null;
   /** 이 판매처(공급사)의 업체 단위 의무구매 제도 — 실적은 이 판매처에서 사야 인정된다 */
   programs?: string[] | null;
 }
@@ -150,7 +154,11 @@ const nonNegative = (value: unknown): number | null => {
 const perQuantityOf = (value: StorefrontOfferRow["shippingPerQuantity"]): CatalogOffer["shippingPerQuantity"] => {
   const every = num(value?.every);
   const fee = num(value?.fee);
-  return every !== null && every >= 1 && fee !== null && fee >= 0 ? { every: Math.floor(every), fee } : null;
+  const feeGross = nonNegative(value?.feeGross);
+  if (every === null || every < 1) return null;
+  // 포함가만 실린 조건도 받는다(옛 칸이 비어도 포함가로 센다)
+  if ((fee === null || fee < 0) && feeGross === null) return null;
+  return { every: Math.floor(every), fee: fee !== null && fee >= 0 ? fee : 0, feeGross };
 };
 
 function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
@@ -180,6 +188,9 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
     shippingPerQuantity: perQuantityOf(row.shippingPerQuantity),
     returnFee: nonNegative(row.returnFee),
     returnFeeFreeShipping: nonNegative(row.returnFeeFreeShipping),
+    shippingFeeGross: nonNegative(row.shippingFeeGross),
+    returnFeeGross: nonNegative(row.returnFeeGross),
+    returnFeeFreeShippingGross: nonNegative(row.returnFeeFreeShippingGross),
     programs: strings(row.programs),
   };
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import type { ShippingParts } from '@/lib/cart-amounts'
 
 import { toErrorResponse } from '@/lib/api-errors'
 import { createOrder, listOrders, OrderError } from '@/lib/orders'
@@ -58,6 +59,7 @@ interface OrderRequestBody {
   payment?: unknown
   shipping?: unknown
   shippingTaxFree?: unknown
+  shippingParts?: unknown
 }
 
 /** 본문의 품목 배열을 신뢰할 수 있는 모양으로 좁힌다. 한 줄이라도 깨졌으면 전체 거절. */
@@ -239,6 +241,7 @@ export async function POST(request: Request) {
 
   const shipping = Math.max(0, Math.round(Number(body.shipping) || 0))
   const shippingTaxFree = Math.min(shipping, Math.max(0, Math.round(Number(body.shippingTaxFree) || 0)))
+  const shippingParts = parseShippingParts(body.shippingParts)
 
   // 견적번호 — 내 것이어야 하고, 유효기간 안이어야 한다. 아니면 주문을 세우지 않는다:
   // 만료된 견적 단가로 품의가 났는데 주문이 다른 값으로 서면 담당자가 설명할 길이 없다.
@@ -283,6 +286,7 @@ export async function POST(request: Request) {
       payment,
       shipping,
       shippingTaxFree,
+      shippingParts,
     })
 
     return NextResponse.json({ order }, { status: 201 })
@@ -325,4 +329,16 @@ export async function GET() {
   } catch (error) {
     return toErrorResponse(error, '주문 내역을 불러오지 못했습니다.')
   }
+}
+
+/** 배송비 세 몫 — 스텁이 화면 스냅샷을 믿는 값(세모 모드에서는 세모가 셈한다). 모양이 틀리면 없음(옛 모양으로 셈) */
+function parseShippingParts(value: unknown): ShippingParts | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Record<string, unknown>
+  const whole = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n) : null)
+  const exclusiveTaxable = whole(raw.exclusiveTaxable)
+  const inclusiveTaxable = whole(raw.inclusiveTaxable)
+  const taxFree = whole(raw.taxFree)
+  if (exclusiveTaxable === null || inclusiveTaxable === null || taxFree === null) return null
+  return { exclusiveTaxable, inclusiveTaxable, taxFree }
 }

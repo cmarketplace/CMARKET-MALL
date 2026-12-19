@@ -112,6 +112,9 @@ function collapseOffers(offers: CatalogOffer[]): CatalogOffer {
     shippingPerQuantity: null,
     returnFee: null,
     returnFeeFreeShipping: null,
+    shippingFeeGross: null,
+    returnFeeGross: null,
+    returnFeeFreeShippingGross: null,
     // «링크로 바로 사기» 오퍼만 있는 상품은 수량별 단가 근거를 그대로 둔다(판매자 실명은 근거에 없다).
     ...(offers.length === 1 && offers[0].link ? { link: offers[0].link } : {}),
   }

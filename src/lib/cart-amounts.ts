@@ -67,12 +67,30 @@ export interface AmountLine {
 export interface CartAmounts {
   /** 공급가액 합(배송비 제외) */
   supply: number
-  /** 배송비 합 */
+  /** 배송비 공급가액 합 */
   shipping: number
-  /** 부가세 — 별도 줄(+배송비)·포함 줄에서 각각 한 번만 산출 */
+  /** 부가세 — 축마다 합계에서 한 번만 산출(상품 별도 축 + 배송비 공급가액 축 과세 몫 · 상품 포함 축 · 배송비 포함가 축) */
   vat: number
   /** 청구 총액 */
   total: number
+  /**
+   * 손님이 내는 배송비(부가세 포함) — 포함가 축 배송비는 그 값 그대로, 공급가액 축 과세 몫은 부가세를 더한 값, 면세 몫은 그대로.
+   * 요약 칸 «배송비» 줄이 이 값이다(`amountRows`). 세모 주문·견적 응답의 `shippingPayable` 과 같은 값.
+   */
+  shippingPayable?: number
+}
+
+/**
+ * 배송비를 금액 산식에 넣는 세 몫(`shipping-policy.ts` `shippingPartsOf`, 대표 2026-12-19):
+ *
+ *   exclusiveTaxable  공급가액 축 배송비의 과세 몫 — 상품 별도 축에 더해 부가세를 한 번
+ *   inclusiveTaxable  포함가 축 배송비의 과세 몫(부가세 포함) — **상품과 섞지 않고** 배송비끼리 한 번 역산(⌊(20X+11)/22⌋)
+ *   taxFree           면세 몫(포함가 = 공급가액)
+ */
+export interface ShippingParts {
+  exclusiveTaxable: number
+  inclusiveTaxable: number
+  taxFree: number
 }
 
 export function lineUnitPrice(line: AmountLine): number {
@@ -145,7 +163,7 @@ export function supplyFromGross(gross: number): number {
 
 export function calculateCartAmounts(
   lines: readonly AmountLine[],
-  options: { shipping?: number; shippingTaxFree?: number } = {},
+  options: { shipping?: number; shippingTaxFree?: number; shippingParts?: ShippingParts | null } = {},
 ): CartAmounts {
   let exclusiveSupply = 0
   let grossTotal = 0
@@ -160,21 +178,43 @@ export function calculateCartAmounts(
     else exclusiveSupply += lineUnitPrice(line) * line.quantity
   }
 
-  const shipping = Math.max(0, Math.round(options.shipping ?? 0))
-  // 배송비는 주된 거래를 따른다 — 면세 몫은 부가세 없음, 과세 몫은 별도 축에서 한 번(대표 2026-12-19)
-  const taxableShipping = shipping - shippingTaxFreeOf(lines, shipping, options.shippingTaxFree)
+  // 배송비는 주된 거래를 따른다 — 면세 몫은 부가세 없음, 과세 몫은 자기 축에서 한 번(대표 2026-12-19)
+  const parts = shippingPartsFrom(lines, options)
 
-  // 별도 축: 공급가액(+과세 배송비)에서 부가세를 한 번
+  // 별도 축: 공급가액(+공급가액 축 과세 배송비)에서 부가세를 한 번
   const exclusiveSupplyRounded = Math.round(exclusiveSupply)
-  const exclusiveVat = vatFromSupply(exclusiveSupplyRounded + taxableShipping)
+  const exclusiveVat = vatFromSupply(exclusiveSupplyRounded + parts.exclusiveTaxable)
   // 포함 축: 포함가 합에서 공급가액을 한 번 역산하고 부가세는 나머지
   const inclusiveSupply = supplyFromGross(grossTotal)
   const inclusiveVat = grossTotal - inclusiveSupply
+  // 배송비 포함가 축: 상품과 섞지 않고 배송비 과세 몫끼리 한 번 역산(손님이 내는 배송비가 정확히 그 값)
+  const shippingInclusiveSupply = supplyFromGross(parts.inclusiveTaxable)
+  const shippingInclusiveVat = parts.inclusiveTaxable - shippingInclusiveSupply
 
   const supply = exclusiveSupplyRounded + inclusiveSupply + Math.round(taxFreeSupply)
-  const vat = exclusiveVat + inclusiveVat
+  const shipping = parts.exclusiveTaxable + shippingInclusiveSupply + parts.taxFree
+  const vat = exclusiveVat + inclusiveVat + shippingInclusiveVat
+  const shippingPayable = parts.exclusiveTaxable + vatFromSupply(parts.exclusiveTaxable) + parts.inclusiveTaxable + parts.taxFree
 
-  return { supply, shipping, vat, total: supply + shipping + vat }
+  return { supply, shipping, vat, total: supply + shipping + vat, shippingPayable }
+}
+
+/** 넘겨받은 세 몫, 없으면 옛 모양(`shipping` 공급가액 + `shippingTaxFree`)을 세 몫으로 */
+function shippingPartsFrom(
+  lines: readonly AmountLine[],
+  options: { shipping?: number; shippingTaxFree?: number; shippingParts?: ShippingParts | null },
+): ShippingParts {
+  const whole = (n: number | undefined) => Math.max(0, Math.round(Number.isFinite(n) ? (n as number) : 0))
+  if (options.shippingParts) {
+    return {
+      exclusiveTaxable: whole(options.shippingParts.exclusiveTaxable),
+      inclusiveTaxable: whole(options.shippingParts.inclusiveTaxable),
+      taxFree: whole(options.shippingParts.taxFree),
+    }
+  }
+  const shipping = whole(options.shipping)
+  const taxFree = shippingTaxFreeOf(lines, shipping, options.shippingTaxFree)
+  return { exclusiveTaxable: shipping - taxFree, inclusiveTaxable: 0, taxFree }
 }
 
 /* ── 요약 칸 금액 줄 ─────────────────────────────────────────────── */
@@ -227,10 +267,13 @@ export function amountRows(
       : options.taxFreeOnly
         ? amounts.shipping
         : 0
-  const shippingVat = vatFromSupply(amounts.shipping - shippingTaxFree)
+  // 손님이 내는 배송비 — 계산이 준 값(포함가 축 포함), 없으면(서버가 안 준 옛 주문) 공급가액 + 과세 몫 부가세
+  const payable =
+    typeof amounts.shippingPayable === 'number' ? amounts.shippingPayable : amounts.shipping + vatFromSupply(amounts.shipping - shippingTaxFree)
+  const shippingVat = payable - amounts.shipping
 
   // 서버가 준 주문 금액의 부가세가 배송비 몫보다 작으면(배송비에 부가세를 안 붙인 금액) 떼어 낼 것이 없다 — 그대로 둔다.
-  if (shippingVat > amounts.vat) {
+  if (shippingVat > amounts.vat || shippingVat < 0) {
     return [
       { key: 'supply', amount: amounts.supply, text: won(amounts.supply) },
       { key: 'shipping', amount: amounts.shipping, text: amounts.shipping > 0 ? won(amounts.shipping) : '무료' },
@@ -238,7 +281,7 @@ export function amountRows(
     ]
   }
 
-  const shipping = amounts.shipping + shippingVat
+  const shipping = payable
   const vat = amounts.vat - shippingVat
   const note = shippingTaxFree === amounts.shipping ? (amounts.vat === 0 || options.shippingTaxFree !== undefined ? '(면세)' : '') : '(부가세 포함)'
   return [
