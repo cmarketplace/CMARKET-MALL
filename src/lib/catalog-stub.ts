@@ -1,6 +1,7 @@
 import { PRODUCT_IMAGES } from '@/components/Shop/image.data'
 import type { CatalogOffer, MarketBenchmark, Product } from '@/components/Shop/product.data'
 import { TENANT } from '@/config/tenant'
+import { productCustomerPrice } from '@/lib/offer-pricing'
 import type { StorefrontCategoryGroup, StorefrontPage, StorefrontQuery } from '@/lib/semo-feed'
 
 /**
@@ -267,12 +268,13 @@ export function stubPage(query: StorefrontQuery = {}): StorefrontPage {
   })
 
   const products = rows.map(spec => toProduct(spec, false))
+  // 가격순은 카드에 보이는 값(부가세 포함)으로 — 세모 정렬과 같은 키(대표 2026-12-19)
   switch (query.sort) {
     case 'price_asc':
-      products.sort((a, b) => a.basePrice - b.basePrice)
+      products.sort((a, b) => productCustomerPrice(a) - productCustomerPrice(b))
       break
     case 'price_desc':
-      products.sort((a, b) => b.basePrice - a.basePrice)
+      products.sort((a, b) => productCustomerPrice(b) - productCustomerPrice(a))
       break
     case 'name':
       products.sort((a, b) => a.name.localeCompare(b.name, 'ko'))

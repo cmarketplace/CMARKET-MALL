@@ -4,7 +4,9 @@ import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
+import { amountRows, onlyTaxFree } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
+import { customerShippingAmount } from '@/lib/offer-facts'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -59,6 +61,9 @@ export default function CartSummary({
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
   const amounts = combinationAmounts(result)
+  // 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19)
+  const taxFreeOnly = onlyTaxFree(result.lines)
+  const rows = amountRows(amounts, { taxFreeOnly })
   const hasSelection = result.lines.length > 0
   const n = result.supplierCount
   const quoteStillValid = activeQuote ? isQuoteValid(activeQuote) : false
@@ -122,7 +127,8 @@ export default function CartSummary({
                   </span>
                 </span>
                 <span className="text-muted shrink-0 tabular-nums">
-                  공급가 {won(group.supply)}원{group.shippingFee > 0 ? ` +배송 ${won(group.shippingFee)}` : ''}
+                  {taxFreeOnly ? `공급가 ${won(group.supply)}원` : `${won(group.customerAmount)}원`}
+                  {group.shippingFee > 0 ? ` +배송 ${won(customerShippingAmount(group.shippingFee, taxFreeOnly))}원` : ''}
                 </span>
               </li>
             ))}
@@ -130,20 +136,14 @@ export default function CartSummary({
         )}
 
         <div className="border-bg space-y-2 border-t border-dashed pt-3">
-          <div className="flex items-center justify-between">
-            <span className="text-muted">공급가액</span>
-            <span className="text-text font-medium tabular-nums">{won(amounts.supply)}원</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted">배송비{anonymous ? '' : ` (${n}건)`}</span>
-            <span className="text-text font-medium tabular-nums">
-              {amounts.shipping > 0 ? `${won(amounts.shipping)}원` : '무료'}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted">부가세 10%</span>
-            <span className="text-text font-medium tabular-nums">{won(amounts.vat)}원</span>
-          </div>
+          {rows.map(row => (
+            <div key={row.key} className="flex items-center justify-between gap-3">
+              <span className="text-muted shrink-0">
+                {row.key === 'supply' ? '공급가액' : row.key === 'vat' ? '부가세 10%' : `배송비${anonymous ? '' : ` (${n}건)`}`}
+              </span>
+              <span className="text-text text-right font-medium tabular-nums">{row.text}</span>
+            </div>
+          ))}
         </div>
       </div>
 

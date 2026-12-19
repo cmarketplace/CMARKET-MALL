@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Heart, Search } from "lucide-react";
 
 import { useShop } from "@/app/providers/ShopProvider";
+import { productCustomerPrice } from "@/lib/offer-pricing";
 import type { Product } from "./product.data";
 import ProductCard from "./ProductCard";
 import ProductCardSkeleton from "./ProductCardSkeleton";
@@ -186,13 +187,13 @@ export default function ProductGrid({
   });
 
   // 「추천순」은 피드가 내려준 순서 그대로다 — 세모 마스터가 승인한 순서에 의미가 있다.
-  // sort 는 원본을 뒤집으므로 복사본에 건다.
+  // sort 는 원본을 뒤집으므로 복사본에 건다. 가격순은 카드에 보이는 값(부가세 포함, 대표 2026-12-19)으로.
   const sortedProducts =
     serverMode || sortOrder === "recommended" || sortOrder === "reorder"
       ? filteredProducts
       : [...filteredProducts].sort((a, b) => {
-          if (sortOrder === "price_asc") return a.basePrice - b.basePrice;
-          if (sortOrder === "price_desc") return b.basePrice - a.basePrice;
+          if (sortOrder === "price_asc") return productCustomerPrice(a) - productCustomerPrice(b);
+          if (sortOrder === "price_desc") return productCustomerPrice(b) - productCustomerPrice(a);
 
           return a.name.localeCompare(b.name, "ko");
         });

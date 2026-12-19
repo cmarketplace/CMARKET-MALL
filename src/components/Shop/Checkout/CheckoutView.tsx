@@ -9,7 +9,14 @@ import { CreditCard, FileText } from 'lucide-react'
 import ShopNav from '@/components/Shop/ShopNav'
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
-import { calculateCartAmounts, customerPriceNote, customerUnitPrice } from '@/lib/cart-amounts'
+import {
+  amountRows,
+  calculateCartAmounts,
+  customerPriceNote,
+  customerUnitPrice,
+  onlyTaxFree,
+  type AmountRowKey,
+} from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
   DEAL_TYPE_LABEL,
@@ -68,6 +75,7 @@ type PaymentOptionsState =
   | { status: 'error'; message: string }
 
 const won = (n: number) => n.toLocaleString('ko-KR')
+const AMOUNT_ROW_LABEL: Record<AmountRowKey, string> = { supply: '공급가액', vat: '부가세', shipping: '배송비' }
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }).format(
     new Date(iso),
@@ -804,9 +812,10 @@ export default function CheckoutView({
 
             <dl className="mt-4 space-y-2 text-sm">
               {[
-                ['공급가액', `${won(amounts.supply)}원`],
-                ['배송비', amounts.shipping > 0 ? `${won(amounts.shipping)}원` : '무료'],
-                ['부가세', `${won(amounts.vat)}원`],
+                // 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19)
+                ...amountRows(amounts, { taxFreeOnly: onlyTaxFree(lines.map(line => ({ taxFree: taxFreeOf(line) }))) }).map(
+                  row => [AMOUNT_ROW_LABEL[row.key], row.text],
+                ),
                 ['결제수단', PAYMENT_METHOD_LABEL[paymentMethod]],
                 [
                   '계약 상대',

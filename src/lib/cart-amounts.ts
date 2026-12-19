@@ -39,6 +39,7 @@ import type { Product } from '@/components/Shop/product.data'
  * ## 배송비
  *
  * 공급사 단위로 붙는다(`cart-combination.ts`). 과세 대상이라 별도 줄과 함께 부가세를 산출한다.
+ * 화면에는 부가세 포함으로 보인다(`amountRows`, 대표 2026-12-19) — 계산은 그대로다.
  */
 
 /** 한국 일반 과세 부가세율. 씨마켓 `bid-rules/vat.ts` 의 `VAT_RATE` 와 같다. */
@@ -168,4 +169,55 @@ export function calculateCartAmounts(
   const vat = exclusiveVat + inclusiveVat
 
   return { supply, shipping, vat, total: supply + shipping + vat }
+}
+
+/* ── 요약 칸 금액 줄 ─────────────────────────────────────────────── */
+
+/** 면세·영세 줄만 있는가(빈 목록은 아니다). 요약 칸 모양을 «그대로» 둘지 정한다(`amountRows`). */
+export function onlyTaxFree(lines: readonly { taxFree?: boolean | null }[]): boolean {
+  return lines.length > 0 && lines.every(line => line.taxFree === true)
+}
+
+export type AmountRowKey = 'supply' | 'vat' | 'shipping'
+
+export interface AmountRow {
+  key: AmountRowKey
+  amount: number
+  /** 화면에 찍을 값 — «12,000원» · 배송비는 «3,300원(부가세 포함)» 또는 «무료» */
+  text: string
+}
+
+/**
+ * 요약 칸의 금액 줄 — 장바구니·결제 화면·주문 완료가 같은 줄을 같은 순서로 그린다.
+ *
+ * **배송비는 부가세 포함으로 보인다**(대표 2026-12-19 «배송비 포함가로 보이기»). 계산은 바꾸지 않는다 —
+ * 배송비의 부가세는 별도 축(공급가액 + 배송비)에서 한 번 나온다(`calculateCartAmounts`). 그중 배송비 몫을
+ * round(배송비 × 10%) 로 떼어 배송비 줄에 붙이고 부가세 줄에는 나머지(상품 부가세)를 둔다. 그래서 세 줄을
+ * 더하면 총액과 1원까지 같다. 순서는 공급가액 · 부가세 · 배송비 — 상품 두 줄을 붙여 둔다.
+ *
+ * 면세 줄만 있는 주문은 그대로 둔다(대표 2026-12-19) — 공급가액 · 배송비(공급가액) · 부가세(배송비의 부가세).
+ */
+export function amountRows(amounts: CartAmounts, options: { taxFreeOnly?: boolean } = {}): AmountRow[] {
+  const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+  const shippingText = (n: number, includesVat: boolean) =>
+    amounts.shipping > 0 ? `${won(n)}${includesVat ? '(부가세 포함)' : ''}` : '무료'
+
+  const shippingVat = amounts.shipping > 0 ? vatFromSupply(amounts.shipping) : 0
+
+  // 서버가 준 주문 금액의 부가세가 배송비 몫보다 작으면(배송비에 부가세를 안 붙인 금액) 떼어 낼 것이 없다 — 그대로 둔다.
+  if (options.taxFreeOnly || shippingVat > amounts.vat) {
+    return [
+      { key: 'supply', amount: amounts.supply, text: won(amounts.supply) },
+      { key: 'shipping', amount: amounts.shipping, text: shippingText(amounts.shipping, false) },
+      { key: 'vat', amount: amounts.vat, text: won(amounts.vat) },
+    ]
+  }
+
+  const shipping = amounts.shipping + shippingVat
+  const vat = amounts.vat - shippingVat
+  return [
+    { key: 'supply', amount: amounts.supply, text: won(amounts.supply) },
+    { key: 'vat', amount: vat, text: won(vat) },
+    { key: 'shipping', amount: shipping, text: shippingText(shipping, true) },
+  ]
 }

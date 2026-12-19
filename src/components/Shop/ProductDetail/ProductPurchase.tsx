@@ -94,8 +94,8 @@ export default function ProductPurchase({
   const brandLabel = [...new Set([product.brand, product.manufacturer].filter(Boolean))].join(" · ");
   const showBand = !restricted && (offers.length >= 2 || Boolean(benchmark));
 
-  const facts = chosen && !restricted ? offerFacts(chosen) : [];
-  const shipping = chosen && !restricted ? shippingNote(chosen) : null;
+  const facts = chosen && !restricted ? offerFacts(chosen, product) : [];
+  const shipping = chosen && !restricted ? shippingNote(chosen, product) : null;
   const showTrustNote = !restricted && offers.some(offer => offer.trustScore !== null);
   const minimumText = minimumReason(minimum);
 
