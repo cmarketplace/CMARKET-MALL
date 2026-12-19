@@ -66,7 +66,11 @@ export interface SupplierGroup {
   key: string
   label: string
   supplierId: string | null
+  /** 이 업체 상품의 공급가액 합 — 요약과 같은 방식(축마다 합계에서 한 번, `calculateCartAmounts`). 무료배송 기준을 이 값으로 본다. */
   supply: number
+  /** 이 업체 상품의 손님 금액(부가세 포함, 배송비 제외) — 장바구니 «업체별 소계» 에 찍는다 */
+  customerAmount: number
+  /** 이 업체에 붙는 배송비(공급가액). 화면에는 부가세 포함으로 보인다(`customerShippingAmount`). */
   shippingFee: number
   lineCount: number
 }
@@ -109,26 +113,35 @@ function shippingFor(offer: CatalogOffer, supply: number): number {
   return offer.shippingFee
 }
 
+/** 줄 → 금액 계산 줄(`cart-amounts.ts`) */
+function amountLine(line: AssignedLine) {
+  return { unitPrice: line.unitPrice, unitGrossPrice: line.unitGrossPrice, taxFree: line.taxFree, quantity: line.quantity }
+}
+
+/**
+ * 업체별로 묶는다. 공급가액 합은 요약과 같은 방식(포함 줄은 포함가 합에서 한 번 역산)이다 — 줄마다 역산해 더하면
+ * 몇 원 모자라, 화면에 보인 무료배송 기준(부가세 포함, `offer-facts.ts`)을 넘겼는데 배송비가 붙을 수 있다.
+ */
 function groupLines(lines: AssignedLine[]): SupplierGroup[] {
-  const map = new Map<string, { offer: CatalogOffer; supply: number; lineCount: number }>()
+  const map = new Map<string, { offer: CatalogOffer; lines: AssignedLine[] }>()
   for (const line of lines) {
     const key = supplierKey(line.offer)
     const entry = map.get(key)
-    if (entry) {
-      entry.supply += line.lineTotal
-      entry.lineCount += 1
-    } else {
-      map.set(key, { offer: line.offer, supply: line.lineTotal, lineCount: 1 })
-    }
+    if (entry) entry.lines.push(line)
+    else map.set(key, { offer: line.offer, lines: [line] })
   }
-  return [...map.entries()].map(([key, entry]) => ({
-    key,
-    label: supplierLabel(entry.offer),
-    supplierId: entry.offer.supplierId,
-    supply: entry.supply,
-    shippingFee: shippingFor(entry.offer, entry.supply),
-    lineCount: entry.lineCount,
-  }))
+  return [...map.entries()].map(([key, entry]) => {
+    const amounts = calculateCartAmounts(entry.lines.map(amountLine))
+    return {
+      key,
+      label: supplierLabel(entry.offer),
+      supplierId: entry.offer.supplierId,
+      supply: amounts.supply,
+      customerAmount: amounts.total,
+      shippingFee: shippingFor(entry.offer, amounts.supply),
+      lineCount: entry.lines.length,
+    }
+  })
 }
 
 function finish(mode: CombinationMode, lines: AssignedLine[]): CombinationResult {
@@ -148,15 +161,7 @@ function finish(mode: CombinationMode, lines: AssignedLine[]): CombinationResult
  * 조합 카드의 금액과 «N원 더 쌉니다» 는 이 `total`(부가세 포함)로 말한다. 묶음을 고르는 순서는 공급가 그대로.
  */
 export function combinationAmounts(result: Pick<CombinationResult, 'lines' | 'shipping'>): CartAmounts {
-  return calculateCartAmounts(
-    result.lines.map(line => ({
-      unitPrice: line.unitPrice,
-      unitGrossPrice: line.unitGrossPrice,
-      taxFree: line.taxFree,
-      quantity: line.quantity,
-    })),
-    { shipping: result.shipping },
-  )
+  return calculateCartAmounts(result.lines.map(amountLine), { shipping: result.shipping })
 }
 
 /**

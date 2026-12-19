@@ -71,7 +71,7 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
           const name = supplierLabel(offer)
           const badges = offerBadges(offer.programs)
           const facts = [
-            ...offerFactTexts(offer),
+            ...offerFactTexts(offer, product),
             offer.trustScore !== null ? trustScoreText(offer.trustScore) : null,
             institution ? (offer.directPurchase ? '안전결제 · 직접 구매' : '안전결제만') : null,
           ].filter((fact): fact is string => fact !== null)

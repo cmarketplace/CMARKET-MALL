@@ -1,11 +1,13 @@
 'use client'
 
+import { onlyTaxFree } from '@/lib/cart-amounts'
 import {
   COMBINATION_LABEL,
   combinationAmounts,
   type CombinationMode,
   type CombinationResult,
 } from '@/lib/cart-combination'
+import { customerShippingAmount } from '@/lib/offer-facts'
 
 interface CombinationModesProps {
   mode: CombinationMode
@@ -33,6 +35,9 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
   const bestTotal = combinationAmounts(best).total
   const singleTotal = single ? combinationAmounts(single).total : null
   const diff = singleTotal !== null ? singleTotal - bestTotal : null
+  // 배송비는 부가세 포함으로 말한다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19)
+  const taxFreeOnly = onlyTaxFree(best.lines)
+  const bestShipping = `${won(customerShippingAmount(best.shipping, taxFreeOnly))}원(${taxFreeOnly ? '부가세 별도' : '부가세 포함'})`
 
   const cards: {
     key: CombinationMode
@@ -50,7 +55,7 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
           ? '줄마다 가장 싼 업체'
           : diff > 0
             ? `단일 업체보다 ${won(diff)}원 절감`
-            : `상품값은 최저지만 배송비 ${won(best.shipping)}원(부가세 별도)이 붙습니다`,
+            : `상품값은 최저지만 배송비 ${bestShipping}이 붙습니다`,
       tone: diff !== null && diff > 0 ? 'save' : undefined,
     },
     {

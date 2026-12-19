@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { Check } from 'lucide-react'
 
+import { amountRows, onlyTaxFree, type AmountRowKey } from '@/lib/cart-amounts'
 import { ORDER_PROGRESS_STEPS, orderProgressStep } from '@/lib/order-progress'
 import {
   CANCELABLE_STATUSES,
@@ -17,6 +18,8 @@ import {
 } from '@/lib/order-types'
 import CancelOrderButton from '../Orders/CancelOrderButton'
 import ShopNav from '../ShopNav'
+
+const AMOUNT_ROW_LABEL: Record<AmountRowKey, string> = { supply: '공급가액', vat: '부가세', shipping: '배송비' }
 
 interface OrderCompleteProps {
   /** 서버에서 포맷해 내려준 주문 일시. 클라이언트에서 만들면 하이드레이션이 깨진다. */
@@ -186,20 +189,16 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
           {/* 금액 — 선불은 «결제된 금액», 후불은 «청구 예정». 그 구분이 흐려지면
             * 손님은 결제가 됐다고 읽거나, 반대로 이중청구를 걱정한다. */}
           <div className="bg-light-soft mt-6 space-y-2.5 rounded-2xl p-5 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted">공급가액</span>
-              <span className="text-text font-medium">{order.totalSupply.toLocaleString()}원</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted">배송비</span>
-              <span className="text-text font-medium">
-                {order.totalShipping > 0 ? `${order.totalShipping.toLocaleString()}원` : '무료'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted">부가세</span>
-              <span className="text-text font-medium">{order.totalVat.toLocaleString()}원</span>
-            </div>
+            {/* 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19) */}
+            {amountRows(
+              { supply: order.totalSupply, shipping: order.totalShipping, vat: order.totalVat, total: order.totalPayable },
+              { taxFreeOnly: onlyTaxFree(order.items) },
+            ).map(row => (
+              <div key={row.key} className="flex items-center justify-between gap-3">
+                <span className="text-muted shrink-0">{AMOUNT_ROW_LABEL[row.key]}</span>
+                <span className="text-text text-right font-medium">{row.text}</span>
+              </div>
+            ))}
             <div className="border-bg flex items-center justify-between border-t border-dashed pt-2.5">
               {/* 금액 이름은 «총 결제 금액» 하나 — 결제됐는지·청구 전인지는 옆 표시와 아래 글이 말한다 */}
               <span className="text-text flex flex-wrap items-center gap-2 font-semibold">
