@@ -162,7 +162,7 @@ export default function CheckoutView({
       taxFree: taxFreeOf(line),
       quantity: line.quantity,
     })),
-    { shipping: result.shipping, shippingTaxFree: result.shippingTaxFree },
+    { shippingParts: result.shippingParts },
   )
 
   // 직접 구매가 막히는 이유 — 안전결제 전용 업체가 섞였거나, 업체 실명이 없거나(미제공).
@@ -293,6 +293,7 @@ export default function CheckoutView({
             : null,
         shipping: result.shipping,
         shippingTaxFree: result.shippingTaxFree,
+        shippingParts: result.shippingParts,
       })
       // 주문이 섰다 — 완료 화면이 주문 조회에 실패해도 «접수됨» 을 말하고 이 품목만 장바구니에서 빼도록 적어 둔다.
       rememberPlacedOrder(order.orderNo, lines.map(line => line.product.id))

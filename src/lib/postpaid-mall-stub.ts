@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { calculateCartAmounts } from '@/lib/cart-amounts'
+import { calculateCartAmounts, type ShippingParts } from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
   CANCELABLE_STATUSES,
@@ -213,6 +213,7 @@ export function stubPlaceOrder(input: {
   payment: OrderPaymentInput | null
   shipping: number
   shippingTaxFree?: number
+  shippingParts?: ShippingParts | null
 }): StorefrontOrder {
   const state = loadState()
 
@@ -251,7 +252,7 @@ export function stubPlaceOrder(input: {
       taxFree: line.taxFree,
       quantity: line.quantity,
     })),
-    { shipping: input.shipping, shippingTaxFree: input.shippingTaxFree },
+    { shipping: input.shipping, shippingTaxFree: input.shippingTaxFree, shippingParts: input.shippingParts },
   )
 
   // 선불 — 세모+씨마켓이 거절하는 경우를 같은 상태코드·문구로 재현한다. 주문은 남지 않는다.
@@ -321,7 +322,10 @@ export function stubPlaceOrder(input: {
     shipToTel: input.shipTo.tel,
     totalSupply: amounts.supply,
     totalShipping: amounts.shipping,
-    shippingTaxFree: Math.min(amounts.shipping, Math.max(0, input.shippingTaxFree ?? 0)),
+    shippingTaxFree: input.shippingParts
+      ? input.shippingParts.taxFree
+      : Math.min(amounts.shipping, Math.max(0, input.shippingTaxFree ?? 0)),
+    shippingPayable: amounts.shippingPayable ?? null,
     totalVat: amounts.vat,
     totalPayable: amounts.total,
     supplierCount,

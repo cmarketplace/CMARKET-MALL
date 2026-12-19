@@ -1,5 +1,5 @@
 import type { CatalogOffer, Product } from '@/components/Shop/product.data'
-import { calculateCartAmounts, lineSupply, type CartAmounts } from '@/lib/cart-amounts'
+import { calculateCartAmounts, lineSupply, supplyFromGross, type CartAmounts, type ShippingParts } from '@/lib/cart-amounts'
 import {
   bestOffer,
   customerUnitPriceAt,
@@ -11,7 +11,7 @@ import {
   unitPriceAt,
 } from '@/lib/offer-pricing'
 import { acceptsQuantity } from '@/lib/offer-facts'
-import { groupShipping } from '@/lib/shipping-policy'
+import { groupShipping, shippingPartsOf } from '@/lib/shipping-policy'
 
 /**
  * 장바구니 단위 업체 조합 — 순수 함수.
@@ -78,10 +78,13 @@ export interface SupplierGroup {
   supply: number
   /** 이 묶음 상품의 손님 금액(부가세 포함, 배송비 제외) — 장바구니 «묶음별 소계» 에 찍고, 무료배송 기준을 이 값으로 본다 */
   customerAmount: number
-  /** 이 묶음에 붙는 배송비(공급가액). 화면에는 부가세 포함으로 보인다. */
+  /** 이 묶음에 붙는 배송비 — 조건의 축 그대로(`shippingIncludesVat` 면 부가세 포함가, 아니면 공급가액) */
   shippingFee: number
-  /** 그중 면세 몫(공급가액) — 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`taxableShippingShare`) */
+  shippingIncludesVat: boolean
+  /** 그중 면세 몫 — 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`taxableShippingShare`) */
   shippingTaxFree: number
+  /** 손님이 이 묶음에 내는 배송비(부가세 포함) — 장바구니 «업체별 소계» 에 찍는다 */
+  shippingPayable: number
   /** 이 묶음의 배송조건(첫 줄 오퍼의 값 — 같은 묶음은 같은 조건이다) */
   offer: CatalogOffer
   quantity: number
@@ -94,9 +97,12 @@ export interface CombinationResult {
   groups: SupplierGroup[]
   /** 공급가액 합(배송비 제외) */
   supply: number
+  /** 배송비 공급가액 합(포함가 축은 배송비끼리 한 번 역산한 값) */
   shipping: number
-  /** 배송비의 면세 몫 합(`calculateCartAmounts` 에 넘긴다) */
+  /** 배송비의 면세 몫 합 */
   shippingTaxFree: number
+  /** 배송비를 금액 산식에 넣는 세 몫(`calculateCartAmounts` 에 넘긴다) */
+  shippingParts: ShippingParts
   /** 업체 수(계산서·계약 상대 수) */
   supplierCount: number
   /** 배송 건수 = 배송 묶음 수(업체 + 배송조건) */
@@ -146,7 +152,9 @@ function groupLines(lines: AssignedLine[]): SupplierGroup[] {
       supply: group.goodsSupply,
       customerAmount: group.goodsGross,
       shippingFee: group.shippingFee,
+      shippingIncludesVat: group.shippingIncludesVat,
       shippingTaxFree: group.shippingTaxFree,
+      shippingPayable: group.shippingPayable,
       offer,
       quantity: group.quantity,
       lineCount: group.items.length,
@@ -156,13 +164,15 @@ function groupLines(lines: AssignedLine[]): SupplierGroup[] {
 
 function finish(mode: CombinationMode, lines: AssignedLine[]): CombinationResult {
   const groups = groupLines(lines)
+  const parts = shippingPartsOf(groups)
   return {
     mode,
     lines,
     groups,
     supply: lines.reduce((sum, line) => sum + line.lineTotal, 0),
-    shipping: groups.reduce((sum, group) => sum + group.shippingFee, 0),
-    shippingTaxFree: groups.reduce((sum, group) => sum + group.shippingTaxFree, 0),
+    shipping: parts.exclusiveTaxable + supplyFromGross(parts.inclusiveTaxable) + parts.taxFree,
+    shippingTaxFree: parts.taxFree,
+    shippingParts: parts,
     supplierCount: new Set(groups.map(group => group.supplierKey)).size,
     shipmentCount: groups.length,
   }
@@ -172,8 +182,14 @@ function finish(mode: CombinationMode, lines: AssignedLine[]): CombinationResult
  * 이 조합의 공급가액·부가세·청구 총액 — 장바구니 요약(`CartSummary`)과 같은 줄·같은 함수다.
  * 조합 카드의 금액과 «N원 더 쌉니다» 는 이 `total`(부가세 포함)로 말한다. 묶음을 고르는 순서는 공급가 그대로.
  */
-export function combinationAmounts(result: Pick<CombinationResult, 'lines' | 'shipping' | 'shippingTaxFree'>): CartAmounts {
-  return calculateCartAmounts(result.lines.map(amountLine), { shipping: result.shipping, shippingTaxFree: result.shippingTaxFree })
+export function combinationAmounts(
+  result: Pick<CombinationResult, 'lines' | 'shipping'> & Partial<Pick<CombinationResult, 'shippingTaxFree' | 'shippingParts'>>,
+): CartAmounts {
+  return calculateCartAmounts(result.lines.map(amountLine), {
+    shipping: result.shipping,
+    shippingTaxFree: result.shippingTaxFree,
+    shippingParts: result.shippingParts,
+  })
 }
 
 /**

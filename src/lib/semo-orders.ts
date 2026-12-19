@@ -9,6 +9,7 @@ import type {
   StorefrontOrder,
 } from '@/lib/order-types'
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
+import { mallOrderTotals } from '@/lib/semo-order-totals'
 import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
 import { fetchItemOffers } from '@/lib/semo-feed'
 
@@ -91,8 +92,12 @@ interface SemoOrderPayload {
   paymentMethod?: PaymentMethod | null
   quoteNo?: string | null
   totalShipping?: number | null
+  /** 판매자 배송비 공급가액 — 있으면 `totalSupply` 에 들어 있다(SEMO #2200). `semo-order-totals.ts` */
+  shippingSupply?: number | null
   /** 배송비의 면세 몫(공급가액) — 배송 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`shipping-policy.ts`). 없으면 줄이 모두 면세일 때만 전부 */
   shippingTaxFree?: number | null
+  /** 손님이 내는 배송비(부가세 포함) — SEMO #2200 */
+  shippingPayable?: number | null
   supplierCount?: number | null
   shipToName: string
   shipToZip: string
@@ -135,7 +140,7 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
     supplierName: item.supplierName ?? null,
   }))
   // 세모 주문 응답에는 공급사가 없다 — 우선 오퍼 단위로 센다(상한). 정확한 값은 `withSuppliers` 가
-  // 피드에서 오퍼→공급사를 풀어 다시 센다. 배송비는 세모 카탈로그에 없어 0.
+  // 피드에서 오퍼→공급사를 풀어 다시 센다. 배송비는 세모가 셈한 값(`mallOrderTotals`).
   const supplierCount =
     order.supplierCount ??
     new Set(items.map(item => item.supplierName ?? item.offerId ?? item.itemId)).size
@@ -149,16 +154,13 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
     route: order.route ?? 'SAFE',
     paymentMethod: order.paymentMethod ?? null,
     quoteNo: order.quoteNo ?? null,
-    totalShipping: order.totalShipping ?? 0,
-    shippingTaxFree: typeof order.shippingTaxFree === 'number' ? order.shippingTaxFree : null,
     supplierCount,
     shipToName: order.shipToName,
     shipToZip: order.shipToZip,
     shipToAddress: order.shipToAddress,
     shipToTel: order.shipToTel,
-    totalSupply: order.totalSupply,
-    totalVat: order.totalVat,
-    totalPayable: order.totalPayable,
+    // 배송비가 든 세모 주문은 공급가액에서 배송비를 빼서 옮긴다 — 총액은 그대로
+    ...mallOrderTotals(order),
     canceledAt: order.canceledAt,
     createdAt: order.createdAt,
     items,

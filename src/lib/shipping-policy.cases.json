@@ -1,5 +1,5 @@
 {
-  "about": "세모네모 몰 배송조건 계산 시험 표 — 몰 cart-amounts·shipping-policy 와 세모 주문·견적 금액이 같은 표로 1원까지 같아야 한다(2026-12-19, CTO 창과 맞춤). 줄 = 세모 storefront-order-amounts 줄 + supplierId·shippingPolicyId. policies 열쇠 = 'supplierId|shippingPolicyId'(조건 번호가 없으면 'supplierId|'). 금액: shippingFee·perQuantity.fee 는 공급가액, freeShippingOver 는 포함가(묶음 상품 결제 금액 합). 배송비 부가세는 묶음마다(대표 12-19): 면세 줄만 있는 묶음은 면세, 과세만 있으면 과세, 섞이면 과세 몫 = ⌊F × T ÷ (T + E)⌋(T = 묶음 과세 줄만의 공급가액, E = 묶음 면세 줄 판매가 합), 면세 몫 = F − 과세 몫. 과세 몫 합은 별도 축에 더해 부가세를 주문 전체에서 한 번. 기대값: goodsSupply = 상품 공급가액(배송비 제외), shipping = 배송비 공급가액 합, shippingTaxFree = 그중 면세 몫 합, vat, total = goodsSupply + shipping + vat, groups = 묶음마다 상품 결제 금액(goodsGross)·수량·배송비·면세 몫.",
+  "about": "세모네모 몰 배송조건 계산 시험 표 v3 — 몰 cart-amounts·shipping-policy 와 세모 주문·견적 금액이 같은 표로 1원까지 같아야 한다(2026-12-19, CTO 창과 맞춤). 줄 = 세모 storefront-order-amounts 줄 + supplierId·shippingPolicyId. policies 열쇠 = 'supplierId|shippingPolicyId'(조건 번호가 없으면 'supplierId|'). 금액 축: shippingFee·perQuantity.fee 는 공급가액, shippingFeeGross·perQuantity.feeGross 가 있으면 그 조건은 포함가 축(그 값을 먼저 쓴다). freeShippingOver 는 늘 포함가(묶음 상품 결제 금액 합). 묶음 배송비 F(조건의 축 그대로) → 과세 몫 s = floor(F*T/(T+E))(T = 묶음 과세 줄만의 공급가액, E = 묶음 면세 줄 판매가 합, BigInt, 면세만 0 · 과세만 F · 섞였는데 T+E=0 이면 F), 면세 몫 F-s. 주문 전체: 공급가액 축 과세 몫 합은 상품 별도 축에 더해 부가세 한 번, 포함가 축 과세 몫 합(G)은 상품과 섞지 않고 floor((20G+11)/22) 로 한 번 역산(부가세 = G - 그 값), 면세 몫 합은 면세(포함가 = 공급가액). 기대값: goodsSupply = 상품 공급가액, shipping = 배송비 공급가액 합(공급가액 축 과세 몫 + 포함가 축 역산 + 면세 몫), shippingTaxFree = 면세 몫 합, shippingPayable = 손님이 내는 배송비(공급가액 축 과세 몫 + round(그 몫 x 0.1) + 포함가 축 과세 몫 + 면세 몫), vat, total = goodsSupply + shipping + vat, groups = 묶음마다 goodsGross·수량·배송비(축 그대로)·면세 몫.",
   "cases": [
     {
       "name": "고정 3,000 · 과세 포함가 줄",
@@ -23,6 +23,7 @@
         "goodsSupply": 20000,
         "shipping": 3000,
         "shippingTaxFree": 0,
+        "shippingPayable": 3300,
         "vat": 2300,
         "total": 25300,
         "groups": [
@@ -59,6 +60,7 @@
         "goodsSupply": 45455,
         "shipping": 0,
         "shippingTaxFree": 0,
+        "shippingPayable": 0,
         "vat": 4545,
         "total": 50000,
         "groups": [
@@ -95,6 +97,7 @@
         "goodsSupply": 45454,
         "shipping": 3000,
         "shippingTaxFree": 0,
+        "shippingPayable": 3300,
         "vat": 4845,
         "total": 53299,
         "groups": [
@@ -131,6 +134,7 @@
         "goodsSupply": 45455,
         "shipping": 0,
         "shippingTaxFree": 0,
+        "shippingPayable": 0,
         "vat": 4546,
         "total": 50001,
         "groups": [
@@ -167,6 +171,7 @@
         "goodsSupply": 45454,
         "shipping": 3000,
         "shippingTaxFree": 0,
+        "shippingPayable": 3300,
         "vat": 4845,
         "total": 53299,
         "groups": [
@@ -213,6 +218,7 @@
         "goodsSupply": 15000,
         "shipping": 4000,
         "shippingTaxFree": 0,
+        "shippingPayable": 4400,
         "vat": 1900,
         "total": 20900,
         "groups": [
@@ -259,6 +265,7 @@
         "goodsSupply": 30000,
         "shipping": 3000,
         "shippingTaxFree": 0,
+        "shippingPayable": 3300,
         "vat": 3300,
         "total": 36300,
         "groups": [
@@ -313,6 +320,7 @@
         "goodsSupply": 20000,
         "shipping": 5500,
         "shippingTaxFree": 0,
+        "shippingPayable": 6050,
         "vat": 2550,
         "total": 28050,
         "groups": [
@@ -355,6 +363,7 @@
         "goodsSupply": 39500,
         "shipping": 3000,
         "shippingTaxFree": 3000,
+        "shippingPayable": 3000,
         "vat": 0,
         "total": 42500,
         "groups": [
@@ -402,6 +411,7 @@
         "goodsSupply": 49500,
         "shipping": 6000,
         "shippingTaxFree": 3000,
+        "shippingPayable": 6300,
         "vat": 1300,
         "total": 56800,
         "groups": [
@@ -445,6 +455,7 @@
         "goodsSupply": 50000,
         "shipping": 0,
         "shippingTaxFree": 0,
+        "shippingPayable": 0,
         "vat": 0,
         "total": 50000,
         "groups": [
@@ -480,6 +491,7 @@
         "goodsSupply": 21000,
         "shipping": 3000,
         "shippingTaxFree": 3000,
+        "shippingPayable": 3000,
         "vat": 0,
         "total": 24000,
         "groups": [
@@ -510,6 +522,7 @@
         "goodsSupply": 21818,
         "shipping": 0,
         "shippingTaxFree": 0,
+        "shippingPayable": 0,
         "vat": 2182,
         "total": 24000,
         "groups": [
@@ -581,6 +594,7 @@
         "goodsSupply": 670247,
         "shipping": 8500,
         "shippingTaxFree": 4000,
+        "shippingPayable": 8950,
         "vat": 64474,
         "total": 743221,
         "groups": [
@@ -638,6 +652,7 @@
         "goodsSupply": 40000,
         "shipping": 3000,
         "shippingTaxFree": 2250,
+        "shippingPayable": 3075,
         "vat": 1075,
         "total": 44075,
         "groups": [
@@ -681,6 +696,7 @@
         "goodsSupply": 13000,
         "shipping": 2500,
         "shippingTaxFree": 1154,
+        "shippingPayable": 2635,
         "vat": 835,
         "total": 16335,
         "groups": [
@@ -725,6 +741,7 @@
         "goodsSupply": 26264,
         "shipping": 3000,
         "shippingTaxFree": 1131,
+        "shippingPayable": 3187,
         "vat": 1823,
         "total": 31087,
         "groups": [
@@ -734,6 +751,350 @@
             "quantity": 4,
             "shippingFee": 3000,
             "shippingTaxFree": 1131
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 고정 3,000 · 과세 묶음 — 손님은 3,000 그대로(공급가액 2,727 · 부가세 273), 상품 축과 섞지 않음",
+      "lines": [
+        {
+          "quantity": 2,
+          "salePrice": 11000,
+          "priceTaxType": "INCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FIXED",
+          "shippingFee": 2727,
+          "shippingFeeGross": 3000
+        }
+      },
+      "expected": {
+        "goodsSupply": 20000,
+        "shipping": 2727,
+        "shippingTaxFree": 0,
+        "shippingPayable": 3000,
+        "vat": 2273,
+        "total": 25000,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 22000,
+            "quantity": 2,
+            "shippingFee": 3000,
+            "shippingTaxFree": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 고정 3,000 · 면세 묶음 — 3,000 면세",
+      "lines": [
+        {
+          "quantity": 1,
+          "salePrice": 39500,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "EXEMPT",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FIXED",
+          "shippingFee": 2727,
+          "shippingFeeGross": 3000
+        }
+      },
+      "expected": {
+        "goodsSupply": 39500,
+        "shipping": 3000,
+        "shippingTaxFree": 3000,
+        "shippingPayable": 3000,
+        "vat": 0,
+        "total": 42500,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 39500,
+            "quantity": 1,
+            "shippingFee": 3000,
+            "shippingTaxFree": 3000
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 고정 3,000 · 한 묶음 섞임(과세 1만 + 면세 3만) → 포함 과세 750 + 면세 2,250",
+      "lines": [
+        {
+          "quantity": 1,
+          "salePrice": 10000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        },
+        {
+          "quantity": 1,
+          "salePrice": 30000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "EXEMPT",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FIXED",
+          "shippingFee": 2727,
+          "shippingFeeGross": 3000
+        }
+      },
+      "expected": {
+        "goodsSupply": 40000,
+        "shipping": 2932,
+        "shippingTaxFree": 2250,
+        "shippingPayable": 3000,
+        "vat": 1068,
+        "total": 44000,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 41000,
+            "quantity": 2,
+            "shippingFee": 3000,
+            "shippingTaxFree": 2250
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 고정 2,500 · 한 묶음 섞임, 나누어떨어지지 않음(2,500 × 7,000 ÷ 13,000 → 1,346)",
+      "lines": [
+        {
+          "quantity": 1,
+          "salePrice": 7000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        },
+        {
+          "quantity": 1,
+          "salePrice": 6000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "EXEMPT",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FIXED",
+          "shippingFee": 2273,
+          "shippingFeeGross": 2500
+        }
+      },
+      "expected": {
+        "goodsSupply": 13000,
+        "shipping": 2378,
+        "shippingTaxFree": 1154,
+        "shippingPayable": 2500,
+        "vat": 822,
+        "total": 16200,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 13700,
+            "quantity": 2,
+            "shippingFee": 2500,
+            "shippingTaxFree": 1154
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 수량별 — 10개마다 2,200(공급가액 칸 2,000) · 묶음 수량 15 → 4,400",
+      "lines": [
+        {
+          "quantity": 7,
+          "salePrice": 1000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p2"
+        },
+        {
+          "quantity": 8,
+          "salePrice": 1000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p2"
+        }
+      ],
+      "policies": {
+        "s1|p2": {
+          "type": "PER_QUANTITY",
+          "perQuantity": {
+            "every": 10,
+            "fee": 2000,
+            "feeGross": 2200
+          }
+        }
+      },
+      "expected": {
+        "goodsSupply": 15000,
+        "shipping": 4000,
+        "shippingTaxFree": 0,
+        "shippingPayable": 4400,
+        "vat": 1900,
+        "total": 20900,
+        "groups": [
+          {
+            "key": "s1|p2",
+            "goodsGross": 16500,
+            "quantity": 15,
+            "shippingFee": 4400,
+            "shippingTaxFree": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 N원 이상 무료 — 1원 모자라 3,000(포함가)",
+      "lines": [
+        {
+          "quantity": 1,
+          "salePrice": 49999,
+          "priceTaxType": "INCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FREE_OVER",
+          "shippingFee": 2727,
+          "shippingFeeGross": 3000,
+          "freeShippingOver": 50000
+        }
+      },
+      "expected": {
+        "goodsSupply": 45454,
+        "shipping": 2727,
+        "shippingTaxFree": 0,
+        "shippingPayable": 3000,
+        "vat": 4818,
+        "total": 52999,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 49999,
+            "quantity": 1,
+            "shippingFee": 3000,
+            "shippingTaxFree": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "포함가 N원 이상 무료 — 기준과 같으면 무료",
+      "lines": [
+        {
+          "quantity": 2,
+          "salePrice": 25000,
+          "priceTaxType": "INCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FREE_OVER",
+          "shippingFee": 2727,
+          "shippingFeeGross": 3000,
+          "freeShippingOver": 50000
+        }
+      },
+      "expected": {
+        "goodsSupply": 45455,
+        "shipping": 0,
+        "shippingTaxFree": 0,
+        "shippingPayable": 0,
+        "vat": 4545,
+        "total": 50000,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 50000,
+            "quantity": 2,
+            "shippingFee": 0,
+            "shippingTaxFree": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "한 주문에 별도·포함 조건이 섞임 — 각자 자기 축(별도 3,000 → 3,300 · 포함 3,000 → 3,000)",
+      "lines": [
+        {
+          "quantity": 1,
+          "salePrice": 11000,
+          "priceTaxType": "INCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s1",
+          "shippingPolicyId": "p1"
+        },
+        {
+          "quantity": 1,
+          "salePrice": 10000,
+          "priceTaxType": "EXCLUSIVE",
+          "taxCategory": "TAXABLE",
+          "supplierId": "s2",
+          "shippingPolicyId": "p1"
+        }
+      ],
+      "policies": {
+        "s1|p1": {
+          "type": "FIXED",
+          "shippingFee": 2727,
+          "shippingFeeGross": 3000
+        },
+        "s2|p1": {
+          "type": "FIXED",
+          "shippingFee": 3000
+        }
+      },
+      "expected": {
+        "goodsSupply": 20000,
+        "shipping": 5727,
+        "shippingTaxFree": 0,
+        "shippingPayable": 6300,
+        "vat": 2573,
+        "total": 28300,
+        "groups": [
+          {
+            "key": "s1|p1",
+            "goodsGross": 11000,
+            "quantity": 1,
+            "shippingFee": 3000,
+            "shippingTaxFree": 0
+          },
+          {
+            "key": "s2|p1",
+            "goodsGross": 11000,
+            "quantity": 1,
+            "shippingFee": 3000,
+            "shippingTaxFree": 0
           }
         ]
       }

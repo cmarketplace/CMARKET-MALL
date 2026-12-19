@@ -1,6 +1,6 @@
 import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { vatFromSupply } from '@/lib/cart-amounts'
-import { returnFeeFor, shippingPolicyTypeOf, type ShippingTerms } from '@/lib/shipping-policy'
+import { returnFeeFor, shippingIncludesVat, shippingPolicyTypeOf, type ShippingTerms } from '@/lib/shipping-policy'
 
 /**
  * 공급사 오퍼가 말해 주는 사실 — 배송비 · 무료배송 기준 · 납품까지 N영업일 · 최소 주문 수량 · 신뢰 점수.
@@ -97,18 +97,21 @@ export function customerShippingAmount(amount: number, taxFree: boolean): number
 export function offerFacts(offer: FactOffer, product?: TaxOf): OfferFact[] {
   const facts: OfferFact[] = []
   const taxFree = taxFreeOffer(offer, product)
-  const shown = (n: number) => `${won(customerShippingAmount(n, taxFree))}원`
+  // 포함가로 정한 금액(대표 12-19 «3,000원은 부가세 포함»)은 그대로, 공급가액이면 부가세를 더해(면세 오퍼는 그대로)
+  const shown = (n: number, includesVat: boolean) => `${won(includesVat ? n : customerShippingAmount(n, taxFree))}원`
   const type = shippingPolicyTypeOf(offer)
+  const gross = shippingIncludesVat(offer)
+  const fixedFee = (gross ? offer.shippingFeeGross : offer.shippingFee) ?? 0
   if (type === 'FREE') facts.push({ key: 'shipping', label: '배송비', value: '무료' })
   if (type === 'FIXED' || type === 'FREE_OVER') {
-    facts.push({ key: 'shipping', label: '배송비', value: shown(offer.shippingFee ?? 0) })
+    facts.push({ key: 'shipping', label: '배송비', value: shown(fixedFee, gross) })
   }
   if (type === 'PER_QUANTITY') {
     const per = offer.shippingPerQuantity
     facts.push({
       key: 'shipping',
       label: '배송비',
-      value: per ? `${won(per.every)}개마다 ${shown(per.fee)}` : shown(offer.shippingFee ?? 0),
+      value: per ? `${won(per.every)}개마다 ${shown((gross ? per.feeGross : per.fee) ?? 0, gross)}` : shown(fixedFee, gross),
     })
   }
   if (type === 'FREE_OVER' && typeof offer.freeShippingOver === 'number' && Number.isFinite(offer.freeShippingOver)) {
@@ -127,13 +130,17 @@ export function offerFacts(offer: FactOffer, product?: TaxOf): OfferFact[] {
  * 단순 변심 반품비 한 줄. 처음 배송이 무료였으면 업체가 따로 정한 값을 받는다(`returnFeeFor`) —
  * 무료 조건이면 그 값만, «N원 이상 무료» 조건이면 두 값을 함께, 고정·수량별이면 기본 값만.
  */
-function returnFeeText(offer: ShippingOffer, type: ReturnType<typeof shippingPolicyTypeOf>, shown: (n: number) => string): string | null {
+function returnFeeText(
+  offer: ShippingOffer,
+  type: ReturnType<typeof shippingPolicyTypeOf>,
+  shown: (n: number, includesVat: boolean) => string,
+): string | null {
   const paid = returnFeeFor(offer, false)
   const free = returnFeeFor(offer, true)
   if (paid === null || free === null) return null
-  const text = (n: number) => (n === 0 ? '무료' : shown(n))
+  const text = (fee: { amount: number; includesVat: boolean }) => (fee.amount === 0 ? '무료' : shown(fee.amount, fee.includesVat))
   if (type === 'FREE') return text(free)
-  if (type === 'FREE_OVER' && free !== paid) return `${text(paid)} · 무료배송이었으면 ${text(free)}`
+  if (type === 'FREE_OVER' && free.amount !== paid.amount) return `${text(paid)} · 무료배송이었으면 ${text(free)}`
   return text(paid)
 }
 

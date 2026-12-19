@@ -192,7 +192,13 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
             {/* 배송비는 부가세 포함으로 보인다 — 면세 몫은 부가세 없음(`amountRows`, 대표 2026-12-19). 주문이 면세 몫을
               * 싣지 않았으면(옛 주문) 줄이 모두 면세일 때만 면세로 본다 */}
             {amountRows(
-              { supply: order.totalSupply, shipping: order.totalShipping, vat: order.totalVat, total: order.totalPayable },
+              {
+                supply: order.totalSupply,
+                shipping: order.totalShipping,
+                vat: order.totalVat,
+                total: order.totalPayable,
+                ...(typeof order.shippingPayable === 'number' ? { shippingPayable: order.shippingPayable } : {}),
+              },
               typeof order.shippingTaxFree === 'number'
                 ? { shippingTaxFree: order.shippingTaxFree }
                 : { taxFreeOnly: onlyTaxFree(order.items) },

@@ -5,6 +5,7 @@
  * 후에는 파트너 키도 서버에만 있다.
  */
 
+import type { ShippingParts } from '@/lib/cart-amounts'
 import type { AssignedLine } from '@/lib/cart-combination'
 import type { CombinationMode } from '@/lib/cart-combination'
 import type {
@@ -113,6 +114,8 @@ export async function placeOrder(input: {
   shipping: number
   /** 배송비의 면세 몫(공급가액) — 배송 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`shipping-policy.ts`). 없으면 줄이 모두 면세일 때만 전부 */
   shippingTaxFree: number
+  /** 배송비 세 몫(공급가액 축 과세 · 포함가 축 과세 · 면세) — 장바구니 조합이 낸 값(`shipping-policy.ts`) */
+  shippingParts: ShippingParts
 }): Promise<PlacedOrder> {
   const response = await fetch('/api/shop/orders', {
     method: 'POST',

@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
-import { amountRows, vatFromSupply } from '@/lib/cart-amounts'
+import { amountRows } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
 import {
   LoginRequiredError,
@@ -137,9 +137,7 @@ export default function CartSummary({
                 </span>
                 <span className="text-muted shrink-0 tabular-nums">
                   {won(group.customerAmount)}원
-                  {group.shippingFee > 0
-                    ? ` +배송 ${won(group.shippingFee + vatFromSupply(group.shippingFee - group.shippingTaxFree))}원`
-                    : ''}
+                  {group.shippingPayable > 0 ? ` +배송 ${won(group.shippingPayable)}원` : ''}
                 </span>
               </li>
             ))}
