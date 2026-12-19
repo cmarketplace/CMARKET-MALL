@@ -49,6 +49,8 @@ export interface CreateOrderInput {
   payment: OrderPaymentInput | null
   /** 배송비 합 — 스텁이 화면 스냅샷을 믿는 값. 세모 모드에서는 보내지 않는다. */
   shipping: number
+  /** 그중 면세 몫(같은 스냅샷) */
+  shippingTaxFree?: number
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<StorefrontOrder> {

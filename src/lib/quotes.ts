@@ -35,6 +35,8 @@ export interface CreateQuoteInput {
   route: OrderRoute | null
   lines: QuoteLine[]
   shipping: number
+  /** 배송비의 면세 몫 — 장바구니 조합(`cart-combination.ts`)이 낸 값 */
+  shippingTaxFree?: number
   subscription: QuoteSubscription | null
 }
 
@@ -116,7 +118,7 @@ function stubCreateQuote(input: CreateQuoteInput): StorefrontQuote {
             taxFree: line.taxFree,
             quantity: line.quantity,
           })),
-          { shipping: input.shipping },
+          { shipping: input.shipping, shippingTaxFree: input.shippingTaxFree },
         )
 
   const suppliers = new Set(
@@ -137,6 +139,7 @@ function stubCreateQuote(input: CreateQuoteInput): StorefrontQuote {
     lines: input.lines,
     supply: amounts.supply,
     shipping: amounts.shipping,
+    shippingTaxFree: Math.min(amounts.shipping, Math.max(0, input.shippingTaxFree ?? 0)),
     vat: amounts.vat,
     total: amounts.total,
     supplierCount: input.kind === 'SUBSCRIPTION' ? 1 : suppliers.size,

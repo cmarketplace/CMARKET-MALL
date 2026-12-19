@@ -4,9 +4,8 @@ import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
-import { amountRows, onlyTaxFree } from '@/lib/cart-amounts'
+import { amountRows, vatFromSupply } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
-import { customerShippingAmount } from '@/lib/offer-facts'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -61,11 +60,21 @@ export default function CartSummary({
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
   const amounts = combinationAmounts(result)
-  // 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 배송비도 면세(`amountRows`, 대표 2026-12-19)
-  const taxFreeOnly = onlyTaxFree(result.lines)
-  const rows = amountRows(amounts, { taxFreeOnly })
+  // 배송비는 부가세 포함으로 보인다 — 면세 몫은 부가세 없음(`amountRows`, 대표 2026-12-19)
+  const rows = amountRows(amounts, { shippingTaxFree: result.shippingTaxFree })
   const hasSelection = result.lines.length > 0
   const n = result.supplierCount
+  // 배송은 묶음(업체 + 배송조건)마다 한 건 — 한 업체가 조건 둘을 쓰면 «업체 1곳 · 배송 2건»
+  const shipments = result.shipmentCount
+  const groupsPerSupplier = new Map<string, number>()
+  for (const group of result.groups) groupsPerSupplier.set(group.supplierKey, (groupsPerSupplier.get(group.supplierKey) ?? 0) + 1)
+  const seenPerSupplier = new Map<string, number>()
+  const groupLabel = (group: (typeof result.groups)[number]) => {
+    if ((groupsPerSupplier.get(group.supplierKey) ?? 1) < 2) return group.label
+    const index = (seenPerSupplier.get(group.supplierKey) ?? 0) + 1
+    seenPerSupplier.set(group.supplierKey, index)
+    return `${group.label} 묶음 ${index}`
+  }
   const quoteStillValid = activeQuote ? isQuoteValid(activeQuote) : false
 
   const handleQuote = async () => {
@@ -104,7 +113,7 @@ export default function CartSummary({
           <div className="border-bg grid grid-cols-3 gap-2 border-y border-dashed py-3 text-center">
             {[
               ['업체', `${n}곳`],
-              ['배송', `${n}건`],
+              ['배송', `${shipments}건`],
               ['계산서', n > 1 && !safeOnly ? `${n}장 · 안전결제 1장` : '1장'],
             ].map(([label, value]) => (
               <div key={label}>
@@ -123,12 +132,14 @@ export default function CartSummary({
                 <span className="text-text inline-flex min-w-0 items-center gap-1.5">
                   <span aria-hidden="true" className="bg-primary h-1.5 w-1.5 shrink-0 rounded-full" />
                   <span className="truncate">
-                    {group.label} · {group.lineCount}품목
+                    {groupLabel(group)} · {group.lineCount}품목
                   </span>
                 </span>
                 <span className="text-muted shrink-0 tabular-nums">
                   {won(group.customerAmount)}원
-                  {group.shippingFee > 0 ? ` +배송 ${won(customerShippingAmount(group.shippingFee, taxFreeOnly))}원` : ''}
+                  {group.shippingFee > 0
+                    ? ` +배송 ${won(group.shippingFee + vatFromSupply(group.shippingFee - group.shippingTaxFree))}원`
+                    : ''}
                 </span>
               </li>
             ))}
@@ -139,7 +150,7 @@ export default function CartSummary({
           {rows.map(row => (
             <div key={row.key} className="flex items-center justify-between gap-3">
               <span className="text-muted shrink-0">
-                {row.key === 'supply' ? '공급가액' : row.key === 'vat' ? '부가세 10%' : `배송비${anonymous ? '' : ` (${n}건)`}`}
+                {row.key === 'supply' ? '공급가액' : row.key === 'vat' ? '부가세 10%' : `배송비${anonymous ? '' : ` (${shipments}건)`}`}
               </span>
               <span className="text-text text-right font-medium tabular-nums">{row.text}</span>
             </div>

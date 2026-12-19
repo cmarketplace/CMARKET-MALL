@@ -205,11 +205,13 @@ test("요약 줄 — 면세 줄만 있으면 배송비도 면세(공급가액 ·
   const rows = amountRows(amounts, { taxFreeOnly: true });
   assert.deepEqual(rows.map(r => [r.key, r.text]), [
     ["supply", "40,000원"],
-    ["shipping", "3,000원(면세)"],
     ["vat", "0원"],
+    ["shipping", "3,000원(면세)"],
   ]);
+  // 면세 몫을 넘겨받아도 같다
+  assert.deepEqual(amountRows(amounts, { shippingTaxFree: 3_000 }).map(r => r.text), ["40,000원", "0원", "3,000원(면세)"]);
   // 이 규칙 전에 낸 금액(배송비에 부가세 300)은 «면세» 라고 적지 않는다
-  assert.equal(amountRows({ supply: 40_000, shipping: 3_000, vat: 300, total: 43_300 }, { taxFreeOnly: true })[1].text, "3,000원");
+  assert.equal(amountRows({ supply: 40_000, shipping: 3_000, vat: 300, total: 43_300 }, { taxFreeOnly: true })[2].text, "3,000원");
   assert.equal(rows.reduce((sum, r) => sum + r.amount, 0), amounts.total);
   // 과세 줄이 하나라도 있으면 포함가로
   assert.equal(onlyTaxFree([...lines, { unitPrice: 1_000, quantity: 1 }]), false);

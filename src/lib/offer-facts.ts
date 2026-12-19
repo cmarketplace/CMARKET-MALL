@@ -1,5 +1,6 @@
 import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { vatFromSupply } from '@/lib/cart-amounts'
+import { returnFeeFor, shippingPolicyTypeOf, type ShippingTerms } from '@/lib/shipping-policy'
 
 /**
  * 공급사 오퍼가 말해 주는 사실 — 배송비 · 무료배송 기준 · 납품까지 N영업일 · 최소 주문 수량 · 신뢰 점수.
@@ -55,12 +56,12 @@ export function leadDaysText(leadDays: number | null): string | null {
 }
 
 export interface OfferFact {
-  key: 'shipping' | 'freeOver' | 'lead' | 'minimum'
+  key: 'shipping' | 'freeOver' | 'returnFee' | 'lead' | 'minimum'
   label: string
   value: string
 }
 
-type ShippingOffer = Pick<CatalogOffer, 'shippingFee' | 'freeShippingOver' | 'taxCategory'>
+type ShippingOffer = ShippingTerms & Pick<CatalogOffer, 'taxCategory'>
 type FactOffer = ShippingOffer & Pick<CatalogOffer, 'leadDays' | 'minQuantity'>
 type TaxOf = Pick<Product, 'taxCategory'>
 
@@ -71,46 +72,50 @@ function taxFreeOffer(offer: Pick<CatalogOffer, 'taxCategory'>, product?: TaxOf)
 }
 
 /**
- * 배송비·무료배송 기준을 손님이 보는 값으로 — **부가세 포함**(대표 2026-12-19 «배송비 포함가로 보이기»).
+ * 배송비·반품비를 손님이 보는 값으로 — **부가세 포함**(대표 2026-12-19 «배송비 포함가로 보이기»).
  *
- * 세모 피드의 `shippingFee`·`freeShippingOver` 는 공급가액이다. 장바구니는 배송비에 부가세를 한 번 붙이고
- * (`cart-amounts.ts` 별도 축), 무료배송은 그 업체 상품의 공급가액 합으로 본다(`cart-combination.ts`).
- * 그래서 보이는 값은 공급가액 + 부가세(10% 사사오입)다. 기준 금액을 이렇게 올리면 «포함가 합이 이 값 이상»
- * 과 «공급가액 합이 원래 기준 이상» 이 같은 말이 된다(`customerShippingAmount` 시험).
+ * 세모 피드의 배송비(`shippingFee`·`shippingPerQuantity.fee`)와 반품비(`returnFee`)는 공급가액이다. 장바구니는
+ * 배송비에 부가세를 한 번 붙이므로(`cart-amounts.ts` 별도 축) 보이는 값은 공급가액 + 부가세(10% 사사오입)다.
+ * 무료배송 기준(`freeShippingOver`)은 처음부터 포함가라 이 함수를 거치지 않는다(`shipping-policy.ts`).
  *
- * 면세 오퍼는 금액을 그대로 둔다 — 면세 상품만 주문하면 배송비도 면세이고(부수 용역은 주된 거래를 따름,
- * 대표 2026-12-19), 과세 상품과 함께 주문하면 부가세가 붙는다(`cart-amounts.ts`). 그 말은 `shippingNote` 가 한다.
+ * 면세 오퍼는 금액을 그대로 둔다 — 같은 묶음에 면세 상품만 있으면 배송비도 면세이고(부수 용역은 주된 거래를 따름,
+ * 대표 2026-12-19), 과세 상품과 섞이면 비율로 나눈 과세 몫에만 부가세가 붙는다(`shipping-policy.ts`). 그 말은 `shippingNote` 가 한다.
  */
 export function customerShippingAmount(amount: number, taxFree: boolean): number {
   return taxFree ? amount : amount + vatFromSupply(amount)
 }
 
 /**
- * 대표 오퍼 칸에 나란히 놓는 사실들 — 값이 있는 것만, 이 순서로.
+ * 대표 오퍼 칸에 나란히 놓는 사실들 — 값이 있는 것만, 이 순서로(배송조건 유형은 `shipping-policy.ts`).
  *
- *   배송비        shippingFee 가 0 이면 «무료», 0보다 크면 금액(부가세 포함 — 면세 오퍼는 공급가액). null 이면 칸 없음.
- *   무료배송 기준  배송비가 있고 freeShippingOver 가 있을 때만(같은 축).
- *   납품까지      leadDays 가 있을 때만.
- *   최소 주문     공급사가 1보다 큰 값을 정했을 때만.
+ *   배송비            무료 · N원 · «10개마다 N원»(부가세 포함 — 면세 오퍼는 공급가액). 배송조건이 없으면 칸 없음.
+ *   무료배송 기준      «N원 이상 무료» 조건일 때만(포함가 그대로).
+ *   단순 변심 반품비   업체가 정했을 때만. «N원 이상 무료» 조건이면 무료배송으로 받았을 때 값도 함께.
+ *   납품까지          leadDays 가 있을 때만.
+ *   최소 주문         공급사가 1보다 큰 값을 정했을 때만.
  */
 export function offerFacts(offer: FactOffer, product?: TaxOf): OfferFact[] {
   const facts: OfferFact[] = []
-  const fee = offer.shippingFee
   const taxFree = taxFreeOffer(offer, product)
-  if (fee !== null && Number.isFinite(fee) && fee >= 0) {
+  const shown = (n: number) => `${won(customerShippingAmount(n, taxFree))}원`
+  const type = shippingPolicyTypeOf(offer)
+  if (type === 'FREE') facts.push({ key: 'shipping', label: '배송비', value: '무료' })
+  if (type === 'FIXED' || type === 'FREE_OVER') {
+    facts.push({ key: 'shipping', label: '배송비', value: shown(offer.shippingFee ?? 0) })
+  }
+  if (type === 'PER_QUANTITY') {
+    const per = offer.shippingPerQuantity
     facts.push({
       key: 'shipping',
       label: '배송비',
-      value: fee === 0 ? '무료' : `${won(customerShippingAmount(fee, taxFree))}원`,
+      value: per ? `${won(per.every)}개마다 ${shown(per.fee)}` : shown(offer.shippingFee ?? 0),
     })
-    if (fee > 0 && offer.freeShippingOver !== null && Number.isFinite(offer.freeShippingOver)) {
-      facts.push({
-        key: 'freeOver',
-        label: '무료배송 기준',
-        value: `${won(customerShippingAmount(offer.freeShippingOver, taxFree))}원 이상`,
-      })
-    }
   }
+  if (type === 'FREE_OVER' && typeof offer.freeShippingOver === 'number' && Number.isFinite(offer.freeShippingOver)) {
+    facts.push({ key: 'freeOver', label: '무료배송 기준', value: `${won(offer.freeShippingOver)}원 이상` })
+  }
+  const returnText = returnFeeText(offer, type, shown)
+  if (returnText) facts.push({ key: 'returnFee', label: '단순 변심 반품비', value: returnText })
   const lead = leadDaysText(offer.leadDays)
   if (lead) facts.push({ key: 'lead', label: '납품까지', value: lead })
   const minimum = offerMinQuantity(offer)
@@ -119,8 +124,22 @@ export function offerFacts(offer: FactOffer, product?: TaxOf): OfferFact[] {
 }
 
 /**
- * 공급사 카드 한 줄용 — 같은 사실을 짧은 글 조각으로(«배송비 3,300원(55,000원 이상 무료)» · «납품까지 3영업일»).
- * 카드에서는 조각을 « · » 로 잇기 때문에 배송비와 기준은 괄호로 묶는다.
+ * 단순 변심 반품비 한 줄. 처음 배송이 무료였으면 업체가 따로 정한 값을 받는다(`returnFeeFor`) —
+ * 무료 조건이면 그 값만, «N원 이상 무료» 조건이면 두 값을 함께, 고정·수량별이면 기본 값만.
+ */
+function returnFeeText(offer: ShippingOffer, type: ReturnType<typeof shippingPolicyTypeOf>, shown: (n: number) => string): string | null {
+  const paid = returnFeeFor(offer, false)
+  const free = returnFeeFor(offer, true)
+  if (paid === null || free === null) return null
+  const text = (n: number) => (n === 0 ? '무료' : shown(n))
+  if (type === 'FREE') return text(free)
+  if (type === 'FREE_OVER' && free !== paid) return `${text(paid)} · 무료배송이었으면 ${text(free)}`
+  return text(paid)
+}
+
+/**
+ * 공급사 카드 한 줄용 — 같은 사실을 짧은 글 조각으로(«배송비 3,300원(50,000원 이상 무료)» · «납품까지 3영업일»).
+ * 카드에서는 조각을 « · » 로 잇기 때문에 배송비와 기준, 반품비와 그 조건은 괄호로 묶는다.
  */
 export function offerFactTexts(offer: FactOffer, product?: TaxOf): string[] {
   const facts = offerFacts(offer, product)
@@ -132,28 +151,35 @@ export function offerFactTexts(offer: FactOffer, product?: TaxOf): string[] {
         if (fact.value === '무료') return '무료배송'
         return over ? `배송비 ${fact.value}(${over.value} 무료)` : `배송비 ${fact.value}`
       }
+      if (fact.key === 'returnFee') return `단순 변심 반품비 ${fact.value.replace(' · ', ', ')}(불량·오배송은 무료)`
       if (fact.key === 'lead') return `납품까지 ${fact.value}`
       return `최소 ${fact.value}부터`
     })
 }
 
 /**
- * 배송비가 어떻게 붙는지 — 장바구니 계산(`cart-combination.ts` `shippingFor`)과 같은 규칙을 말로.
- * 배송비는 공급사 단위로 한 번 붙고, 그 업체에 모인 상품의 합이 기준 이상이면 빠진다.
- * 금액 축은 `offerFacts` 와 같다(과세 오퍼는 부가세 포함). 면세 오퍼는 배송비의 부가세가 함께 담은 상품에 달려 있어
- * 그 규칙을 말로 붙인다(`cart-amounts.ts` — 면세만이면 면세, 과세가 섞이면 부가세 10%).
+ * 배송비·반품비가 어떻게 붙는지 — 장바구니 계산(`shipping-policy.ts` `groupShipping`)과 같은 규칙을 말로.
+ * 같은 업체·같은 배송조건 상품은 묶어서 배송비를 한 번 받고, «N원 이상 무료» 는 묶은 상품의 결제 금액(부가세 포함)으로 본다.
+ * 면세 오퍼는 배송비의 부가세가 함께 담은 상품에 달려 있어 그 규칙을 말로 붙인다(`cart-amounts.ts`).
  */
 export function shippingNote(offer: ShippingOffer, product?: TaxOf): string | null {
-  const fee = offer.shippingFee
-  if (fee === null || !Number.isFinite(fee) || fee <= 0) return null
-  const base =
-    offer.freeShippingOver !== null
-      ? '배송비는 업체마다 한 번 붙고, 같은 업체 상품을 합쳐 기준 금액 이상이면 무료입니다.'
-      : '배송비는 업체마다 한 번 붙습니다.'
-  if (taxFreeOffer(offer, product)) {
-    return `${base} 면세 상품만 주문하면 배송비도 면세이고, 과세 상품과 함께 주문하면 배송비에 부가세 10%가 붙습니다.`
+  const type = shippingPolicyTypeOf(offer)
+  const charges = type === 'FIXED' || type === 'FREE_OVER' || type === 'PER_QUANTITY'
+  const hasReturnFee = returnFeeFor(offer, false) !== null
+  if (!charges && !hasReturnFee) return null
+  const parts: string[] = []
+  if (charges) {
+    parts.push('같은 업체·같은 배송조건 상품은 묶어서 배송비를 한 번 받습니다.')
+    if (type === 'FREE_OVER') parts.push('묶은 상품의 결제 금액(부가세 포함)이 기준 이상이면 무료입니다.')
+    if (type === 'PER_QUANTITY') parts.push('수량은 묶은 상품을 합쳐 셉니다.')
+    parts.push(
+      taxFreeOffer(offer, product)
+        ? '같은 묶음에 면세 상품만 있으면 배송비도 면세이고, 과세 상품과 섞이면 상품 공급가액 비율로 나눠 과세 몫에만 부가세 10%가 붙습니다.'
+        : '배송비는 부가세 포함입니다.',
+    )
   }
-  return offer.freeShippingOver !== null ? `${base} 두 금액 모두 부가세 포함입니다.` : `${base.slice(0, -1)}(부가세 포함).`
+  if (hasReturnFee) parts.push('단순 변심 반품비는 결제 후 반품을 신청할 때 받고, 불량·오배송은 받지 않습니다.')
+  return parts.join(' ')
 }
 
 /* ── 신뢰 점수 ──────────────────────────────────────────────────── */

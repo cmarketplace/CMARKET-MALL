@@ -1,13 +1,12 @@
 'use client'
 
-import { onlyTaxFree } from '@/lib/cart-amounts'
+import { vatFromSupply } from '@/lib/cart-amounts'
 import {
   COMBINATION_LABEL,
   combinationAmounts,
   type CombinationMode,
   type CombinationResult,
 } from '@/lib/cart-combination'
-import { customerShippingAmount } from '@/lib/offer-facts'
 
 interface CombinationModesProps {
   mode: CombinationMode
@@ -35,9 +34,9 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
   const bestTotal = combinationAmounts(best).total
   const singleTotal = single ? combinationAmounts(single).total : null
   const diff = singleTotal !== null ? singleTotal - bestTotal : null
-  // 배송비는 부가세 포함으로 말한다 — 면세 줄만 있으면 배송비도 면세(`cart-amounts.ts`, 대표 2026-12-19)
-  const taxFreeOnly = onlyTaxFree(best.lines)
-  const bestShipping = `${won(customerShippingAmount(best.shipping, taxFreeOnly))}원(${taxFreeOnly ? '면세' : '부가세 포함'})`
+  // 배송비는 부가세 포함으로 말한다 — 면세 몫은 부가세 없음(`shipping-policy.ts`, 대표 2026-12-19)
+  const allTaxFree = best.shippingTaxFree === best.shipping
+  const bestShipping = `${won(best.shipping + vatFromSupply(best.shipping - best.shippingTaxFree))}원(${allTaxFree ? '면세' : '부가세 포함'})`
 
   const cards: {
     key: CombinationMode
@@ -77,6 +76,8 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
         const disabled = card.key === 'single' && !canSingle
         const total = card.result ? combinationAmounts(card.result).total : null
         const n = card.result?.supplierCount ?? 0
+        // 배송 건수는 배송 묶음 수(업체 + 배송조건) — 한 업체가 배송조건 둘을 쓰면 배송도 두 건이다
+        const shipments = card.result?.shipmentCount ?? 0
         return (
           <button
             key={card.key}
@@ -93,7 +94,7 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
             {card.result && (
               <span className="text-muted flex flex-wrap gap-x-2.5 text-sm">
                 <span>업체 {n}곳</span>
-                <span>배송 {n}건</span>
+                <span>배송 {shipments}건</span>
                 <span>계산서 {n}장</span>
               </span>
             )}

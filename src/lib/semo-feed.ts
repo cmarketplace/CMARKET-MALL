@@ -6,6 +6,7 @@ import type {
   CatalogOffer,
   MarketBenchmark,
   Product,
+  ShippingPolicyType,
   TaxCategory,
 } from "@/components/Shop/product.data";
 
@@ -108,6 +109,12 @@ interface StorefrontOfferRow {
   directPurchase?: boolean | null;
   shippingFee?: number | null;
   freeShippingOver?: number | null;
+  /** 업체 배송조건(2026-12-19 세모 — 없으면 null, 지금처럼 동작). 금액 축은 `shipping-policy.ts` */
+  shippingPolicyId?: string | null;
+  shippingPolicyType?: string | null;
+  shippingPerQuantity?: { every?: number | null; fee?: number | null } | null;
+  returnFee?: number | null;
+  returnFeeFreeShipping?: number | null;
   /** 이 판매처(공급사)의 업체 단위 의무구매 제도 — 실적은 이 판매처에서 사야 인정된다 */
   programs?: string[] | null;
 }
@@ -128,6 +135,23 @@ const grossOf = (value: unknown): number | null =>
  */
 const taxCategoryOf = (value: unknown): TaxCategory =>
   value === "EXEMPT" || value === "ZERO_RATED" ? value : "TAXABLE";
+
+/** 모르는 유형은 «없음» — 그때는 값으로 정한다(`shippingPolicyTypeOf`) */
+const policyTypeOf = (value: unknown): ShippingPolicyType | null =>
+  value === "FREE" || value === "FIXED" || value === "FREE_OVER" || value === "PER_QUANTITY" ? value : null;
+
+/** 0 이상인 수만(반품비 0원 = 받지 않음) */
+const nonNegative = (value: unknown): number | null => {
+  const n = num(value);
+  return n !== null && n >= 0 ? n : null;
+};
+
+/** 수량별 배송비 — every 는 1 이상, fee 는 0 이상일 때만 */
+const perQuantityOf = (value: StorefrontOfferRow["shippingPerQuantity"]): CatalogOffer["shippingPerQuantity"] => {
+  const every = num(value?.every);
+  const fee = num(value?.fee);
+  return every !== null && every >= 1 && fee !== null && fee >= 0 ? { every: Math.floor(every), fee } : null;
+};
 
 function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
   return {
@@ -151,6 +175,11 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
     directPurchase: row.directPurchase !== false,
     shippingFee: num(row.shippingFee),
     freeShippingOver: num(row.freeShippingOver),
+    shippingPolicyId: typeof row.shippingPolicyId === "string" && row.shippingPolicyId.trim() ? row.shippingPolicyId.trim() : null,
+    shippingPolicyType: policyTypeOf(row.shippingPolicyType),
+    shippingPerQuantity: perQuantityOf(row.shippingPerQuantity),
+    returnFee: nonNegative(row.returnFee),
+    returnFeeFreeShipping: nonNegative(row.returnFeeFreeShipping),
     programs: strings(row.programs),
   };
 }

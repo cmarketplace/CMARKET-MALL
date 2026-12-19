@@ -91,6 +91,8 @@ interface SemoOrderPayload {
   paymentMethod?: PaymentMethod | null
   quoteNo?: string | null
   totalShipping?: number | null
+  /** 배송비의 면세 몫(공급가액) — 배송 묶음에 면세 상품만 있으면 전부, 섞이면 비율로 나눈 나머지(`shipping-policy.ts`). 없으면 줄이 모두 면세일 때만 전부 */
+  shippingTaxFree?: number | null
   supplierCount?: number | null
   shipToName: string
   shipToZip: string
@@ -148,6 +150,7 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
     paymentMethod: order.paymentMethod ?? null,
     quoteNo: order.quoteNo ?? null,
     totalShipping: order.totalShipping ?? 0,
+    shippingTaxFree: typeof order.shippingTaxFree === 'number' ? order.shippingTaxFree : null,
     supplierCount,
     shipToName: order.shipToName,
     shipToZip: order.shipToZip,

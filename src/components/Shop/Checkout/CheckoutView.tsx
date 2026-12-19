@@ -14,7 +14,6 @@ import {
   calculateCartAmounts,
   customerPriceNote,
   customerUnitPrice,
-  onlyTaxFree,
   type AmountRowKey,
 } from '@/lib/cart-amounts'
 import {
@@ -163,7 +162,7 @@ export default function CheckoutView({
       taxFree: taxFreeOf(line),
       quantity: line.quantity,
     })),
-    { shipping: result.shipping },
+    { shipping: result.shipping, shippingTaxFree: result.shippingTaxFree },
   )
 
   // 직접 구매가 막히는 이유 — 안전결제 전용 업체가 섞였거나, 업체 실명이 없거나(미제공).
@@ -293,6 +292,7 @@ export default function CheckoutView({
               }
             : null,
         shipping: result.shipping,
+        shippingTaxFree: result.shippingTaxFree,
       })
       // 주문이 섰다 — 완료 화면이 주문 조회에 실패해도 «접수됨» 을 말하고 이 품목만 장바구니에서 빼도록 적어 둔다.
       rememberPlacedOrder(order.orderNo, lines.map(line => line.product.id))
@@ -813,7 +813,7 @@ export default function CheckoutView({
             <dl className="mt-4 space-y-2 text-sm">
               {[
                 // 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 배송비도 면세(`amountRows`, 대표 2026-12-19)
-                ...amountRows(amounts, { taxFreeOnly: onlyTaxFree(lines.map(line => ({ taxFree: taxFreeOf(line) }))) }).map(
+                ...amountRows(amounts, { shippingTaxFree: result.shippingTaxFree }).map(
                   row => [AMOUNT_ROW_LABEL[row.key], row.text],
                 ),
                 ['결제수단', PAYMENT_METHOD_LABEL[paymentMethod]],
@@ -821,7 +821,7 @@ export default function CheckoutView({
                   '계약 상대',
                   effectiveRoute === 'SAFE'
                     ? TENANT.safePaymentCounterpart
-                    : result.groups.map(group => group.label).join(', '),
+                    : [...new Set(result.groups.map(group => group.label))].join(', '),
                 ],
                 ['계산서', summary.invoice],
               ].map(([label, value]) => (

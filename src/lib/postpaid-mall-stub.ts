@@ -212,6 +212,7 @@ export function stubPlaceOrder(input: {
   quoteNo: string | null
   payment: OrderPaymentInput | null
   shipping: number
+  shippingTaxFree?: number
 }): StorefrontOrder {
   const state = loadState()
 
@@ -250,7 +251,7 @@ export function stubPlaceOrder(input: {
       taxFree: line.taxFree,
       quantity: line.quantity,
     })),
-    { shipping: input.shipping },
+    { shipping: input.shipping, shippingTaxFree: input.shippingTaxFree },
   )
 
   // 선불 — 세모+씨마켓이 거절하는 경우를 같은 상태코드·문구로 재현한다. 주문은 남지 않는다.
@@ -320,6 +321,7 @@ export function stubPlaceOrder(input: {
     shipToTel: input.shipTo.tel,
     totalSupply: amounts.supply,
     totalShipping: amounts.shipping,
+    shippingTaxFree: Math.min(amounts.shipping, Math.max(0, input.shippingTaxFree ?? 0)),
     totalVat: amounts.vat,
     totalPayable: amounts.total,
     supplierCount,

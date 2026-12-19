@@ -13,6 +13,9 @@ export interface PriceTier {
   taxCategory?: TaxCategory | null;
 }
 
+/** 업체 배송조건 유형(`lib/shipping-policy.ts`) */
+export type ShippingPolicyType = "FREE" | "FIXED" | "FREE_OVER" | "PER_QUANTITY";
+
 /** 세모 과세 구분. EXEMPT·ZERO_RATED 는 부가세 0 이다. */
 export type TaxCategory = "TAXABLE" | "EXEMPT" | "ZERO_RATED";
 
@@ -56,10 +59,23 @@ export interface CatalogOffer {
   recentAwards: number | null;
   /** 이 공급사가 «직접 구매» 경로를 받는가. 아니면 안전결제 전용이다. */
   directPurchase: boolean;
-  /** 공급사 단위 배송비. null 이면 무료. */
+  /** 배송비(공급가액, 부가세 별도). null 이면 배송조건 없음(배송비 0) — `shipping-policy.ts`. */
   shippingFee: number | null;
-  /** 이 금액(공급가액) 이상이면 배송비 면제. null 이면 항상 부과(배송비가 있을 때). */
+  /**
+   * 이 금액 이상이면 배송비 면제 — **손님이 보는 포함가 기준**(묶음 상품 결제 금액 합, 2026-12-19 CTO 창과 맞춤).
+   * null 이면 기준 없음.
+   */
   freeShippingOver: number | null;
+  /** 업체 배송조건 번호 — «업체 + 이 값» 이 같은 줄끼리 배송비를 한 번 받는다(묶음배송). 선택 필드 — 옛 피드·장바구니 줄에는 없다 */
+  shippingPolicyId?: string | null;
+  /** 배송조건 유형. 없으면 값으로 정한다(`shippingPolicyTypeOf`) */
+  shippingPolicyType?: ShippingPolicyType | null;
+  /** 수량별 배송비 — ⌈묶음 수량 합 ÷ every⌉ × fee(공급가액) */
+  shippingPerQuantity?: { every: number; fee: number } | null;
+  /** 단순 변심 반품비(편도, 공급가액). 불량·오배송은 받지 않는다 */
+  returnFee?: number | null;
+  /** 처음 배송이 무료였을 때의 단순 변심 반품비(공급가액). 비면 `returnFee` 와 같다 */
+  returnFeeFreeShipping?: number | null;
   /** 이 판매처의 업체 단위 의무구매 제도. 선택 필드 — 장바구니에 남은 옛 줄 대비 */
   programs?: string[];
   /**
