@@ -102,9 +102,60 @@ test("포함가가 0·소수·음수·문자면 공급가액으로 계산한다(
   }
 });
 
-test("배송비는 별도 축과 함께 부가세를 낸다(예전과 같다)", () => {
+test("배송비는 별도 축과 함께 부가세를 낸다(과세 줄이 있으면 예전과 같다)", () => {
   const amounts = calculateCartAmounts([{ unitPrice: 10_000, quantity: 1 }], { shipping: 3_000 });
   assert.deepEqual(amounts, { supply: 10_000, shipping: 3_000, vat: 1_300, total: 14_300 });
+  // 과세·면세가 섞여도 배송비 전부를 과세로(나누는 법은 대표 확인 전 — PR 본문)
+  const mixed = calculateCartAmounts(
+    [{ unitPrice: 10_000, quantity: 1 }, { unitPrice: 20_000, quantity: 1, taxFree: true }],
+    { shipping: 3_000 },
+  );
+  assert.deepEqual(mixed, { supply: 30_000, shipping: 3_000, vat: 1_300, total: 34_300 });
+});
+
+test("면세 줄만 있는 주문은 배송비도 면세 — 부가세 0(부수 용역은 주된 거래를 따름, 대표 2026-12-19)", () => {
+  const amounts = calculateCartAmounts([{ unitPrice: 39_500, quantity: 1, taxFree: true }], { shipping: 3_000 });
+  assert.deepEqual(amounts, { supply: 39_500, shipping: 3_000, vat: 0, total: 42_500 });
+  // 빈 장바구니는 «면세만» 이 아니다
+  assert.deepEqual(calculateCartAmounts([], { shipping: 3_000 }), { supply: 0, shipping: 3_000, vat: 300, total: 3_300 });
+});
+
+test("배송비 1원 대조 — 무작위 2만 개: 배송비를 «주된 거래의 과세 구분을 따르는 한 줄» 로 넣은 세모 주문 금액과 1원까지 같다", () => {
+  // 세모 산식(위 semoOrderAmounts)에 배송비를 별도가 한 줄로 더한다 — 면세 줄만 있으면 EXEMPT, 아니면 TAXABLE.
+  // 몰 계산은 배송비를 공급가액(supply)에 넣지 않으므로 대조는 «공급가액 + 배송비 · 부가세 · 총액» 으로 한다.
+  let seed = 20261219;
+  const rand = n => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  let exemptOnly = 0;
+  for (let round = 0; round < 20_000; round++) {
+    const allExempt = rand(3) === 0;
+    const lines = Array.from({ length: 1 + rand(6) }, () => {
+      const gross = 100 + rand(500_000);
+      if (allExempt) return { unitPrice: gross, quantity: 1 + rand(300), taxFree: true };
+      const kind = rand(3);
+      if (kind === 0) return { unitPrice: supplyFromGross(gross), unitGrossPrice: gross, quantity: 1 + rand(300) };
+      if (kind === 1) return { unitPrice: gross, quantity: 1 + rand(300), taxFree: rand(3) === 0 };
+      return { unitPrice: supplyFromGross(gross), unitGrossPrice: null, quantity: 1 + rand(300) };
+    });
+    const shipping = rand(2) ? 0 : 1 + rand(9_999);
+    const taxFreeOnly = lines.every(line => line.taxFree === true);
+    if (taxFreeOnly) exemptOnly += 1;
+    const shippingLine = { quantity: 1, salePrice: shipping, priceTaxType: "EXCLUSIVE", taxCategory: taxFreeOnly ? "EXEMPT" : "TAXABLE" };
+    const semo = semoOrderAmounts([...lines.map(toSemoLine), shippingLine]);
+    const mall = calculateCartAmounts(lines, { shipping });
+    assert.deepEqual(
+      { supply: mall.supply + mall.shipping, vat: mall.vat, total: mall.total },
+      semo,
+      JSON.stringify({ lines, shipping }),
+    );
+    // 요약 칸 세 줄 합 = 총액(배송비가 면세면 «면세», 과세면 부가세 포함)
+    const rows = amountRows(mall, { taxFreeOnly });
+    assert.equal(rows.reduce((sum, row) => sum + row.amount, 0), mall.total);
+    if (taxFreeOnly) assert.equal(mall.vat, 0);
+  }
+  assert.ok(exemptOnly > 5_000, `면세만 있는 장바구니 ${exemptOnly}개`);
 });
 
 test("줄 합계는 포함 줄이면 포함가 × 수량", () => {
@@ -146,16 +197,19 @@ test("요약 줄 — 배송비가 없으면 «무료», 부가세 줄은 그대�
   assert.equal(m.supply.amount + m.vat.amount, amounts.total);
 });
 
-test("요약 줄 — 면세 줄만 있으면 그대로(공급가액 · 배송비(공급가액) · 부가세)", () => {
+test("요약 줄 — 면세 줄만 있으면 배송비도 면세(공급가액 · 배송비 «N원(면세)» · 부가세 0)", () => {
   const lines = [{ unitPrice: 20_000, quantity: 2, taxFree: true }];
   assert.equal(onlyTaxFree(lines), true);
   const amounts = calculateCartAmounts(lines, { shipping: 3_000 });
+  assert.deepEqual(amounts, { supply: 40_000, shipping: 3_000, vat: 0, total: 43_000 });
   const rows = amountRows(amounts, { taxFreeOnly: true });
   assert.deepEqual(rows.map(r => [r.key, r.text]), [
     ["supply", "40,000원"],
-    ["shipping", "3,000원"],
-    ["vat", "300원"],
+    ["shipping", "3,000원(면세)"],
+    ["vat", "0원"],
   ]);
+  // 이 규칙 전에 낸 금액(배송비에 부가세 300)은 «면세» 라고 적지 않는다
+  assert.equal(amountRows({ supply: 40_000, shipping: 3_000, vat: 300, total: 43_300 }, { taxFreeOnly: true })[1].text, "3,000원");
   assert.equal(rows.reduce((sum, r) => sum + r.amount, 0), amounts.total);
   // 과세 줄이 하나라도 있으면 포함가로
   assert.equal(onlyTaxFree([...lines, { unitPrice: 1_000, quantity: 1 }]), false);

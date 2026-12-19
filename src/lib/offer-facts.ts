@@ -78,7 +78,8 @@ function taxFreeOffer(offer: Pick<CatalogOffer, 'taxCategory'>, product?: TaxOf)
  * 그래서 보이는 값은 공급가액 + 부가세(10% 사사오입)다. 기준 금액을 이렇게 올리면 «포함가 합이 이 값 이상»
  * 과 «공급가액 합이 원래 기준 이상» 이 같은 말이 된다(`customerShippingAmount` 시험).
  *
- * 면세 오퍼는 그대로 둔다(대표 2026-12-19 «면세만 있는 주문은 그대로») — 공급가액 그대로, «부가세 별도».
+ * 면세 오퍼는 금액을 그대로 둔다 — 면세 상품만 주문하면 배송비도 면세이고(부수 용역은 주된 거래를 따름,
+ * 대표 2026-12-19), 과세 상품과 함께 주문하면 부가세가 붙는다(`cart-amounts.ts`). 그 말은 `shippingNote` 가 한다.
  */
 export function customerShippingAmount(amount: number, taxFree: boolean): number {
   return taxFree ? amount : amount + vatFromSupply(amount)
@@ -139,15 +140,20 @@ export function offerFactTexts(offer: FactOffer, product?: TaxOf): string[] {
 /**
  * 배송비가 어떻게 붙는지 — 장바구니 계산(`cart-combination.ts` `shippingFor`)과 같은 규칙을 말로.
  * 배송비는 공급사 단위로 한 번 붙고, 그 업체에 모인 상품의 합이 기준 이상이면 빠진다.
- * 금액 축은 `offerFacts` 와 같다(과세 오퍼는 부가세 포함, 면세 오퍼는 그대로 «부가세 별도»).
+ * 금액 축은 `offerFacts` 와 같다(과세 오퍼는 부가세 포함). 면세 오퍼는 배송비의 부가세가 함께 담은 상품에 달려 있어
+ * 그 규칙을 말로 붙인다(`cart-amounts.ts` — 면세만이면 면세, 과세가 섞이면 부가세 10%).
  */
 export function shippingNote(offer: ShippingOffer, product?: TaxOf): string | null {
   const fee = offer.shippingFee
   if (fee === null || !Number.isFinite(fee) || fee <= 0) return null
-  const axis = taxFreeOffer(offer, product) ? '부가세 별도' : '부가세 포함'
-  return offer.freeShippingOver !== null
-    ? `배송비는 업체마다 한 번 붙고, 같은 업체 상품을 합쳐 기준 금액 이상이면 무료입니다. 두 금액 모두 ${axis}입니다.`
-    : `배송비는 업체마다 한 번 붙습니다(${axis}).`
+  const base =
+    offer.freeShippingOver !== null
+      ? '배송비는 업체마다 한 번 붙고, 같은 업체 상품을 합쳐 기준 금액 이상이면 무료입니다.'
+      : '배송비는 업체마다 한 번 붙습니다.'
+  if (taxFreeOffer(offer, product)) {
+    return `${base} 면세 상품만 주문하면 배송비도 면세이고, 과세 상품과 함께 주문하면 배송비에 부가세 10%가 붙습니다.`
+  }
+  return offer.freeShippingOver !== null ? `${base} 두 금액 모두 부가세 포함입니다.` : `${base.slice(0, -1)}(부가세 포함).`
 }
 
 /* ── 신뢰 점수 ──────────────────────────────────────────────────── */

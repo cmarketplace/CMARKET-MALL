@@ -189,7 +189,7 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
           {/* 금액 — 선불은 «결제된 금액», 후불은 «청구 예정». 그 구분이 흐려지면
             * 손님은 결제가 됐다고 읽거나, 반대로 이중청구를 걱정한다. */}
           <div className="bg-light-soft mt-6 space-y-2.5 rounded-2xl p-5 text-sm">
-            {/* 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19) */}
+            {/* 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 배송비도 면세(`amountRows`, 대표 2026-12-19) */}
             {amountRows(
               { supply: order.totalSupply, shipping: order.totalShipping, vat: order.totalVat, total: order.totalPayable },
               { taxFreeOnly: onlyTaxFree(order.items) },

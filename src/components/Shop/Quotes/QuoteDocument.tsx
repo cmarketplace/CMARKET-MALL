@@ -1,10 +1,12 @@
 import { TENANT } from '@/config/tenant'
+import type { AmountRowKey } from '@/lib/cart-amounts'
 import { formatKDateTime } from '@/lib/kdate'
 import { routeSummary } from '@/lib/order-types'
-import { quoteLineAmount } from '@/lib/quote-document'
+import { quoteAmountRows, quoteLineAmount } from '@/lib/quote-document'
 import type { StorefrontQuote } from '@/lib/quote-types'
 
 const won = (n: number) => n.toLocaleString('ko-KR')
+const AMOUNT_ROW_LABEL: Record<AmountRowKey, string> = { supply: '공급가액', vat: '부가세', shipping: '배송비' }
 
 /** 줄 칸 — 휴대폰은 «번호 · 품명 · 금액» 세 칸, 넓은 화면과 인쇄는 다섯 칸(번호·품명·수량·단가·금액). */
 const ROW_GRID =
@@ -172,16 +174,14 @@ export default function QuoteDocument({
         </ol>
       </section>
 
-      {/* 합계 — 세모가 확정한 값 그대로(줄 금액을 더하지 않는다: 부가세는 합계에서 한 번만 나온다) */}
+      {/* 합계 — 세모가 확정한 값 그대로(줄 금액을 더하지 않는다: 부가세는 합계에서 한 번만 나온다).
+        * 새 견적서는 배송비를 부가세 포함으로, 스위치 전 옛 견적서는 그대로(`quoteAmountRows`) */}
       <dl className="mt-4 ml-auto w-full max-w-sm space-y-1.5 text-sm break-inside-avoid">
-        {(
-          [
-            ['공급가액', `${won(quote.supply)}원`],
-            // 구독 견적은 배송비를 따로 셈하지 않는다(월 예상 금액에 들어 있다) — «무료» 로 적지 않는다.
-            ...(subscription ? [] : [['배송비', quote.shipping > 0 ? `${won(quote.shipping)}원` : '무료']]),
-            ['부가세', `${won(quote.vat)}원`],
-          ] as [string, string][]
-        ).map(([label, value]) => (
+        {quoteAmountRows(quote)
+          // 구독 견적은 배송비를 따로 셈하지 않는다(월 예상 금액에 들어 있다) — «무료» 로 적지 않는다.
+          .filter(row => !(subscription && row.key === 'shipping'))
+          .map(row => [AMOUNT_ROW_LABEL[row.key], row.text])
+          .map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4">
             <dt className="text-muted">{label}</dt>
             <dd className="font-medium tabular-nums">{value}</dd>

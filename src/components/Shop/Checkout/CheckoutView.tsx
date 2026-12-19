@@ -812,7 +812,7 @@ export default function CheckoutView({
 
             <dl className="mt-4 space-y-2 text-sm">
               {[
-                // 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19)
+                // 배송비는 부가세 포함으로 보인다 — 면세 줄만 있으면 배송비도 면세(`amountRows`, 대표 2026-12-19)
                 ...amountRows(amounts, { taxFreeOnly: onlyTaxFree(lines.map(line => ({ taxFree: taxFreeOf(line) }))) }).map(
                   row => [AMOUNT_ROW_LABEL[row.key], row.text],
                 ),

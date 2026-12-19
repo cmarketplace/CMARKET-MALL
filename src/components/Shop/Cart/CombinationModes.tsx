@@ -35,9 +35,9 @@ export default function CombinationModes({ mode, byMode, canSingle, onChange }: 
   const bestTotal = combinationAmounts(best).total
   const singleTotal = single ? combinationAmounts(single).total : null
   const diff = singleTotal !== null ? singleTotal - bestTotal : null
-  // 배송비는 부가세 포함으로 말한다 — 면세 줄만 있으면 그대로(`amountRows`, 대표 2026-12-19)
+  // 배송비는 부가세 포함으로 말한다 — 면세 줄만 있으면 배송비도 면세(`cart-amounts.ts`, 대표 2026-12-19)
   const taxFreeOnly = onlyTaxFree(best.lines)
-  const bestShipping = `${won(customerShippingAmount(best.shipping, taxFreeOnly))}원(${taxFreeOnly ? '부가세 별도' : '부가세 포함'})`
+  const bestShipping = `${won(customerShippingAmount(best.shipping, taxFreeOnly))}원(${taxFreeOnly ? '면세' : '부가세 포함'})`
 
   const cards: {
     key: CombinationMode

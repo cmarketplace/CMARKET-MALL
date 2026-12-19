@@ -117,7 +117,7 @@ test("스위치 켠 피드 · 배송비 없음 — 줄마다 보이는 단가 ×
   }
 });
 
-test("스위치 켠 피드 · 배송비 있음 — 줄 합 + 배송비 + 배송비 부가세 = 총 결제 금액(배송비는 공급가액으로 보인다)", () => {
+test("스위치 켠 피드 · 배송비 있음 — 줄 합 + 배송비 + 배송비 부가세 = 총 결제 금액(면세 줄만이면 배송비 부가세 0)", () => {
   for (let cart = 0; cart < 5_000; cart += 1) {
     const inputs = Array.from({ length: 1 + rand(6) }, (_, index) => {
       const product = switchedProduct(`q${cart}-${index}`);
@@ -127,7 +127,9 @@ test("스위치 켠 피드 · 배송비 있음 — 줄 합 + 배송비 + 배송�
     const result = combine(inputs, "best");
     const { sum } = shown(result);
     const amounts = combinationAmounts(result);
-    assert.equal(sum + amounts.shipping + vatFromSupply(amounts.shipping), amounts.total, `cart ${cart}`);
+    // 배송비는 주된 거래를 따른다 — 면세 줄만 있으면 면세(대표 2026-12-19)
+    const shippingVat = result.lines.every(line => line.taxFree) ? 0 : vatFromSupply(amounts.shipping);
+    assert.equal(sum + amounts.shipping + shippingVat, amounts.total, `cart ${cart}`);
   }
 });
 
