@@ -76,12 +76,14 @@ test("배송·납품 — 값이 있는 칸만, 배송비 · 무료배송 기준 
   );
 });
 
-test("배송·납품 — 면세 오퍼는 그대로(공급가액, «부가세 별도»)", () => {
+test("배송·납품 — 면세 오퍼는 금액 그대로, 배송비 부가세는 함께 담은 상품에 달렸다고 말한다", () => {
   for (const taxCategory of ["EXEMPT", "ZERO_RATED"]) {
     const o = offer({ shippingFee: 3_000, freeShippingOver: 50_000, taxCategory });
     assert.deepEqual(facts.offerFacts(o).map(f => f.value), ["3,000원", "50,000원 이상"]);
-    assert.match(facts.shippingNote(o), /두 금액 모두 부가세 별도/);
+    assert.match(facts.shippingNote(o), /기준 금액 이상이면 무료입니다\. 면세 상품만 주문하면 배송비도 면세이고, 과세 상품과 함께 주문하면 배송비에 부가세 10%가 붙습니다/);
+    assert.match(facts.shippingNote({ ...o, freeShippingOver: null }), /^배송비는 업체마다 한 번 붙습니다\. 면세 상품만/);
   }
+  assert.equal(facts.shippingNote(offer({ shippingFee: 3_000 })), "배송비는 업체마다 한 번 붙습니다(부가세 포함).");
   // 오퍼에 과세 구분이 없으면 상품의 값을 본다(`isTaxFree` 와 같은 규칙)
   const o = offer({ shippingFee: 3_000 });
   assert.deepEqual(facts.offerFacts(o, { taxCategory: "EXEMPT" }).map(f => f.value), ["3,000원"]);

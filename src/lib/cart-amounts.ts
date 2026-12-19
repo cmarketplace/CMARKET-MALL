@@ -38,8 +38,14 @@ import type { Product } from '@/components/Shop/product.data'
  *
  * ## 배송비
  *
- * 공급사 단위로 붙는다(`cart-combination.ts`). 과세 대상이라 별도 줄과 함께 부가세를 산출한다.
- * 화면에는 부가세 포함으로 보인다(`amountRows`, 대표 2026-12-19) — 계산은 그대로다.
+ * 공급사 단위로 붙는다(`cart-combination.ts`). 배송비는 주된 거래를 따른다(부가가치세법 부수 재화·용역,
+ * 대표 2026-12-19):
+ *
+ * - 과세 줄이 하나라도 있는 주문 → 과세. 별도 줄과 함께 부가세를 산출한다(예전과 같다). 과세·면세가 섞인
+ *   주문의 배송비를 나눌지는 정하지 않았다 — 지금은 전부 과세로 본다.
+ * - **면세 줄만 있는 주문 → 면세.** 배송비에 부가세를 붙이지 않는다.
+ *
+ * 화면에는 과세 배송비가 부가세 포함으로 보인다(`amountRows`).
  */
 
 /** 한국 일반 과세 부가세율. 씨마켓 `bid-rules/vat.ts` 의 `VAT_RATE` 와 같다. */
@@ -157,10 +163,12 @@ export function calculateCartAmounts(
   }
 
   const shipping = Math.max(0, Math.round(options.shipping ?? 0))
+  // 배송비는 주된 거래를 따른다 — 면세 줄만 있으면 면세(부가세 없음), 과세 줄이 있으면 과세(대표 2026-12-19)
+  const taxableShipping = onlyTaxFree(lines) ? 0 : shipping
 
-  // 별도 축: 공급가액(+배송비)에서 부가세를 한 번
+  // 별도 축: 공급가액(+과세 배송비)에서 부가세를 한 번
   const exclusiveSupplyRounded = Math.round(exclusiveSupply)
-  const exclusiveVat = vatFromSupply(exclusiveSupplyRounded + shipping)
+  const exclusiveVat = vatFromSupply(exclusiveSupplyRounded + taxableShipping)
   // 포함 축: 포함가 합에서 공급가액을 한 번 역산하고 부가세는 나머지
   const inclusiveSupply = supplyFromGross(grossTotal)
   const inclusiveVat = grossTotal - inclusiveSupply
@@ -173,7 +181,10 @@ export function calculateCartAmounts(
 
 /* ── 요약 칸 금액 줄 ─────────────────────────────────────────────── */
 
-/** 면세·영세 줄만 있는가(빈 목록은 아니다). 요약 칸 모양을 «그대로» 둘지 정한다(`amountRows`). */
+/**
+ * 면세·영세 줄만 있는가(빈 목록은 아니다). 그런 주문은 배송비도 면세다(`calculateCartAmounts`) —
+ * 요약 칸은 배송비를 «면세» 로 적는다(`amountRows`).
+ */
 export function onlyTaxFree(lines: readonly { taxFree?: boolean | null }[]): boolean {
   return lines.length > 0 && lines.every(line => line.taxFree === true)
 }
@@ -195,20 +206,28 @@ export interface AmountRow {
  * round(배송비 × 10%) 로 떼어 배송비 줄에 붙이고 부가세 줄에는 나머지(상품 부가세)를 둔다. 그래서 세 줄을
  * 더하면 총액과 1원까지 같다. 순서는 공급가액 · 부가세 · 배송비 — 상품 두 줄을 붙여 둔다.
  *
- * 면세 줄만 있는 주문은 그대로 둔다(대표 2026-12-19) — 공급가액 · 배송비(공급가액) · 부가세(배송비의 부가세).
+ * 면세 줄만 있는 주문은 배송비도 면세다(대표 2026-12-19) — 공급가액 · 배송비 «N원(면세)» · 부가세 0.
  */
 export function amountRows(amounts: CartAmounts, options: { taxFreeOnly?: boolean } = {}): AmountRow[] {
   const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
-  const shippingText = (n: number, includesVat: boolean) =>
-    amounts.shipping > 0 ? `${won(n)}${includesVat ? '(부가세 포함)' : ''}` : '무료'
+  const shippingText = (n: number, note: string) => (amounts.shipping > 0 ? `${won(n)}${note}` : '무료')
+
+  if (options.taxFreeOnly) {
+    // 부가세가 0 일 때만 «면세» 라고 적는다 — 이 규칙 전에 낸 금액(배송비에 부가세를 붙임)을 면세라고 부르지 않게
+    return [
+      { key: 'supply', amount: amounts.supply, text: won(amounts.supply) },
+      { key: 'shipping', amount: amounts.shipping, text: shippingText(amounts.shipping, amounts.vat === 0 ? '(면세)' : '') },
+      { key: 'vat', amount: amounts.vat, text: won(amounts.vat) },
+    ]
+  }
 
   const shippingVat = amounts.shipping > 0 ? vatFromSupply(amounts.shipping) : 0
 
   // 서버가 준 주문 금액의 부가세가 배송비 몫보다 작으면(배송비에 부가세를 안 붙인 금액) 떼어 낼 것이 없다 — 그대로 둔다.
-  if (options.taxFreeOnly || shippingVat > amounts.vat) {
+  if (shippingVat > amounts.vat) {
     return [
       { key: 'supply', amount: amounts.supply, text: won(amounts.supply) },
-      { key: 'shipping', amount: amounts.shipping, text: shippingText(amounts.shipping, false) },
+      { key: 'shipping', amount: amounts.shipping, text: shippingText(amounts.shipping, '') },
       { key: 'vat', amount: amounts.vat, text: won(amounts.vat) },
     ]
   }
@@ -218,6 +237,6 @@ export function amountRows(amounts: CartAmounts, options: { taxFreeOnly?: boolea
   return [
     { key: 'supply', amount: amounts.supply, text: won(amounts.supply) },
     { key: 'vat', amount: vat, text: won(vat) },
-    { key: 'shipping', amount: shipping, text: shippingText(shipping, true) },
+    { key: 'shipping', amount: shipping, text: shippingText(shipping, '(부가세 포함)') },
   ]
 }

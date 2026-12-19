@@ -1,5 +1,5 @@
 import type { Product } from '@/components/Shop/product.data'
-import { lineTotal } from '@/lib/cart-amounts'
+import { amountRows, lineTotal, onlyTaxFree, type AmountRow } from '@/lib/cart-amounts'
 import { combine, type AssignedLine, type CombinationMode } from '@/lib/cart-combination'
 import { quoteMatchesLines, type QuoteLine, type StorefrontQuote } from '@/lib/quote-types'
 
@@ -37,6 +37,32 @@ export function quoteLineAmount(
     return { unitPrice: gross, amount: lineTotal(line), note: '부가세 포함' }
   }
   return { unitPrice: line.unitPrice, amount: lineTotal(line), note: '부가세 별도' }
+}
+
+/**
+ * 견적서 합계 줄 — 세모가 확정한 공급가액·배송비·부가세·총액을 종이에 옮긴다(줄을 더하지 않는다).
+ *
+ * - 포함가 스위치 뒤 발급한 견적서(별도 줄이 없음) → 장바구니·결제와 같은 줄(`amountRows`): 공급가액 · 부가세 ·
+ *   배송비(부가세 포함, 면세 줄만이면 면세). 대표 2026-12-19 «새로 발급하는 견적서의 배송비도 포함가로».
+ * - 스위치 전에 발급한 견적서(«부가세 별도» 줄이 있음) → 그대로: 공급가액 · 배송비 · 부가세
+ *   (대표 2026-12-19 «이미 나간 옛 견적서는 그대로»).
+ */
+export function quoteAmountRows(
+  quote: Pick<StorefrontQuote, 'lines' | 'supply' | 'shipping' | 'vat' | 'total'>,
+): AmountRow[] {
+  const legacy = quote.lines.some(line => quoteLineAmount(line).note === '부가세 별도')
+  if (legacy) {
+    const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+    return [
+      { key: 'supply', amount: quote.supply, text: won(quote.supply) },
+      { key: 'shipping', amount: quote.shipping, text: quote.shipping > 0 ? won(quote.shipping) : '무료' },
+      { key: 'vat', amount: quote.vat, text: won(quote.vat) },
+    ]
+  }
+  return amountRows(
+    { supply: quote.supply, shipping: quote.shipping, vat: quote.vat, total: quote.total },
+    { taxFreeOnly: onlyTaxFree(quote.lines) },
+  )
 }
 
 /** 이 견적서로 주문서를 쓸 수 있는 종류인가 — 장바구니 견적만. 구독 견적서는 정기구독에서 신청한다. */

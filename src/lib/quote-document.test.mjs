@@ -11,7 +11,7 @@ registerHooks({
   },
 });
 
-const { quoteLineAmount, isCartQuote, cartHoldsQuote, planQuoteCart, reissueCombination } = await import("./quote-document.ts");
+const { quoteLineAmount, quoteAmountRows, isCartQuote, cartHoldsQuote, planQuoteCart, reissueCombination } = await import("./quote-document.ts");
 const { isQuoteValid, quoteMatchesLines } = await import("./quote-types.ts");
 const { combine } = await import("./cart-combination.ts");
 const { stubProduct } = await import("./catalog-stub.ts");
@@ -60,6 +60,37 @@ test("줄 금액 = 보이는 단가 × 수량 — 별도·포함·면세", () =>
   // 0원·소수 포함가는 «포함가 없음» 으로 본다(cart-amounts 와 같은 규칙)
   assert.equal(quoteLineAmount({ quantity: 1, unitPrice: 700, unitGrossPrice: 0 }).unitPrice, 700);
   assert.equal(quoteLineAmount({ quantity: 1, unitPrice: 700, unitGrossPrice: 770.5 }).unitPrice, 700);
+});
+
+test("합계 줄 — 새 견적서는 배송비 부가세 포함, 스위치 전 옛 견적서(별도 줄)는 그대로(대표 2026-12-19)", () => {
+  const rowsOf = quote => quoteAmountRows(quote).map(row => [row.key, row.text]);
+  const totals = { supply: 30_000, shipping: 3_000, vat: 3_300, total: 36_300 };
+  // 새 견적서 — 과세 줄이 모두 포함가
+  const fresh = { lines: [{ quantity: 3, unitPrice: 10_000, unitGrossPrice: 11_000, taxFree: false }], ...totals };
+  assert.deepEqual(rowsOf(fresh), [
+    ["supply", "30,000원"],
+    ["vat", "3,000원"],
+    ["shipping", "3,300원(부가세 포함)"],
+  ]);
+  // 옛 견적서 — 포함가 없는 과세 줄(«부가세 별도»)이 있으면 손대지 않는다
+  const legacy = { lines: [{ quantity: 3, unitPrice: 10_000, unitGrossPrice: null, taxFree: false }], ...totals };
+  assert.deepEqual(rowsOf(legacy), [
+    ["supply", "30,000원"],
+    ["shipping", "3,000원"],
+    ["vat", "3,300원"],
+  ]);
+  // 면세 줄만 — 배송비도 면세
+  const exempt = { lines: [{ quantity: 1, unitPrice: 39_500, unitGrossPrice: null, taxFree: true }], supply: 39_500, shipping: 3_000, vat: 0, total: 42_500 };
+  assert.deepEqual(rowsOf(exempt), [
+    ["supply", "39,500원"],
+    ["shipping", "3,000원(면세)"],
+    ["vat", "0원"],
+  ]);
+  // 세모 견적은 배송비가 없다 — «무료», 부가세는 그대로
+  assert.deepEqual(rowsOf({ ...fresh, shipping: 0, vat: 3_000, total: 33_000 })[2], ["shipping", "무료"]);
+  for (const quote of [fresh, legacy, exempt]) {
+    assert.equal(quoteAmountRows(quote).reduce((sum, row) => sum + row.amount, 0), quote.total);
+  }
 });
 
 test("유효기간 — 그 시각까지는 주문 가능, 1밀리초 지나면 지난 견적", () => {
