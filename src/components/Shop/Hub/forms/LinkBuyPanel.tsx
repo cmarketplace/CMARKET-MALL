@@ -17,6 +17,7 @@ import {
 } from '@/lib/link-items-types'
 
 import { Field, inputClass } from '../../Requests/RequestKit'
+import { customerUnitPrice } from '@/lib/cart-amounts'
 
 const won = (n: number) => n.toLocaleString('ko-KR')
 const digits = (value: string) => value.replace(/\D/g, '').slice(0, 10)
@@ -260,7 +261,7 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
                   {cheaper.spec ? <span className="text-muted font-normal"> · {cheaper.spec}</span> : null}
                 </Link>
                 <span className="text-text shrink-0 tabular-nums font-semibold">
-                  {won(cheaper.price)}원<span className="text-muted text-xs font-normal"> (부가세 별도)</span>
+                  {won(customerUnitPrice({ unitPrice: cheaper.price }))}원<span className="text-muted text-xs font-normal"> (부가세 포함)</span>
                 </span>
               </div>
               <p className="text-muted mt-1 text-xs">같은 제품이 맞으면 이쪽이 더 싸고 빨리 옵니다.</p>
@@ -362,8 +363,12 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
             {price && (
               <div className="bg-light-soft mt-4 rounded-xl p-4">
                 <p className="text-text text-lg font-semibold tabular-nums">
-                  단가 {won(price.unitPrice)}원 × {won(price.quantity)}개 = {won(price.lineTotal)}원
-                  <span className="text-muted ml-1 text-xs font-normal">{price.includeVat ? '(부가세 포함)' : '(부가세 별도)'}</span>
+                  {/* 고객에게 보이는 단가는 부가세 포함가다. 장바구니와 같은 함수(공급가 + 부가세)로 찍는다 —
+                      `unitInclusive`(심부름값 계산의 중간값)는 장바구니 값과 1원 다를 수 있다. */}
+                  {price.includeVat
+                    ? `단가 ${won(price.unitPrice)}원 × ${won(price.quantity)}개 = ${won(price.lineTotal)}원`
+                    : `단가 ${won(customerUnitPrice({ unitPrice: price.unitPrice }))}원 × ${won(price.quantity)}개`}
+                  <span className="text-muted ml-1 text-xs font-normal">(부가세 포함)</span>
                 </p>
                 <ul className="text-muted mt-2 space-y-0.5 text-xs leading-5">
                   <li>
@@ -379,7 +384,7 @@ export default function LinkBuyPanel({ initialText, initialQuantity }: { initial
                     + 대행 비용(심부름값) {won(price.errandFee)}원 ÷ {won(price.quantity)}개
                   </li>
                   <li>
-                    = 단가 {won(price.unitInclusive)}원(부가세 포함)
+                    = 단가 {won(price.includeVat ? price.unitInclusive : customerUnitPrice({ unitPrice: price.unitPrice }))}원(부가세 포함)
                     {!price.includeVat && ` · 공급가 ${won(price.unitPrice)}원`}
                   </li>
                   <li>카드로 결제하면 카드수수료가 별도로 붙습니다 · 수량이 많을수록 단가가 내려갑니다</li>

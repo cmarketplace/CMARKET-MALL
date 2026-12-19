@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { useShop } from "@/app/providers/ShopProvider";
 import type { AssignedLine } from "@/lib/cart-combination";
 import { readAtLabel } from "@/lib/link-items-types";
+import { customerPriceNote } from "@/lib/cart-amounts";
 import { orderMinimum } from "@/lib/offer-facts";
 import { effectiveOffers, supplierLabel } from "@/lib/offer-pricing";
 import QuantityStepper from "../QuantityStepper";
@@ -32,9 +33,10 @@ const won = (n: number) => n.toLocaleString("ko-KR");
  */
 export default function CartItem({ line, selected, onToggleSelect, onRemove }: CartItemProps) {
   const { updateQuantity, removeFromCart } = useShop();
-  const { product, quantity, offer, unitPrice, lineTotal, cheapestUnitPrice } = line;
+  // 고객에게는 부가세 포함 단가와 «단가 × 수량» 을 보인다. 공급가액·부가세·합계는 요약(`CartSummary`)이 정한다.
+  const { product, quantity, offer, customerUnitPrice, cheapestCustomerUnitPrice } = line;
 
-  const extra = (unitPrice - cheapestUnitPrice) * quantity;
+  const extra = (customerUnitPrice - cheapestCustomerUnitPrice) * quantity;
   const offers = effectiveOffers(product);
   const minimum = orderMinimum(offers);
   const belowMinimum = quantity < minimum;
@@ -101,8 +103,12 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
       </div>
 
       <div className="text-right sm:w-28">
-        <strong className="text-text block text-sm font-semibold sm:text-base">{won(lineTotal)}원</strong>
-        <span className="text-muted text-sm">{won(unitPrice)}원 × {quantity}</span>
+        <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
+        {/* «보이는 단가 × 수량» 은 한 줄로, 말(부가세 포함·면세)은 그 아래 — 좁은 칸(112px)에서 «부가 / 세» 로 끊기지 않게 */}
+        <span className="text-muted block text-sm">
+          {won(customerUnitPrice)}원 × {quantity}
+        </span>
+        <span className="text-muted block text-sm">{customerPriceNote(line.taxFree)}</span>
       </div>
 
       <button

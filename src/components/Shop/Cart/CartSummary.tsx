@@ -4,8 +4,7 @@ import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
-import { calculateCartAmounts } from '@/lib/cart-amounts'
-import type { CombinationInput, CombinationMode, CombinationResult } from '@/lib/cart-combination'
+import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -59,15 +58,7 @@ export default function CartSummary({
   const [needsLogin, setNeedsLogin] = useState(false)
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
-  const amounts = calculateCartAmounts(
-    result.lines.map(line => ({
-      unitPrice: line.unitPrice,
-      unitGrossPrice: line.unitGrossPrice,
-      taxFree: line.taxFree,
-      quantity: line.quantity,
-    })),
-    { shipping: result.shipping },
-  )
+  const amounts = combinationAmounts(result)
   const hasSelection = result.lines.length > 0
   const n = result.supplierCount
   const quoteStillValid = activeQuote ? isQuoteValid(activeQuote) : false
@@ -131,7 +122,7 @@ export default function CartSummary({
                   </span>
                 </span>
                 <span className="text-muted shrink-0 tabular-nums">
-                  {won(group.supply)}원{group.shippingFee > 0 ? ` +배송 ${won(group.shippingFee)}` : ''}
+                  공급가 {won(group.supply)}원{group.shippingFee > 0 ? ` +배송 ${won(group.shippingFee)}` : ''}
                 </span>
               </li>
             ))}
@@ -140,7 +131,7 @@ export default function CartSummary({
 
         <div className="border-bg space-y-2 border-t border-dashed pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-muted">상품 금액</span>
+            <span className="text-muted">공급가액</span>
             <span className="text-text font-medium tabular-nums">{won(amounts.supply)}원</span>
           </div>
           <div className="flex items-center justify-between">

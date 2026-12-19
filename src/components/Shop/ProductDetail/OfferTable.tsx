@@ -3,10 +3,10 @@
 import { useState } from 'react'
 
 import Sparkline from '@/components/Shop/Sparkline'
-import type { CatalogOffer } from '@/components/Shop/product.data'
+import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { offerBadges } from '@/lib/mandatory'
 import { offerFactTexts, trustScoreText } from '@/lib/offer-facts'
-import { rankOffers, supplierLabel, unitPriceAt } from '@/lib/offer-pricing'
+import { customerTierPrice, customerUnitPriceAt, productPriceNote, rankOffers, supplierLabel } from '@/lib/offer-pricing'
 
 interface OfferTableProps {
   offers: readonly CatalogOffer[]
@@ -18,6 +18,8 @@ interface OfferTableProps {
    * 경로를 고르지 않으므로(세모가 최저가·안전결제로 확정) 그 줄을 뺀다. 실명·단가는 보기 등급대로 보인다.
    */
   institution?: boolean
+  /** 면세 여부(`taxCategory`) — 단가를 고객 단가(부가세 포함·면세 그대로)로 보이는 데 쓴다 */
+  product?: Pick<Product, 'taxCategory'>
 }
 
 const won = (n: number) => n.toLocaleString('ko-KR')
@@ -35,11 +37,14 @@ const COLLAPSED_COUNT = 5
  * 카드는 고르는 단추가 아니다 — 판매 업체는 수량 기준 최저가로 이미 정해진다(대표 규칙, «직접 고르기» 없음).
  * 값이 없는 항목은 «—» 가 아니라 비워 둔다 — 세모가 아직 안 주는 값을 화면이 «없음» 으로 단정하지 않는다.
  */
-export default function OfferTable({ offers, quantity, bestOfferId, institution = false }: OfferTableProps) {
+export default function OfferTable({ offers, quantity, bestOfferId, institution = false, product }: OfferTableProps) {
   const [expanded, setExpanded] = useState(false)
 
   const ranked = rankOffers(offers, quantity)
-  const lowest = ranked.length > 0 ? unitPriceAt(ranked[0], quantity) : 0
+  // 보이는 단가는 고객 단가(부가세 포함)다. 순위는 세모 자동매칭과 같게 공급가액으로 매긴다(`rankOffers`).
+  // 최저는 보이는 값 중 가장 작은 값 — 공급가가 같아도 포함가 업체가 1원 쌀 수 있다(6,000 vs 5,455 × 1.1).
+  const priceOf = (offer: CatalogOffer) => customerUnitPriceAt(offer, quantity, product)
+  const lowest = ranked.length > 0 ? Math.min(...ranked.map(priceOf)) : 0
   // 담기는 업체가 접힌 자리에 있으면(더 싼 곳들이 이 수량을 안 받는 경우) 펼친다 — 담기는 곳이 안 보이면 안 된다.
   const activeHidden = ranked.findIndex(offer => offer.offerId === bestOfferId) >= COLLAPSED_COUNT
   const showAll = expanded || activeHidden
@@ -51,12 +56,14 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
         <h2 id="offer-list-heading" className="text-text text-sm font-semibold">
           공급사 {ranked.length}곳 가격 비교
         </h2>
-        <span className="text-muted py-1 text-xs">{won(quantity)}개 기준 낮은 가격순</span>
+        <span className="text-muted py-1 text-xs">
+          {won(quantity)}개 기준 낮은 가격순 · {productPriceNote(product ?? {})}
+        </span>
       </div>
 
       <ul className="mt-2 space-y-2">
         {visible.map(offer => {
-          const unit = unitPriceAt(offer, quantity)
+          const unit = priceOf(offer)
           // 지금 수량에서 주문을 받는 업체 — 최소 주문 수량을 채우는 곳 중 가장 싼 곳이다(`bestOffer`).
           const isActive = offer.offerId === bestOfferId
           // 값이 같은 업체가 여럿이면 모두 최저가다 — 담기는 곳은 그중 세모 순위가 앞선 한 곳뿐이다.
@@ -113,7 +120,9 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
                   )}
                   {offer.tiers.length > 0 && (
                     <p className="text-muted text-xs leading-5">
-                      {offer.tiers.map(tier => `${won(tier.minQuantity)}개부터 ${won(tier.price)}원`).join(' · ')}
+                      {offer.tiers
+                        .map(tier => `${won(tier.minQuantity)}개부터 ${won(customerTierPrice(offer, tier, product))}원`)
+                        .join(' · ')}
                     </p>
                   )}
                 </div>

@@ -3,6 +3,7 @@ import Link from 'next/link'
 
 import Price from '../Price'
 import type { Product } from '../product.data'
+import { productCustomerPrice, productPriceNote } from '@/lib/offer-pricing'
 
 interface RecommendedProductsProps {
   products: Product[]
@@ -43,7 +44,7 @@ export default function RecommendedProducts({
                 {product.name}
               </h3>
 
-              <Price price={product.basePrice} className="mt-2" />
+              <Price price={productCustomerPrice(product)} note={productPriceNote(product)} className="mt-2" />
             </div>
           </Link>
         ))}

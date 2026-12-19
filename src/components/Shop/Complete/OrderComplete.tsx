@@ -172,7 +172,7 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
                       {[item.supplierName, item.spec, item.unit].filter(Boolean).join(' · ')}
                       {item.supplierName || item.spec || item.unit ? ' · ' : ''}
                       {item.unitPrice.toLocaleString()}원
-                      {item.taxFree ? '(면세)' : item.priceIncludesVat ? '(부가세 포함)' : ''} × {item.quantity}개
+                      {item.taxFree ? '(면세)' : item.priceIncludesVat ? '(부가세 포함)' : '(부가세 별도)'} × {item.quantity}개
                     </p>
                   </div>
                   <strong className="text-text self-end font-semibold">
@@ -187,7 +187,7 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
             * 손님은 결제가 됐다고 읽거나, 반대로 이중청구를 걱정한다. */}
           <div className="bg-light-soft mt-6 space-y-2.5 rounded-2xl p-5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-muted">상품 금액</span>
+              <span className="text-muted">공급가액</span>
               <span className="text-text font-medium">{order.totalSupply.toLocaleString()}원</span>
             </div>
             <div className="flex items-center justify-between">

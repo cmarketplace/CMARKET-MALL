@@ -131,7 +131,11 @@ export default function QuoteDocument({
                 <p className="text-muted mt-0.5 sm:hidden print:hidden">월 {won(subscription.monthlyEstimate)}원(부가세 별도)</p>
               </div>
               <span className={WIDE_ONLY}>1개월</span>
-              <span className={WIDE_ONLY}>{won(subscription.monthlyEstimate)}원</span>
+              <span className={WIDE_ONLY}>
+                {won(subscription.monthlyEstimate)}원
+                {/* 월 예상은 세모에 보낸 공급가액이다 — 포함가 줄과 섞여 읽히지 않게 넓은 화면·인쇄에도 적는다 */}
+                <span className="text-muted block">부가세 별도</span>
+              </span>
               <strong className="self-end text-right font-semibold tabular-nums sm:self-start print:self-start">
                 {won(subscription.monthlyEstimate)}원
               </strong>

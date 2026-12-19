@@ -9,6 +9,8 @@
  * 주기마다 서는 주문이 정한다.
  */
 
+import { calculateCartAmounts, supplyFromGross, type AmountLine } from '@/lib/cart-amounts'
+
 export type SubscriptionStatus = 'ACTIVE' | 'PAUSED' | 'CANCELED' | 'PAYMENT_FAILED'
 export type SubscriptionCycleStatus = 'PENDING' | 'ORDERED' | 'FAILED' | 'SKIPPED'
 
@@ -127,20 +129,47 @@ export const CYCLE_STATUS_LABEL: Record<SubscriptionCycleStatus, string> = {
   SKIPPED: '건너뜀',
 }
 
+/** 구독 오퍼 한 줄 → 장바구니 금액 줄. 세모 `calculateStorefrontOrderAmounts` 가 보는 축·구분을 그대로 옮긴다. */
+function subscriptionAmountLine(offer: SubscriptionPlanOffer, unitPrice: number, quantity: number): AmountLine {
+  const taxFree = offer.taxCategory === 'EXEMPT' || offer.taxCategory === 'ZERO_RATED'
+  // 포함가 오퍼(세모 #2162 applyGrossPrice 뒤 INCLUSIVE)는 포함가로 계산한다. 면세 줄은 ÷1.1 하지 않고 그대로.
+  if (!taxFree && offer.priceTaxType === 'INCLUSIVE') {
+    return { unitPrice: supplyFromGross(unitPrice), unitGrossPrice: unitPrice, taxFree, quantity }
+  }
+  return { unitPrice, taxFree, quantity }
+}
+
 /**
- * 지금 단가로 본 미리보기(공급가액). 세모의 estimate 와 같은 산식이지만 화면에서 인원·주기를
- * 바꿀 때마다 왕복하지 않으려고 여기서도 계산한다. 팔 수 없는 오퍼가 있으면 null.
+ * 지금 단가로 본 미리보기. 세모 `estimateSubscription` 과 같은 계산이다 — 인원당 줄(수량 = 인원)과
+ * 기본료 줄(수량 1)을 주문 금액 계산(`calculateCartAmounts` = 세모 `calculateStorefrontOrderAmounts`)에 넣는다.
+ * 화면에서 인원·주기를 바꿀 때마다 왕복하지 않으려고 여기서도 계산한다. 팔 수 없는 오퍼가 있으면 null.
+ *
+ * `cyclePayable` 은 세모 `estimate.cyclePayable` 과 1원까지 같다. 월 예상(부가세 포함)은 그 값 × 배수.
+ * 예전(~12-16)에는 단가 × 인원을 «공급가액» 이라 부르고 첫 회 결제액을 ×1.1 로 어림했다 — 포함가·면세 플랜에서 틀렸다.
  */
 export function previewSubscription(
   plan: Pick<SubscriptionPlan, 'perPerson' | 'baseFee' | 'frequencies'>,
   people: number,
   frequencyIndex: number,
-): { cycleSupply: number; monthlySupply: number } | null {
+): { cycleSupply: number; cycleVat: number; cyclePayable: number; monthlyPayable: number } | null {
   const frequency = plan.frequencies[frequencyIndex] ?? plan.frequencies[0]
   if (!frequency || plan.perPerson.unitPrice == null) return null
   if (plan.baseFee && plan.baseFee.unitPrice == null) return null
-  const cycleSupply = plan.perPerson.unitPrice * people + (plan.baseFee?.unitPrice ?? 0)
-  return { cycleSupply, monthlySupply: cycleSupply * frequency.multiplier }
+  const lines = [subscriptionAmountLine(plan.perPerson, plan.perPerson.unitPrice, people)]
+  if (plan.baseFee && plan.baseFee.unitPrice != null) lines.push(subscriptionAmountLine(plan.baseFee, plan.baseFee.unitPrice, 1))
+  const amounts = calculateCartAmounts(lines)
+  return {
+    cycleSupply: amounts.supply,
+    cycleVat: amounts.vat,
+    cyclePayable: amounts.total,
+    monthlyPayable: amounts.total * frequency.multiplier,
+  }
+}
+
+/** 내 구독의 월 예상(부가세 포함) = 세모 회차 예상 결제액 × 배수. 세모가 예상을 못 내면 null. */
+export function monthlyPayableOf(subscription: Pick<Subscription, 'estimate' | 'frequency'>): number | null {
+  const cycle = subscription.estimate.cyclePayable
+  return cycle === null ? null : cycle * subscription.frequency.multiplier
 }
 
 export function clampPlanPeople(plan: Pick<SubscriptionPlan, 'minPeople' | 'maxPeople'>, value: number): number {

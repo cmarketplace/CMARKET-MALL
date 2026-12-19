@@ -16,6 +16,7 @@ import { useShop } from "@/app/providers/ShopProvider";
 import { useCartCombination } from "@/components/Shop/Cart/useCartCombination";
 import type { CustomerType } from "@/lib/order-types";
 import { cartSyncChangeText, describeCartSync, removedMessage, restoreCartLines, type CartSyncChange } from "@/lib/cart-feedback";
+import { productCustomerPrice } from "@/lib/offer-pricing";
 import { showToast } from "@/lib/shop-toast";
 
 interface CartViewProps {
@@ -58,7 +59,8 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
   useEffect(() => {
     void syncPrices().then(diff => {
       // 맞추면서 줄을 빼거나 값을 바꿨으면 말한다 — 말없이 바뀌면 손님은 담은 게 사라졌다고 읽는다.
-      if (diff) setSyncChanges(describeCartSync(diff.before, diff.after));
+      // 가격 잣대는 목록·상세가 보이는 고객 단가(부가세 포함 · 면세 그대로)다 — 공급가액으로 말하면 화면 값과 10% 어긋난다.
+      if (diff) setSyncChanges(describeCartSync(diff.before, diff.after, productCustomerPrice));
     });
   }, []);
 

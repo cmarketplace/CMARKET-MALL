@@ -11,6 +11,7 @@ import QuantityStepper from '@/components/Shop/QuantityStepper'
 import { fillBudget } from '@/lib/budget-fill'
 
 import { inputClass } from '../Requests/RequestKit'
+import { productCustomerPrice, productPriceNote } from '@/lib/offer-pricing'
 
 export interface BudgetSeed {
   product: Product
@@ -39,11 +40,12 @@ export default function BudgetFiller({
 
   const budget = Number(amount) || 0
   const planned = useMemo(
-    () => fillBudget(budget, seeds.map(seed => ({ id: seed.product.id, price: seed.product.basePrice, weight: seed.weight }))),
+    () => fillBudget(budget, seeds.map(seed => ({ id: seed.product.id, price: productCustomerPrice(seed.product), weight: seed.weight }))),
     [budget, seeds],
   )
   const quantityOf = (id: string) => overrides[id] ?? planned[id] ?? 0
-  const total = seeds.reduce((sum, seed) => sum + quantityOf(seed.product.id) * seed.product.basePrice, 0)
+  // 예산은 부가세 포함 금액이라 고객 단가(부가세 포함)로 채운다.
+  const total = seeds.reduce((sum, seed) => sum + quantityOf(seed.product.id) * productCustomerPrice(seed.product), 0)
   const over = budget > 0 && total > budget
 
   if (source === 'none') {
@@ -76,7 +78,7 @@ export default function BudgetFiller({
                   <Link href={`/shop/${product.id}`} className="text-text line-clamp-1 text-sm font-semibold hover:underline">
                     {product.name}
                   </Link>
-                  <span className="text-muted block text-xs tabular-nums">{won(product.basePrice)}원</span>
+                  <span className="text-muted block text-xs tabular-nums">{won(productCustomerPrice(product))}원 · {productPriceNote(product)}</span>
                 </span>
                 <div className="col-span-2 flex items-center justify-end gap-4">
                   <QuantityStepper
@@ -89,7 +91,7 @@ export default function BudgetFiller({
                       setOverrides(current => ({ ...current, [product.id]: Math.max(0, next) }))
                     }}
                   />
-                  <span className="text-text w-24 text-right text-sm font-semibold tabular-nums">{won(quantity * product.basePrice)}원</span>
+                  <span className="text-text w-24 text-right text-sm font-semibold tabular-nums">{won(quantity * productCustomerPrice(product))}원</span>
                 </div>
               </li>
             )
@@ -126,7 +128,7 @@ export default function BudgetFiller({
           </div>
         </dl>
         {over && <p className="text-xs text-[#B3261E]">예산을 넘었습니다. 수량을 줄여 주세요.</p>}
-        <p className="text-muted text-xs leading-5">부가세 별도 판매가 기준입니다. 수량 구간 단가·배송비는 장바구니에서 확정됩니다.</p>
+        <p className="text-muted text-xs leading-5">부가세 포함 판매가 기준입니다. 수량 구간 단가·배송비와 부가세 끝자리는 장바구니에서 확정됩니다.</p>
         <button
           type="button"
           disabled={total <= 0}

@@ -223,3 +223,17 @@ test("가림 — 새로 실리는 것은 금액과 과세 구분뿐(업체 실�
   assert.ok(!JSON.stringify(masked.offers).includes("가나상사"));
   assert.ok(!JSON.stringify(masked.offers).includes("다라상회"));
 });
+
+test("공급사 계정 화면 단가(포함가) = 그 수량을 이긴 업체의 고객 단가 — 구간마다 과세 구분이 달라도", async () => {
+  const { customerUnitPriceAt, customerTierPrice } = await import("./offer-pricing.ts");
+  const p = product("p", [
+    offer({ offerId: "A", price: 100, grossPrice: 110, priceRank: 1, tiers: [{ minQuantity: 10, price: 90, grossPrice: 99 }] }),
+    offer({ offerId: "B", price: 100, grossPrice: 110, priceRank: 2, taxCategory: "EXEMPT", tiers: [{ minQuantity: 5, price: 90, grossPrice: 98 }] }),
+  ]);
+  const [masked] = maskForViewer(p, "RESTRICTED").offers;
+  for (const q of [1, 5, 9, 10, 40]) {
+    assert.equal(customerUnitPriceAt(masked, q, p), customerUnitPriceAt(bestOffer(p.offers, q), q, p), `${q}개`);
+  }
+  // 5개 구간은 면세 업체(B) — 90원 그대로, 10개 구간은 과세 업체(A)의 포함가 99원
+  assert.deepEqual(masked.tiers.map(t => customerTierPrice(masked, t, p)), [90, 99]);
+});

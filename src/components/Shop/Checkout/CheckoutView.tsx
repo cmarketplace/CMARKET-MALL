@@ -9,7 +9,7 @@ import { CreditCard, FileText } from 'lucide-react'
 import ShopNav from '@/components/Shop/ShopNav'
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
-import { calculateCartAmounts, lineSupply } from '@/lib/cart-amounts'
+import { calculateCartAmounts, customerPriceNote, customerUnitPrice } from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
   DEAL_TYPE_LABEL,
@@ -141,6 +141,12 @@ export default function CheckoutView({
     const locked = lockedLines.get(line.product.id)
     return locked ? locked.taxFree === true : line.taxFree
   }
+
+  // 고객에게 보이는 단가(부가세 포함). 잠근 줄은 견적서의 단가·포함가·과세 구분으로 계산한다.
+  const customerUnitOf = (line: (typeof lines)[number]) =>
+    lockedLines.has(line.product.id)
+      ? customerUnitPrice({ unitPrice: unitPriceOf(line), unitGrossPrice: grossOf(line), taxFree: taxFreeOf(line) })
+      : line.customerUnitPrice
 
   const amounts = calculateCartAmounts(
     lines.map(line => ({
@@ -519,8 +525,8 @@ export default function CheckoutView({
                     {[
                       [
                         '상품·배송 합계',
-                        `${won(amounts.supply + amounts.shipping)}원`,
-                        `${won(amounts.supply + amounts.shipping)}원 · 두 경로 같은 가격`,
+                        `${won(amounts.total)}원(부가세 포함)`,
+                        `${won(amounts.total)}원(부가세 포함) · 두 경로 같은 가격`,
                       ],
                       ['계약 상대', `${TENANT.orgName} 1곳`, `공급사 ${n}곳`],
                       ['세금계산서', '1장', `${n}장`],
@@ -784,13 +790,13 @@ export default function CheckoutView({
                 <li key={line.product.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-sm">
                   <div className="min-w-0">
                     <p className="text-text truncate font-medium">{line.product.name}</p>
-                    <p className="text-muted mt-0.5 break-words">
+                    <p className="text-muted mt-0.5 break-words break-keep">
                       {!isCompany && line.offer.supplierName ? `${line.offer.supplierName} · ` : ''}
-                      {won(unitPriceOf(line))}원 × {line.quantity}
+                      {won(customerUnitOf(line))}원 × {line.quantity} · {customerPriceNote(taxFreeOf(line))}
                     </p>
                   </div>
                   <strong className="text-text self-end font-semibold tabular-nums">
-                    {won(lineSupply({ unitPrice: unitPriceOf(line), unitGrossPrice: grossOf(line), taxFree: taxFreeOf(line), quantity: line.quantity }))}원
+                    {won(customerUnitOf(line) * line.quantity)}원
                   </strong>
                 </li>
               ))}
@@ -798,7 +804,7 @@ export default function CheckoutView({
 
             <dl className="mt-4 space-y-2 text-sm">
               {[
-                ['상품 금액', `${won(amounts.supply)}원`],
+                ['공급가액', `${won(amounts.supply)}원`],
                 ['배송비', amounts.shipping > 0 ? `${won(amounts.shipping)}원` : '무료'],
                 ['부가세', `${won(amounts.vat)}원`],
                 ['결제수단', PAYMENT_METHOD_LABEL[paymentMethod]],

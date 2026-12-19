@@ -102,6 +102,27 @@ export function lineSupply(line: AmountLine): number {
   return gross !== null ? supplyFromGross(gross * line.quantity) : lineUnitPrice(line) * line.quantity
 }
 
+/**
+ * 고객에게 보이는 단가 — **부가세 포함가**(대표 2026-12-16, KCL몰 #94 `customerUnitPrice` 와 같은 규칙).
+ *
+ * - 면세·영세 → 그대로(부가세 0).
+ * - 업체가 정한 포함가(`unitGrossPrice`, 0보다 큰 정수)가 있으면 그 값 — 6,000원은 6,000원.
+ * - 그 밖의 과세 줄 → 공급가액 + 부가세(10% 사사오입) = 공급가액 × 1.1 사사오입.
+ *
+ * 화면은 단가를 이 함수로만 꺼낸다. 공급가액·부가세·합계 나눔은 `calculateCartAmounts` 하나다.
+ */
+export function customerUnitPrice(line: { unitPrice: number; unitGrossPrice?: number | null; taxFree?: boolean }): number {
+  if (line.taxFree) return line.unitPrice
+  const gross = grossOf({ unitPrice: line.unitPrice, unitGrossPrice: line.unitGrossPrice, quantity: 1 })
+  if (gross !== null) return gross
+  return line.unitPrice + vatFromSupply(line.unitPrice)
+}
+
+/** 단가 옆에 붙는 말 — `customerUnitPrice` 와 같은 갈래라 숫자와 말이 어긋나지 않는다. */
+export function customerPriceNote(taxFree: boolean | undefined): '부가세 포함' | '면세' {
+  return taxFree ? '면세' : '부가세 포함'
+}
+
 /** 과세 표준 → 부가세 (사사오입). 씨마켓 `vatFromSupply` 와 같다. */
 export function vatFromSupply(supply: number): number {
   return Math.round(supply * VAT_RATE)

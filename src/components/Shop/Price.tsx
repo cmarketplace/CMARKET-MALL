@@ -1,6 +1,8 @@
 interface PriceProps {
   price: number;
   className?: string;
+  /** 단가 옆 작은 말 — «부가세 포함» · «면세». 없으면 숫자만 */
+  note?: string;
 }
 
 /**
@@ -13,10 +15,11 @@ interface PriceProps {
  *
  * 세모 피드가 정가를 내려주기 시작하면 그때 비교 표시를 되살린다 — 계산이 아니라 값으로.
  */
-export default function Price({ price, className = "" }: PriceProps) {
+export default function Price({ price, className = "", note }: PriceProps) {
   return (
     <strong className={`text-text block text-base font-bold sm:text-lg ${className}`}>
       {price.toLocaleString()}원
+      {note && <span className="text-muted ml-1 text-[11px] font-medium">{note}</span>}
     </strong>
   );
 }

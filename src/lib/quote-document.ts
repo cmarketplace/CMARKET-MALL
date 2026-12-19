@@ -1,4 +1,5 @@
 import type { Product } from '@/components/Shop/product.data'
+import { lineTotal } from '@/lib/cart-amounts'
 import { combine, type AssignedLine, type CombinationMode } from '@/lib/cart-combination'
 import { quoteMatchesLines, type QuoteLine, type StorefrontQuote } from '@/lib/quote-types'
 
@@ -12,21 +13,30 @@ import { quoteMatchesLines, type QuoteLine, type StorefrontQuote } from '@/lib/q
 /**
  * 견적서 줄의 보이는 단가와 금액 — **금액 = 보이는 단가 × 수량**.
  *
- * 영수증(`OrderComplete`)과 같은 표기다: 업체가 부가세 포함가로 정한 줄은 포함가를, 면세 줄은 단가 그대로,
- * 나머지는 공급가 단가를 보인다. 합계(공급가액·부가세·총액)는 줄을 더하지 않고 세모가 준 값을 그대로 쓴다 —
+ * 견적서는 **세모가 확정한 값**을 그대로 옮긴다 — 몰이 공급가에 ×1.1 을 다시 하지 않는다. 영수증(`OrderComplete`)과
+ * 같은 표기다:
+ *
+ * - 세모가 포함가로 잠근 과세 줄(`unitGrossPrice`) → 포함가 × 수량 · «부가세 포함». 세모네모 포함가 스위치가 켜진 뒤
+ *   발급한 견적서는 과세 줄이 모두 이쪽이라, 장바구니·결제 화면의 고객 단가(`customerUnitPrice`)와 같은 숫자다.
+ * - 면세 줄 → 단가 그대로 · «면세».
+ * - 그 밖(스위치 전에 발급한 별도 줄) → 세모가 적은 공급가 단가 · «부가세 별도». 말 없이 두면 포함가 줄과 섞여
+ *   같은 축으로 읽힌다.
+ *
+ * 합계(공급가액·부가세·총액)는 줄을 더하지 않고 세모가 준 값을 그대로 쓴다 —
  * 부가세는 축마다 합계에서 한 번만 나오므로(`cart-amounts.ts`) 줄 금액을 더하면 몇 원 어긋날 수 있다.
  */
 export function quoteLineAmount(
   line: Pick<QuoteLine, 'quantity' | 'unitPrice' | 'unitGrossPrice' | 'taxFree'>,
-): { unitPrice: number; amount: number; note: '부가세 포함' | '면세' | null } {
+): { unitPrice: number; amount: number; note: '부가세 포함' | '면세' | '부가세 별도' } {
   if (line.taxFree) {
     return { unitPrice: line.unitPrice, amount: line.unitPrice * line.quantity, note: '면세' }
   }
+  // 금액은 장바구니 합계와 같은 `lineTotal`(포함가는 0보다 큰 정수만 인정)로 — 견적서와 결제 화면의 줄 금액이 갈리지 않게.
   const gross = line.unitGrossPrice
   if (typeof gross === 'number' && Number.isSafeInteger(gross) && gross > 0) {
-    return { unitPrice: gross, amount: gross * line.quantity, note: '부가세 포함' }
+    return { unitPrice: gross, amount: lineTotal(line), note: '부가세 포함' }
   }
-  return { unitPrice: line.unitPrice, amount: line.unitPrice * line.quantity, note: null }
+  return { unitPrice: line.unitPrice, amount: lineTotal(line), note: '부가세 별도' }
 }
 
 /** 이 견적서로 주문서를 쓸 수 있는 종류인가 — 장바구니 견적만. 구독 견적서는 정기구독에서 신청한다. */

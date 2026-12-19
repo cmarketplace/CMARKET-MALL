@@ -1,7 +1,13 @@
 'use client'
 
-import type { CatalogOffer, MarketBenchmark } from '@/components/Shop/product.data'
-import { bandPosition, bandRange, supplierLabel, unitPriceAt } from '@/lib/offer-pricing'
+import type { CatalogOffer, MarketBenchmark, Product } from '@/components/Shop/product.data'
+import {
+  bandPosition,
+  bandRange,
+  customerMedianPrice,
+  customerUnitPriceAt,
+  supplierLabel,
+} from '@/lib/offer-pricing'
 
 interface PriceBandProps {
   offers: readonly CatalogOffer[]
@@ -12,12 +18,15 @@ interface PriceBandProps {
   /** 손님이 직접 고른 오퍼 — 있으면 표시한다. */
   selectedOfferId: string | null
   onSelect?: (offerId: string) => void
+  /** 면세 여부(`taxCategory`) — 점과 기준선을 같은 축(부가세 포함)으로 맞추는 데 쓴다 */
+  product?: Pick<Product, 'taxCategory'>
 }
 
 const won = (n: number) => n.toLocaleString('ko-KR')
 
 /**
- * 가격 밴드 — 공급사 단가는 점, 최근 낙찰가 중앙값은 선.
+ * 가격 밴드 — 공급사 단가는 점, 최근 낙찰가 중앙값은 선. 둘 다 **고객 단가 축(부가세 포함)** 이다 —
+ * 세모 낙찰가 중앙값은 공급가액 단가라 `customerMedianPrice` 로 같은 축에 올린다.
  *
  * 목록으로 나열하면 최저가만 보고 끝난다. 밴드는 «이 몰 가격이 시장 어디쯤인지» 를
  * 한눈에 보여 준다. 기준선(낙찰가)은 씨마켓 공고 실거래에서만 오고, 없으면 그리지 않는다.
@@ -35,15 +44,17 @@ export default function PriceBand({
   bestOfferId,
   selectedOfferId,
   onSelect,
+  product,
 }: PriceBandProps) {
   if (offers.length === 0) return null
 
-  const range = bandRange(offers, quantity, benchmark)
+  const range = bandRange(offers, quantity, benchmark, product)
   const priced = offers
-    .map(offer => ({ offer, price: unitPriceAt(offer, quantity) }))
+    .map(offer => ({ offer, price: customerUnitPriceAt(offer, quantity, product) }))
     .sort((a, b) => a.price - b.price)
   // 기준선 라벨은 선 위에 놓이되, 밴드 끝에 가까우면 안쪽으로 눕혀 잘리지 않게 한다.
-  const medianPos = benchmark ? bandPosition(benchmark.medianPrice, range) : 50
+  const median = benchmark ? customerMedianPrice(benchmark, product) : null
+  const medianPos = median !== null ? bandPosition(median, range) : 50
   const medianLabelShift =
     medianPos > 70 ? '-translate-x-full' : medianPos < 30 ? 'translate-x-0' : '-translate-x-1/2'
 
@@ -74,7 +85,7 @@ export default function PriceBand({
             style={{ left: `${medianPos}%` }}
           >
             <span className={`text-text absolute -top-4 left-1/2 ${medianLabelShift} text-[11px] font-semibold whitespace-nowrap`}>
-              낙찰가 중앙값 {won(benchmark.medianPrice)}원
+              낙찰가 중앙값 {won(median ?? 0)}원
             </span>
           </div>
         )}

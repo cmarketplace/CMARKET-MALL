@@ -1,6 +1,7 @@
 import type { CatalogOffer, MarketBenchmark, Product } from '@/components/Shop/product.data'
 import { acceptsQuantity, offerMinQuantity } from '@/lib/offer-facts'
 import { quoteLinkPrice } from '@/config/link-errand'
+import { customerPriceNote, customerUnitPrice, vatFromSupply } from '@/lib/cart-amounts'
 
 /**
  * 공급사별 단가 계산 — **순수 함수만** 둔다(React·저장소·부수효과 없음).
@@ -48,7 +49,7 @@ export function grossUnitPriceAt(offer: CatalogOffer, quantity: number): number 
 /**
  * 수량 `quantity` 에서 적용되는 구간(없으면 null = 기본 단가). 공급가는 `unitPriceAt` 과 같은 값이다.
  *
- * 공급가가 같은 구간이 뒤에 또 있으면 **뒤 구간**을 고른다 — 공사 계정용 익명 오퍼(`viewer-mask.ts`)는
+ * 공급가가 같은 구간이 뒤에 또 있으면 **뒤 구간**을 고른다 — 공급사 계정용 익명 오퍼(`viewer-mask.ts`)는
  * 공급가가 같아도 이긴 업체가 바뀌면 포함가·과세 구분이 다른 구간을 싣는다. 세모 피드는 구간을 싣지 않으므로
  * (원천 없음) 일반 오퍼에는 영향이 없다.
  */
@@ -82,6 +83,87 @@ export function isTaxFree(offer: CatalogOffer, product?: Pick<Product, 'taxCateg
   const category =
     (quantity === undefined ? (offer.taxCategory ?? null) : taxCategoryAt(offer, quantity)) ?? product?.taxCategory ?? null
   return category === 'EXEMPT' || category === 'ZERO_RATED'
+}
+
+/* ── 고객에게 보이는 단가(부가세 포함) ─────────────────────────────── */
+
+/**
+ * 수량 `quantity` 에서 이 오퍼의 **고객 단가(부가세 포함)**. 목록·상세·공급사 카드·가격 막대·장바구니·
+ * 견적서가 모두 이 값을 찍는다(대표 2026-12-16 «고객에게는 포함가로»).
+ *
+ * 순위·장바구니 조합·주문은 그대로 공급가액(`unitPriceAt`)으로 돈다 — 보이는 값만 바꾼다.
+ * 링크 상품은 업체 가격이 이미 포함가면(`includeVat`) 그대로, 아니면 공급가액에 부가세를 더한다.
+ */
+export function customerUnitPriceAt(
+  offer: CatalogOffer,
+  quantity: number,
+  product?: Pick<Product, 'taxCategory'>,
+): number {
+  const unitPrice = unitPriceAt(offer, quantity)
+  const taxFree = isTaxFree(offer, product, quantity)
+  // 면세 판단은 장바구니 합계(`cart-combination` → `calculateCartAmounts`)와 같은 `isTaxFree`(수량 포함) 하나다 —
+  // 링크 상품이라도 면세면 부가세를 더하지 않는다(단가와 합계가 갈리지 않게).
+  if (offer.link) return offer.link.includeVat || taxFree ? unitPrice : unitPrice + vatFromSupply(unitPrice)
+  return customerUnitPrice({ unitPrice, unitGrossPrice: grossUnitPriceAt(offer, quantity), taxFree })
+}
+
+/**
+ * «최저 대비 +N원» 의 N. 0 이하면 null(= 최저 단가). 공급가가 같아도 포함가 업체는 1원 쌀 수 있어
+ * (6,000 vs 5,455 × 1.1 = 6,001) 고른 업체가 자동 선정보다 싸게 나올 수 있다 — «+-1원» 을 내지 않는다.
+ */
+export function extraOverLowest(unitPrice: number, lowestPrice: number): number | null {
+  const extra = unitPrice - lowestPrice
+  return extra > 0 ? extra : null
+}
+
+/** 구간 단가 한 칸의 고객 단가 — «10개부터 N원» 표시용 */
+export function customerTierPrice(
+  offer: CatalogOffer,
+  tier: CatalogOffer['tiers'][number],
+  product?: Pick<Product, 'taxCategory'>,
+): number {
+  return customerUnitPrice({
+    unitPrice: tier.price,
+    unitGrossPrice: tier.grossPrice,
+    taxFree: isTaxFree(offer, product, tier.minQuantity),
+  })
+}
+
+/** 목록 상품의 대표 단가(최저가 오퍼)를 고객 단가로 */
+export function productCustomerPrice(product: Pick<Product, 'basePrice' | 'grossPrice' | 'taxCategory'>): number {
+  return customerUnitPrice({
+    unitPrice: product.basePrice,
+    unitGrossPrice: product.grossPrice,
+    taxFree: product.taxCategory === 'EXEMPT' || product.taxCategory === 'ZERO_RATED',
+  })
+}
+
+/** 목록 상품의 가장 비싼 오퍼(`maxPrice`, 공급가액)를 고객 단가 축으로 — 포함가를 모르므로 ×1.1 */
+export function productCustomerMaxPrice(product: Pick<Product, 'maxPrice' | 'taxCategory'>): number | null {
+  if (product.maxPrice === null || product.maxPrice === undefined) return null
+  return customerUnitPrice({
+    unitPrice: product.maxPrice,
+    taxFree: product.taxCategory === 'EXEMPT' || product.taxCategory === 'ZERO_RATED',
+  })
+}
+
+/** 상품의 단가 옆 말(«부가세 포함» · «면세») */
+export function productPriceNote(product: Pick<Product, 'taxCategory'>): '부가세 포함' | '면세' {
+  return customerPriceNote(product.taxCategory === 'EXEMPT' || product.taxCategory === 'ZERO_RATED')
+}
+
+/**
+ * 낙찰가 중앙값을 고객 단가 축(부가세 포함)으로. 세모 `benchmark.medianPrice` 는 **공급가액 단가**라
+ * 포함가 옆에 그대로 두면 10% 싸 보여 등급·«N원 저렴» 이 틀어진다. 면세 상품은 그대로.
+ */
+export function customerMedianPrice(
+  benchmark: MarketBenchmark,
+  product?: Pick<Product, 'taxCategory'>,
+): number {
+  return customerUnitPrice({
+    unitPrice: benchmark.medianPrice,
+    taxFree: product?.taxCategory === 'EXEMPT' || product?.taxCategory === 'ZERO_RATED',
+  })
 }
 
 /**
@@ -182,14 +264,15 @@ export const GRADE_COPY: Record<Exclude<PriceGrade, 'C'>, { short: string; long:
   B: { short: '낙찰가 수준', long: '최근 낙찰가 중앙값과 비슷한 수준입니다' },
 }
 
-/** 밴드의 양 끝. 기준선까지 담고, 점이 끝에 붙지 않게 여유를 둔다. */
+/** 밴드의 양 끝(고객 단가 축 — 부가세 포함). 기준선까지 담고, 점이 끝에 붙지 않게 여유를 둔다. */
 export function bandRange(
   offers: readonly CatalogOffer[],
   quantity: number,
   benchmark: MarketBenchmark | null | undefined,
+  product?: Pick<Product, 'taxCategory'>,
 ): { min: number; max: number } {
-  const prices = offers.map(offer => unitPriceAt(offer, quantity))
-  if (benchmark) prices.push(benchmark.medianPrice)
+  const prices = offers.map(offer => customerUnitPriceAt(offer, quantity, product))
+  if (benchmark) prices.push(customerMedianPrice(benchmark, product))
   const lo = Math.min(...prices)
   const hi = Math.max(...prices)
   const pad = Math.max((hi - lo) * 0.12, Math.round(lo * 0.015), 1)

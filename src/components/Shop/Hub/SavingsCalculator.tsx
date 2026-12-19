@@ -10,6 +10,7 @@ import { LoginRequiredError } from '@/lib/place-order'
 import { matchScore, MAX_PASTE_ROWS, parsePurchasePaste, type PastedRow } from '@/lib/purchase-paste'
 
 import { inputClass } from '../Requests/RequestKit'
+import { productCustomerPrice } from '@/lib/offer-pricing'
 
 const won = (n: number) => Math.round(n).toLocaleString('ko-KR')
 
@@ -86,8 +87,9 @@ export default function SavingsCalculator() {
       const product = result.candidates.find(candidate => candidate.id === result.chosen)
       if (!product) continue
       matched += 1
+      // 붙여 넣은 단가는 부가세 포함가로 보고, 몰도 고객 단가(부가세 포함)로 견준다.
       before += result.row.unitPrice * result.row.quantity
-      after += Math.min(product.basePrice, result.row.unitPrice) * result.row.quantity
+      after += Math.min(productCustomerPrice(product), result.row.unitPrice) * result.row.quantity
     }
     return { before, after, saving: before - after, matched }
   }, [results])
@@ -96,7 +98,7 @@ export default function SavingsCalculator() {
     if (!results) return
     for (const result of results) {
       const product = result.candidates.find(candidate => candidate.id === result.chosen)
-      if (product && product.basePrice < result.row.unitPrice) addToCart(product, result.row.quantity)
+      if (product && productCustomerPrice(product) < result.row.unitPrice) addToCart(product, result.row.quantity)
     }
     setAdded(true)
   }
@@ -163,7 +165,7 @@ export default function SavingsCalculator() {
               <p className="text-mint mt-1 text-2xl font-semibold tabular-nums">{won(summary.saving)}원</p>
             </div>
             <p className="text-on-dark-subtle text-xs sm:col-span-3">
-              지금 몰 판매가(수량 1개 기준 최저가) 기준입니다. 수량 구간 단가·배송비는 장바구니에서 다시 계산됩니다.
+              지금 몰 판매가(수량 1개 기준 최저가, 부가세 포함) 기준이고, 붙여 넣은 단가도 부가세 포함가로 봅니다. 수량 구간 단가·배송비는 장바구니에서 다시 계산됩니다.
               {skipped > 0 && ` 읽지 못한 줄 ${skipped}개는 빠졌습니다.`}
             </p>
           </div>
@@ -181,7 +183,7 @@ export default function SavingsCalculator() {
               <tbody>
                 {results.map((result, index) => {
                   const product = result.candidates.find(candidate => candidate.id === result.chosen) ?? null
-                  const diff = product ? (result.row.unitPrice - product.basePrice) * result.row.quantity : 0
+                  const diff = product ? (result.row.unitPrice - productCustomerPrice(product)) * result.row.quantity : 0
                   const unsure = product ? matchScore(result.row.name, product.name) < CONFIDENT : false
                   return (
                     <tr key={index} className="border-border border-t align-top">
@@ -227,7 +229,7 @@ export default function SavingsCalculator() {
                         {product ? (
                           <>
                             <span className="text-muted block text-xs line-through">{won(result.row.unitPrice)}원</span>
-                            <span className="text-text font-semibold">{won(product.basePrice)}원</span>
+                            <span className="text-text font-semibold">{won(productCustomerPrice(product))}원</span>
                           </>
                         ) : (
                           <span className="text-muted">-</span>
