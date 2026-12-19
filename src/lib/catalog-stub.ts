@@ -24,14 +24,23 @@ interface StubSupplier {
   recentAwards: number
   directPurchase: boolean
   shippingFee: number | null
+  /** 무료배송 기준 — 손님 결제 금액(부가세 포함) 기준(`shipping-policy.ts`) */
   freeShippingOver: number | null
+  /** 단순 변심 반품비(공급가액)와 무료배송으로 받았을 때의 값 */
+  returnFee?: number | null
+  returnFeeFreeShipping?: number | null
+}
+
+/** 예시 업체가 따로 둔 배송조건 — 오퍼가 `policy` 로 고르면 업체 기본 조건 대신 쓴다 */
+const STUB_POLICIES: Record<string, Pick<CatalogOffer, 'shippingPolicyType' | 'shippingFee' | 'freeShippingOver' | 'shippingPerQuantity'>> = {
+  heavy: { shippingPolicyType: 'PER_QUANTITY', shippingFee: null, freeShippingOver: null, shippingPerQuantity: { every: 4, fee: 2_500 } },
 }
 
 const SUPPLIERS: Record<string, StubSupplier> = {
-  S1: { id: 'sup-hanbit', name: '한빛오피스(주)', leadDays: 2, trustScore: 92, recentAwards: 8, directPurchase: true, shippingFee: 3_000, freeShippingOver: 100_000 },
-  S2: { id: 'sup-daehan', name: '대한문구유통', leadDays: 3, trustScore: 88, recentAwards: 5, directPurchase: true, shippingFee: 3_000, freeShippingOver: 50_000 },
+  S1: { id: 'sup-hanbit', name: '한빛오피스(주)', leadDays: 2, trustScore: 92, recentAwards: 8, directPurchase: true, shippingFee: 3_000, freeShippingOver: 100_000, returnFee: 3_000, returnFeeFreeShipping: 6_000 },
+  S2: { id: 'sup-daehan', name: '대한문구유통', leadDays: 3, trustScore: 88, recentAwards: 5, directPurchase: true, shippingFee: 3_000, freeShippingOver: 50_000, returnFee: 3_000 },
   S3: { id: 'sup-seoulmro', name: '서울MRO', leadDays: 1, trustScore: 81, recentAwards: 2, directPurchase: false, shippingFee: null, freeShippingOver: null },
-  S4: { id: 'sup-green', name: '그린위생', leadDays: 2, trustScore: 85, recentAwards: 3, directPurchase: true, shippingFee: 3_000, freeShippingOver: 80_000 },
+  S4: { id: 'sup-green', name: '그린위생', leadDays: 2, trustScore: 85, recentAwards: 3, directPurchase: true, shippingFee: 3_000, freeShippingOver: 80_000, returnFee: 2_500, returnFeeFreeShipping: 5_000 },
 }
 
 /** 한 공급사의 값 — `[공급사키, 기본단가, 구간단가…, 추이방향]` 을 손으로 적기 좋게 접은 모양 */
@@ -41,6 +50,8 @@ interface StubOfferSpec {
   tiers?: { minQuantity: number; price: number }[]
   /** 6개월 추이 방향. 값은 단가에서 결정적으로 만든다. */
   trend: 'down' | 'flat' | 'up'
+  /** 업체 기본 배송조건 대신 쓸 조건(`STUB_POLICIES`) */
+  policy?: keyof typeof STUB_POLICIES
 }
 
 interface StubProductSpec {
@@ -114,7 +125,7 @@ const CATALOG: StubProductSpec[] = [
     ], benchmark: { median: 15_900, samples: 11 } },
   { id: 'st-floor-cleaner-4l', name: '사무실 바닥 청소용 중성세제 4L', root: '위생·청소', leaf: '세제·소독', manufacturer: '유한크로락스', unit: '통', spec1: '4L · 중성', img: PRODUCT_IMAGES.color, popularity: 64,
     offers: [
-      { supplier: 'S4', price: 12_500, trend: 'flat' },
+      { supplier: 'S4', price: 12_500, trend: 'flat', policy: 'heavy' },
       { supplier: 'S1', price: 13_200, trend: 'flat' },
     ], benchmark: { median: 13_000, samples: 4 } },
   { id: 'st-gift-nut-30', name: '추석 선물세트 · 견과 5종 (30인 단체)', root: '명절·선물', leaf: '선물세트', manufacturer: '자연담은', unit: '세트', spec1: '아몬드·호두·캐슈·피칸·마카다미아 각 200g', img: PRODUCT_IMAGES.placeholder, popularity: 96, mdRank: 1,
@@ -179,6 +190,11 @@ function buildOffers(spec: StubProductSpec): CatalogOffer[] {
       directPurchase: supplier.directPurchase,
       shippingFee: supplier.shippingFee,
       freeShippingOver: supplier.freeShippingOver,
+      // 배송조건이 있는 업체는 기본 조건 «basic», 오퍼가 고른 조건이 있으면 그 조건(같은 업체라도 묶음이 갈린다)
+      ...(supplier.shippingFee !== null ? { shippingPolicyId: offer.policy ?? 'basic' } : {}),
+      ...(offer.policy ? STUB_POLICIES[offer.policy] : {}),
+      returnFee: supplier.returnFee ?? null,
+      returnFeeFreeShipping: supplier.returnFeeFreeShipping ?? null,
     }
   })
 }

@@ -127,8 +127,8 @@ test("스위치 켠 피드 · 배송비 있음 — 줄 합 + 배송비 + 배송�
     const result = combine(inputs, "best");
     const { sum } = shown(result);
     const amounts = combinationAmounts(result);
-    // 배송비는 주된 거래를 따른다 — 면세 줄만 있으면 면세(대표 2026-12-19)
-    const shippingVat = result.lines.every(line => line.taxFree) ? 0 : vatFromSupply(amounts.shipping);
+    // 배송비는 주된 거래를 따른다 — 묶음마다 면세 몫은 부가세 없음(대표 2026-12-19)
+    const shippingVat = vatFromSupply(amounts.shipping - result.shippingTaxFree);
     assert.equal(sum + amounts.shipping + shippingVat, amounts.total, `cart ${cart}`);
   }
 });

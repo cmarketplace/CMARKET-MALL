@@ -83,12 +83,19 @@ test("합계 줄 — 새 견적서는 배송비 부가세 포함, 스위치 전 
   const exempt = { lines: [{ quantity: 1, unitPrice: 39_500, unitGrossPrice: null, taxFree: true }], supply: 39_500, shipping: 3_000, vat: 0, total: 42_500 };
   assert.deepEqual(rowsOf(exempt), [
     ["supply", "39,500원"],
-    ["shipping", "3,000원(면세)"],
     ["vat", "0원"],
+    ["shipping", "3,000원(면세)"],
+  ]);
+  // 견적서가 면세 몫을 실었으면 그 값으로(섞인 묶음: 과세 몫 750 → 부가세 75)
+  const split = { lines: [{ quantity: 1, unitPrice: 10_000, unitGrossPrice: 11_000, taxFree: false }, { quantity: 1, unitPrice: 30_000, unitGrossPrice: null, taxFree: true }], supply: 40_000, shipping: 3_000, shippingTaxFree: 2_250, vat: 1_075, total: 44_075 };
+  assert.deepEqual(rowsOf(split), [
+    ["supply", "40,000원"],
+    ["vat", "1,000원"],
+    ["shipping", "3,075원(부가세 포함)"],
   ]);
   // 세모 견적은 배송비가 없다 — «무료», 부가세는 그대로
   assert.deepEqual(rowsOf({ ...fresh, shipping: 0, vat: 3_000, total: 33_000 })[2], ["shipping", "무료"]);
-  for (const quote of [fresh, legacy, exempt]) {
+  for (const quote of [fresh, legacy, exempt, split]) {
     assert.equal(quoteAmountRows(quote).reduce((sum, row) => sum + row.amount, 0), quote.total);
   }
 });

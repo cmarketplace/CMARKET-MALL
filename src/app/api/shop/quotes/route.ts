@@ -156,6 +156,7 @@ export async function POST(request: Request) {
       route: isCompany ? 'SAFE' : parseRoute(body.route),
       lines,
       shipping: result.shipping,
+      shippingTaxFree: result.shippingTaxFree,
       subscription: null,
     })
     return NextResponse.json({ quote }, { status: 201 })

@@ -63,27 +63,61 @@ function product(id, offers) {
 
 /* ── 20 배송·납품 ─────────────────────────────────────────────── */
 
-test("배송·납품 — 값이 있는 칸만, 배송비 · 무료배송 기준 · 납품까지 순서(배송비·기준은 부가세 포함)", () => {
-  // 세모 피드의 배송비·기준은 공급가액이다 — 손님에게는 부가세 포함으로 보인다(대표 2026-12-19)
+test("배송·납품 — 값이 있는 칸만, 배송비 · 무료배송 기준 · 납품까지 순서(배송비는 부가세 포함, 기준은 포함가 그대로)", () => {
+  // 배송비는 공급가액이라 ×1.1 해서 보이고, 무료배송 기준은 처음부터 포함가(손님 결제 금액 기준)라 그대로 보인다
   const all = facts.offerFacts(offer({ shippingFee: 3_000, freeShippingOver: 50_000, leadDays: 3 }));
   assert.deepEqual(
     all.map(f => [f.label, f.value]),
     [
       ["배송비", "3,300원"],
-      ["무료배송 기준", "55,000원 이상"],
+      ["무료배송 기준", "50,000원 이상"],
       ["납품까지", "3영업일"],
     ],
   );
+});
+
+test("배송조건 유형 — 무료 · 고정 · N원 이상 무료 · 수량별(세모가 유형을 실으면 그 값)", () => {
+  const values = o => facts.offerFacts(offer(o)).map(f => [f.key, f.value]);
+  assert.deepEqual(values({ shippingPolicyType: "FREE", shippingFee: 0 }), [["shipping", "무료"]]);
+  assert.deepEqual(values({ shippingPolicyType: "FIXED", shippingFee: 2_500, freeShippingOver: 30_000 }), [["shipping", "2,750원"]]);
+  assert.deepEqual(values({ shippingPolicyType: "FREE_OVER", shippingFee: 3_000, freeShippingOver: 30_000 }), [
+    ["shipping", "3,300원"],
+    ["freeOver", "30,000원 이상"],
+  ]);
+  assert.deepEqual(values({ shippingPolicyType: "PER_QUANTITY", shippingFee: null, shippingPerQuantity: { every: 10, fee: 2_000 } }), [
+    ["shipping", "10개마다 2,200원"],
+  ]);
+  assert.deepEqual(facts.offerFactTexts(offer({ shippingPolicyType: "PER_QUANTITY", shippingFee: null, shippingPerQuantity: { every: 10, fee: 2_000 } })), [
+    "배송비 10개마다 2,200원",
+  ]);
+});
+
+test("단순 변심 반품비 — 부가세 포함으로, 무료배송 조건이면 그때 값, «N원 이상 무료» 면 두 값, 불량·오배송은 무료", () => {
+  const ret = o => facts.offerFacts(offer(o)).find(f => f.key === "returnFee")?.value ?? null;
+  assert.equal(ret({ shippingPolicyType: "FIXED", shippingFee: 3_000, returnFee: 3_000 }), "3,300원");
+  assert.equal(ret({ shippingPolicyType: "FREE", shippingFee: 0, returnFee: 3_000, returnFeeFreeShipping: 6_000 }), "6,600원");
+  assert.equal(ret({ shippingPolicyType: "FREE", shippingFee: 0, returnFee: 3_000 }), "3,300원"); // 따로 안 정하면 같은 값
+  assert.equal(
+    ret({ shippingPolicyType: "FREE_OVER", shippingFee: 3_000, freeShippingOver: 50_000, returnFee: 3_000, returnFeeFreeShipping: 6_000 }),
+    "3,300원 · 무료배송이었으면 6,600원",
+  );
+  assert.equal(ret({ shippingPolicyType: "FIXED", shippingFee: 3_000, returnFee: 0 }), "무료");
+  assert.equal(ret({ shippingPolicyType: "FIXED", shippingFee: 3_000 }), null);
+  assert.equal(ret({ shippingFee: 3_000, returnFee: 3_000, taxCategory: "EXEMPT" }), "3,000원");
+  const texts = facts.offerFactTexts(offer({ shippingPolicyType: "FREE_OVER", shippingFee: 3_000, freeShippingOver: 50_000, returnFee: 3_000, returnFeeFreeShipping: 6_000 }));
+  assert.deepEqual(texts, ["배송비 3,300원(50,000원 이상 무료)", "단순 변심 반품비 3,300원, 무료배송이었으면 6,600원(불량·오배송은 무료)"]);
+  assert.match(facts.shippingNote(offer({ shippingPolicyType: "FIXED", shippingFee: 3_000, returnFee: 3_000 })), /결제 후 반품을 신청할 때 받고, 불량·오배송은 받지 않습니다/);
+  // 배송비가 무료여도 반품비가 있으면 안내 글이 있다
+  assert.match(facts.shippingNote(offer({ shippingPolicyType: "FREE", shippingFee: 0, returnFee: 3_000 })), /^단순 변심 반품비는/);
 });
 
 test("배송·납품 — 면세 오퍼는 금액 그대로, 배송비 부가세는 함께 담은 상품에 달렸다고 말한다", () => {
   for (const taxCategory of ["EXEMPT", "ZERO_RATED"]) {
     const o = offer({ shippingFee: 3_000, freeShippingOver: 50_000, taxCategory });
     assert.deepEqual(facts.offerFacts(o).map(f => f.value), ["3,000원", "50,000원 이상"]);
-    assert.match(facts.shippingNote(o), /기준 금액 이상이면 무료입니다\. 면세 상품만 주문하면 배송비도 면세이고, 과세 상품과 함께 주문하면 배송비에 부가세 10%가 붙습니다/);
-    assert.match(facts.shippingNote({ ...o, freeShippingOver: null }), /^배송비는 업체마다 한 번 붙습니다\. 면세 상품만/);
+    assert.match(facts.shippingNote(o), /기준 이상이면 무료입니다\. 같은 묶음에 면세 상품만 있으면 배송비도 면세이고, 과세 상품과 섞이면 상품 공급가액 비율로 나눠 과세 몫에만 부가세 10%가 붙습니다/);
   }
-  assert.equal(facts.shippingNote(offer({ shippingFee: 3_000 })), "배송비는 업체마다 한 번 붙습니다(부가세 포함).");
+  assert.equal(facts.shippingNote(offer({ shippingFee: 3_000 })), "같은 업체·같은 배송조건 상품은 묶어서 배송비를 한 번 받습니다. 배송비는 부가세 포함입니다.");
   // 오퍼에 과세 구분이 없으면 상품의 값을 본다(`isTaxFree` 와 같은 규칙)
   const o = offer({ shippingFee: 3_000 });
   assert.deepEqual(facts.offerFacts(o, { taxCategory: "EXEMPT" }).map(f => f.value), ["3,000원"]);
@@ -116,15 +150,12 @@ test("배송·납품 — 납품까지는 영업일 한 말로(«리드타임»·
   assert.equal(facts.leadDaysText(0), "당일");
   assert.equal(facts.leadDaysText(null), null);
   const texts = facts.offerFactTexts(offer({ shippingFee: 3_000, freeShippingOver: 100_000, leadDays: 2, minQuantity: 10 }));
-  assert.deepEqual(texts, ["배송비 3,300원(110,000원 이상 무료)", "납품까지 2영업일", "최소 10개부터"]);
+  assert.deepEqual(texts, ["배송비 3,300원(100,000원 이상 무료)", "납품까지 2영업일", "최소 10개부터"]);
   for (const text of texts) assert.doesNotMatch(text, /리드타임|납기/);
 });
 
-test("배송비 안내 — 장바구니 계산과 같은 규칙(업체마다 한 번, 같은 업체 합계가 기준 이상이면 무료)", () => {
-  assert.match(facts.shippingNote(offer({ shippingFee: 3_000, freeShippingOver: 50_000 })), /업체마다 한 번.*기준 금액 이상이면 무료.*부가세 포함/);
-  assert.match(facts.shippingNote(offer({ shippingFee: 3_000 })), /업체마다 한 번 붙습니다\(부가세 포함\)/);
-
-  // 같은 업체 두 품목 합이 기준을 넘으면 배송비가 빠진다 — 안내 글과 계산이 같은 말을 한다
+test("배송비 — 같은 업체 묶음 결제 금액(부가세 포함)이 기준 이상이면 무료", () => {
+  // 별도가 30,000·25,000 → 결제 금액 33,000 · 27,500. 하나만이면 기준 50,000 미달, 둘이면 60,500 ≥ 50,000
   const s = { supplierId: "s1", supplierName: "가", shippingFee: 3_000, freeShippingOver: 50_000 };
   const a = product("a", [offer({ ...s, offerId: "a:1", price: 30_000 })]);
   const b = product("b", [offer({ ...s, offerId: "b:1", price: 25_000 })]);
@@ -132,35 +163,40 @@ test("배송비 안내 — 장바구니 계산과 같은 규칙(업체마다 한
   assert.equal(combine([{ product: a, quantity: 1 }, { product: b, quantity: 1 }], "best").shipping, 0);
 });
 
-test("무료배송 기준 — 보이는 기준(부가세 포함)을 넘으면 무료, 못 미치면 배송비 · 포함가 업체", () => {
-  // 보이는 기준 T = 기준 + 부가세. 포함가 합 G 가 T 이상이면 공급가액 합 round(G ÷ 1.1) 도 원래 기준 이상이다
-  for (const over of [50_000, 100_000, 30_000, 12_340]) {
-    const shown = facts.customerShippingAmount(over, false);
-    for (let gross = shown - 3; gross <= shown + 3; gross++) {
+test("무료배송 기준 — 묶음 결제 금액(포함가 합) ≥ 기준이면 무료, 1원 모자라면 배송비", () => {
+  for (const over of [50_000, 100_000, 30_000, 12_345]) {
+    for (let gross = over - 3; gross <= over + 3; gross++) {
       const s = { supplierId: "s1", supplierName: "가", shippingFee: 3_000, freeShippingOver: over, taxCategory: "TAXABLE" };
       const a = product("a", [offer({ ...s, offerId: "a:1", price: Math.round(gross / 1.1), grossPrice: gross })]);
-      assert.equal(
-        combine([{ product: a, quantity: 1 }], "best").shipping,
-        gross >= shown ? 0 : 3_000,
-        `기준 ${over} · 보이는 기준 ${shown} · 포함가 ${gross}`,
-      );
+      assert.equal(combine([{ product: a, quantity: 1 }], "best").shipping, gross >= over ? 0 : 3_000, `기준 ${over} · 포함가 ${gross}`);
     }
   }
 });
 
-test("무료배송 기준 — 업체 공급가액은 요약과 같이 합계에서 한 번 역산(줄마다 역산해 더하면 모자란다)", () => {
-  // 포함가 6원 상품 10줄 = 60원. 줄마다 역산하면 5 × 10 = 50, 합계에서 한 번이면 round(60 ÷ 1.1) = 55.
-  // 기준 54(보이는 기준 59)를 넘겼으니 배송비가 붙으면 안 된다.
-  const s = { supplierId: "s1", supplierName: "가", shippingFee: 3_000, freeShippingOver: 54 };
-  const inputs = Array.from({ length: 10 }, (_, i) => ({
-    product: product(`p${i}`, [offer({ ...s, offerId: `p${i}:1`, price: 5, grossPrice: 6 })]),
-    quantity: 1,
-  }));
-  assert.equal(facts.customerShippingAmount(54, false), 59);
-  const result = combine(inputs, "best");
-  assert.equal(result.groups[0].supply, 55);
-  assert.equal(result.groups[0].customerAmount, 60);
-  assert.equal(result.shipping, 0);
+test("배송 묶음 — 업체 + 배송조건마다 한 번 · 같은 업체도 조건이 다르면 두 번 · 업체 수와 배송 건수는 따로 센다", () => {
+  const p1 = { supplierId: "s1", supplierName: "가", shippingPolicyId: "p1", shippingPolicyType: "FIXED", shippingFee: 3_000, freeShippingOver: null };
+  const p2 = { ...p1, shippingPolicyId: "p2", shippingPolicyType: "PER_QUANTITY", shippingFee: null, shippingPerQuantity: { every: 10, fee: 2_000 } };
+  const a = product("a", [offer({ ...p1, offerId: "a:1", price: 10_000 })]);
+  const b = product("b", [offer({ ...p1, offerId: "b:1", price: 5_000 })]);
+  const c = product("c", [offer({ ...p2, offerId: "c:1", price: 1_000 })]);
+  const d = product("d", [offer({ ...p2, offerId: "d:1", price: 1_000 })]);
+  const result = combine(
+    [
+      { product: a, quantity: 1 },
+      { product: b, quantity: 2 },
+      { product: c, quantity: 7 },
+      { product: d, quantity: 8 },
+    ],
+    "best",
+  );
+  // p1 묶음 3,000 한 번 + p2 묶음 수량 15 → ⌈15 ÷ 10⌉ × 2,000 = 4,000
+  assert.deepEqual(result.groups.map(g => [g.key, g.quantity, g.shippingFee]), [
+    ["s1|p1", 3, 3_000],
+    ["s1|p2", 15, 4_000],
+  ]);
+  assert.equal(result.shipping, 7_000);
+  assert.equal(result.supplierCount, 1);
+  assert.equal(result.shipmentCount, 2);
 });
 
 test("신뢰 점수 — «신뢰 85» 대신 «신뢰 점수 85», 설명은 만점과 다시 매기는 때만(요소별 배점은 싣지 않음)", () => {
