@@ -50,13 +50,6 @@ export function minimumReason(minimum: number): string | null {
  * 납품까지 걸리는 날. «리드타임»·«납기» 를 섞지 않고 이 말 하나로 부른다.
  * 세모 `lead_time_days` 는 영업일이다(`product.data.ts` `leadDays`). 0 은 당일이다.
  */
-/**
- * 발주기관이 업체를 고를 때 납품일 값이 비어 있는 업체에 적는 말 — 비었다고 «당일» 이나 «—» 로 단정하지 않는다.
- * 임시 문구다(2026-12-20): 세모네모 승인 오퍼 중 `lead_time_days` 가 찬 줄 수를 CTO 창이 세는 중이고, 그 결과로
- * 대표·세모네모 창이 문구를 정한다.
- */
-export const LEAD_DAYS_UNKNOWN = '납품일 미등록'
-
 export function leadDaysText(leadDays: number | null): string | null {
   if (leadDays === null || !Number.isFinite(leadDays) || leadDays < 0) return null
   return leadDays === 0 ? '당일' : `${won(leadDays)}영업일`

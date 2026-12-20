@@ -6,7 +6,7 @@ import { Check } from 'lucide-react'
 import Sparkline from '@/components/Shop/Sparkline'
 import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { offerBadges } from '@/lib/mandatory'
-import { LEAD_DAYS_UNKNOWN, acceptsQuantity, offerFactTexts, offerMinQuantity, trustScoreText } from '@/lib/offer-facts'
+import { acceptsQuantity, offerFactTexts, offerMinQuantity, trustScoreText } from '@/lib/offer-facts'
 import { customerTierPrice, customerUnitPriceAt, productPriceNote, rankOffers, supplierLabel } from '@/lib/offer-pricing'
 
 interface OfferTableProps {
@@ -45,8 +45,9 @@ const COLLAPSED_COUNT = 5
  * 발주기관은 카드를 눌러 업체를 고른다(대표 2026-12-20 «업체 고르도록 둬» — 랜딩 «발주기관은 직접 골라요 — 납기와
  * 인증 표시까지 보고 업체를 골라 주문해요»). 고르지 않으면 수량 기준 최저가다. 지금 수량을 받지 않는 업체(최소 주문
  * 수량)는 고를 수 없고 이유를 적는다. 공급기업 화면은 읽기 전용이다(`onSelect` 없음).
- * 값이 없는 항목은 «—» 가 아니라 비워 둔다 — 세모가 아직 안 주는 값을 화면이 «없음» 으로 단정하지 않는다. 다만 업체를
- * 고르는 발주기관에게는 납품일이 빈 업체에 «납품일 미등록»(`LEAD_DAYS_UNKNOWN`, 임시 문구)을 적는다.
+ * 값이 없는 항목은 «—» 가 아니라 비워 둔다 — 세모가 아직 안 주는 값을 화면이 «없음» 으로 단정하지 않는다.
+ * 납품일도 값이 있을 때만 «납품까지 N영업일» 이다. 2026-12-20 운영 세모네모 승인 오퍼 50,086줄 중 납기가 든 줄이 0이라
+ * 빈 값에 문구를 달면 모든 줄에 같은 글이 붙는다(납기를 받을 자리 — 배송조건 «기본 납기» — 는 대표 결정 대기).
  */
 export default function OfferTable({
   offers,
@@ -113,8 +114,6 @@ export default function OfferTable({
           const facts = [
             ...offerFactTexts(offer, product),
             offer.trustScore !== null ? trustScoreText(offer.trustScore) : null,
-            // 업체를 고르는 발주기관에게는 납품일이 빈 것도 말한다(임시 문구)
-            institution && offer.leadDays === null ? LEAD_DAYS_UNKNOWN : null,
             institution ? (offer.directPurchase ? '안전결제 · 직접 구매' : '안전결제만') : null,
           ].filter((fact): fact is string => fact !== null)
 
