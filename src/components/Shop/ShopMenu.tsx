@@ -168,7 +168,12 @@ function MenuLink({
       onClick={onNavigate}
       aria-current={current ? 'page' : undefined}
       className={`flex min-h-11 items-center text-sm transition-colors ${shape} ${
-        current ? 'bg-highlight-soft text-highlight-strong font-semibold' : 'text-muted-strong hover:bg-bg-secondary'
+        // 지금 화면 — 휴대폰 판(칸이 모두 회색)에서는 남색으로 뒤집고, 넓은 화면 펼침 목록에서는 회색 면으로 둔다
+        current
+          ? variant === 'panel'
+            ? 'bg-primary text-white font-semibold'
+            : 'bg-bg text-text font-semibold'
+          : 'text-muted-strong hover:bg-bg-secondary'
       }`}
     >
       {item.label}

@@ -144,7 +144,8 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                 <CombinationModes mode={plan.mode} byMode={byMode} canSingle={canSingle} onChange={setMode} />
               )}
 
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-highlight-soft px-5 py-3.5 sm:px-6">
+              {/* 전체선택 줄 — 상태가 아니라 도구 줄이라 민트 대신 랜딩 연회색 면 */}
+              <div className="flex items-center justify-between gap-4 rounded-xl bg-[#f4f5f6] px-5 py-3.5 sm:px-6">
                 <label className="text-text flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
                   <input
                     type="checkbox"

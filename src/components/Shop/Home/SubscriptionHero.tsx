@@ -94,7 +94,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
   return (
     <section
       id="subscribe"
-      className="scroll-mt-28 rounded-3xl bg-[linear-gradient(160deg,#f4f9fd_0%,#e5f2fa_60%,#dceefb_100%)] p-6 sm:p-8 lg:p-10"
+      className="scroll-mt-28 rounded-3xl bg-[#f4f5f6] p-6 sm:p-8 lg:p-10"
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.6fr)] lg:gap-12">
         <div>
@@ -102,7 +102,8 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
             정기구독
           </span>
           <h1 className="text-navy mt-5 break-keep text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-[34px]">
-            사무실 운영, 매달 챙기지 말고
+            {/* «말고» 가 혼자 줄을 차지하지 않게 «매달 챙기지 말고» 를 한 덩어리로 둔다 */}
+            사무실 운영, <span className="whitespace-nowrap">매달 챙기지 말고</span>
             <br />
             <span className="text-primary">한 번만</span> 정하세요
           </h1>
@@ -195,7 +196,7 @@ function LivePlans({ loggedIn, plans, pointBalance }: SubscriptionHeroProps) {
                       type="button"
                       onClick={() => setApplying(plan)}
                       disabled={!plan.available || !preview}
-                      className="bg-primary hover:bg-primary-dark h-11 cursor-pointer rounded-control text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                      className="bg-primary hover:bg-primary-dark h-11 cursor-pointer rounded-full text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       신청하기
                     </button>
@@ -464,7 +465,7 @@ function SubscribeDialog({
           <button
             type="submit"
             disabled={busy || !preview}
-            className="bg-primary hover:bg-primary-dark h-11 cursor-pointer rounded-control px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60"
+            className="bg-primary hover:bg-primary-dark h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-white transition-colors disabled:opacity-60"
           >
             {busy ? '결제 중…' : '신청하고 첫 회 결제'}
           </button>
@@ -521,7 +522,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
   return (
     <section
       id="subscribe"
-      className="scroll-mt-28 rounded-3xl bg-[linear-gradient(160deg,#f4f9fd_0%,#e5f2fa_60%,#dceefb_100%)] p-6 sm:p-8 lg:p-10"
+      className="scroll-mt-28 rounded-3xl bg-[#f4f5f6] p-6 sm:p-8 lg:p-10"
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.6fr)] lg:gap-12">
         <div>
@@ -529,7 +530,8 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
             정기구독
           </span>
           <h1 className="text-navy mt-5 break-keep text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-[34px]">
-            사무실 운영, 매달 챙기지 말고
+            {/* «말고» 가 혼자 줄을 차지하지 않게 «매달 챙기지 말고» 를 한 덩어리로 둔다 */}
+            사무실 운영, <span className="whitespace-nowrap">매달 챙기지 말고</span>
             <br />
             <span className="text-primary">한 번만</span> 정하세요
           </h1>
@@ -607,7 +609,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                       type="button"
                       onClick={() => handleQuote(plan)}
                       disabled={busy === plan.key}
-                      className="text-primary hover:bg-blue-tint-2 h-11 cursor-pointer rounded-control border border-primary/40 text-sm font-semibold transition-colors disabled:opacity-60"
+                      className="text-primary hover:bg-blue-tint-2 h-11 cursor-pointer rounded-full border border-primary/40 text-sm font-semibold transition-colors disabled:opacity-60"
                     >
                       {busy === plan.key ? '발급 중…' : '구독 견적서 받기'}
                     </button>
@@ -615,7 +617,7 @@ function PreviewPlans({ loggedIn }: { loggedIn: boolean }) {
                   {quote && (
                     <Link
                       href={`/shop/quotes/${encodeURIComponent(quote.quoteNo)}`}
-                      className="text-primary hover:bg-blue-tint-2 flex h-11 items-center justify-center rounded-control border border-primary/40 text-sm font-semibold transition-colors"
+                      className="text-primary hover:bg-blue-tint-2 flex h-11 items-center justify-center rounded-full border border-primary/40 text-sm font-semibold transition-colors"
                     >
                       견적서 보기 · 인쇄 ›
                     </Link>

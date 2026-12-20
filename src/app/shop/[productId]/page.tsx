@@ -89,17 +89,20 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       <div className="container-shop pb-24 pt-6">
         <section className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,.9fr)_minmax(460px,1.1fr)] lg:gap-14 xl:gap-20">
           <div className="min-w-0">
-            {/* 오른쪽 구매 칸이 길다 — 넓은 화면에서는 사진이 따라 내려와 왼쪽이 비지 않게 한다. */}
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-light-soft lg:sticky lg:top-32">
-              <Image
-                src={product.img}
-                alt={product.name}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 45vw"
-                // 사진 전체를 보인다 — cover 는 가로로 긴 사진의 양 끝(상품 일부)을 잘랐다
-                className="object-contain transition-transform duration-700 hover:scale-[1.015]"
-              />
+            {/* 오른쪽 구매 칸이 길다 — 넓은 화면에서는 사진이 따라 내려와 왼쪽이 비지 않게 한다.
+              * 흰 칸에 얇은 선(목록 카드와 같다). 사진은 안쪽 여백 안에서 가운데 맞춤이라 가로로 긴 사진도 위아래 회색 띠가 없다. */}
+            <div className="relative aspect-square overflow-hidden rounded-[28px] bg-white shadow-[inset_0_0_0_1px_var(--color-border)] lg:sticky lg:top-32">
+              <span className="absolute inset-[7%]">
+                <Image
+                  src={product.img}
+                  alt={product.name}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 45vw"
+                  // 사진 전체를 보인다 — cover 는 가로로 긴 사진의 양 끝(상품 일부)을 잘랐다
+                  className="object-contain transition-transform duration-700 hover:scale-[1.015]"
+                />
+              </span>
             </div>
           </div>
 

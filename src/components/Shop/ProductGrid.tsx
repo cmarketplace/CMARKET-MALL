@@ -221,7 +221,7 @@ export default function ProductGrid({
             <span className="inline-block h-4 w-12 animate-pulse rounded bg-bg align-middle" />
           ) : loadFailed ? null : (
             // 못 받았으면 건수도 모른다 — 직전 조건의 숫자를 남기지 않는다.
-            <span className="text-highlight">
+            <span className="text-primary">
               {/* 뎁스3 을 서버가 걸러 준 경우에도 `serverTotal` 이 그 칸의 전체 건수다.
                 * 실린 개수를 쓰면 「더 보기」 전에는 120 으로 보인다. */}
               {(serverMode && (serverSubcategories || selectedSubcategory === "전체")
@@ -275,7 +275,7 @@ export default function ProductGrid({
                         setSortOrder(option.value);
                         setIsSortOpen(false);
                       }}
-                      className={`block w-full cursor-pointer rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${isSelected ? "bg-highlight-soft font-semibold text-highlight-strong" : "text-muted hover:bg-primary hover:text-white"}`}
+                      className={`block w-full cursor-pointer rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${isSelected ? "bg-bg font-semibold text-text" : "text-muted hover:bg-primary hover:text-white"}`}
                     >
                       {option.label}
                     </button>
@@ -291,9 +291,10 @@ export default function ProductGrid({
             onClick={() => setBookmarksOnly(!bookmarksOnly)}
             aria-pressed={bookmarksOnly}
             className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors ${
+              // 랜딩처럼 회색 칸 → 켜지면 남색(정렬 칸과 같은 회색 면)
               bookmarksOnly
-                ? "bg-highlight/30 text-highlight-strong"
-                : "bg-highlight-soft text-highlight-strong hover:bg-highlight/30"
+                ? "bg-primary text-white hover:bg-primary-dark"
+                : "bg-bg text-text hover:bg-bg-secondary"
             }`}
           >
             {/* 이름은 «찜» 하나, 아이콘은 하트 하나 — 반응 스위치는 찜을 어디에 두는지만 가른다(카드와 같다) */}
@@ -346,7 +347,7 @@ export default function ProductGrid({
                     onClick={() => selectSubcategory(subcategory)}
                     className={`shrink-0 cursor-pointer rounded-xl px-4 py-3 text-left text-sm transition-colors ${
                       isSelected
-                        ? "bg-highlight-soft font-semibold text-highlight-strong"
+                        ? "bg-primary font-semibold text-white"
                         : "bg-bg font-medium text-muted hover:bg-bg-secondary hover:text-text"
                     }`}
                   >

@@ -12,14 +12,7 @@ import GradeBadge from "./GradeBadge";
 import Price from "./Price";
 import SocialProofBadge from "./SocialProofBadge";
 import { useShop } from "@/app/providers/ShopProvider";
-import {
-  bandPosition,
-  customerMedianPrice,
-  priceGrade,
-  productCustomerMaxPrice,
-  productCustomerPrice,
-  productPriceNote,
-} from "@/lib/offer-pricing";
+import { customerMedianPrice, priceGrade, productCustomerPrice, productPriceNote } from "@/lib/offer-pricing";
 
 interface ProductCardProps {
   product: Product;
@@ -31,25 +24,13 @@ export default function ProductCard({ product }: ProductCardProps) {
   const isInCart = cartItems.some(item => item.product.id === product.id);
   const bookmarked = isBookmarked(product.id);
 
-  // 목록 카드의 작은 밴드 — 최저가(점)와 낙찰가 중앙값(선). 기준값이 없으면 안 그린다.
-  // 고객 단가(부가세 포함)와 낙찰가 중앙값(공급가액)을 같은 축에 올려 견준다 — 축이 다르면 등급이 틀어진다.
+  // 가격 등급(GradeBadge) — 고객 단가(부가세 포함)와 낙찰가 중앙값(공급가액)을 같은 축에 올려 견준다(축이 다르면 등급이 틀어진다).
+  // 예전에는 목록 카드에도 작은 가격 막대(최저가 점·중앙값 선)를 그렸는데, 설명 없이 일부 카드에만 붙어 같은 줄의
+  // 가격 높이가 어긋났다(대표 2026-12-20). 막대는 상세의 «이 제품 가격은 시장 어디쯤인가»(PriceBand)에만 둔다.
   const benchmark = product.benchmark ?? null;
   const price = productCustomerPrice(product);
   const median = benchmark ? customerMedianPrice(benchmark, product) : null;
   const grade = priceGrade(price, median !== null && benchmark ? { ...benchmark, medianPrice: median } : null);
-  const bandRangeOf =
-    median !== null
-      ? {
-          min: Math.min(price, median),
-          max: Math.max(productCustomerMaxPrice(product) ?? price, median),
-        }
-      : null;
-  const miniRange = bandRangeOf
-    ? {
-        min: bandRangeOf.min - Math.max((bandRangeOf.max - bandRangeOf.min) * 0.15, bandRangeOf.min * 0.02),
-        max: bandRangeOf.max + Math.max((bandRangeOf.max - bandRangeOf.min) * 0.15, bandRangeOf.max * 0.02),
-      }
-    : null;
 
   // 카드 전체가 상세로 가는 Link 라, 버튼을 누를 때 이동까지 함께 일어나면 안 된다.
   const handleBookmarkClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -81,25 +62,22 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="min-w-0">
       {/* Product Image */}
+      {/* 사진 칸 — 흰 면에 얇은 선, 크게 둥근 모서리(랜딩 카드). 상품 사진은 대부분 흰 바탕이라 칸도 희게 두고,
+        * 사진은 칸 안쪽 여백 안에서 가운데 맞춤으로 보인다 — 꽉 찬 사진과 작은 사진의 크기가 들쭉날쭉하지 않게. */}
       <Link
         href={`/shop/${product.id}`}
-        className="bg-light-soft group relative block aspect-square cursor-pointer overflow-hidden rounded-media"
+        className="group relative block aspect-square cursor-pointer overflow-hidden rounded-[20px] bg-white shadow-[inset_0_0_0_1px_var(--color-border)]"
       >
-        <Image
-          src={product.img}
-          alt={product.name}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-          // 사진 전체를 보인다(cover 는 가로로 긴 사진·긴 상품의 끝을 잘랐다). 남는 칸은 카드 면색이다.
-          className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-        />
-
-        {/* 상단 딤드. 흰 아이콘이 밝은 상품 사진 위에서도 보이게 한다.
-          * pointer-events-none 이 없으면 이 층이 카드 상단 클릭을 먹어 상세로 못 간다. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/35 via-black/10 to-transparent"
-        />
+        <span className="absolute inset-[9%]">
+          <Image
+            src={product.img}
+            alt={product.name}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+            // 사진 전체를 보인다(cover 는 가로로 긴 사진·긴 상품의 끝을 잘랐다).
+            className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          />
+        </span>
 
         {/* Bookmark */}
         <button
@@ -111,7 +89,8 @@ export default function ProductCard({ product }: ProductCardProps) {
            * 목록 한 화면에 이 버튼이 20개 넘게 깔리는데 32px 은 손가락으로 누르기에
            * 작아 옆 카드로 잘못 들어갔다. 원을 키우면 사진 위 인상이 바뀌므로
            * 시각 크기는 건드리지 않는다. */
-          className="absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white transition-colors duration-200 before:absolute before:-inset-1.5 before:content-[''] hover:bg-white/15"
+          // 사진을 덮는 회색 띠 대신 흰 동그라미 위에 아이콘을 얹는다 — 흰 바탕 사진에서도, 짙은 사진에서도 보인다.
+          className="text-text absolute top-2.5 right-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white shadow-[0_1px_4px_rgba(25,31,40,0.16)] transition-colors duration-200 before:absolute before:-inset-1.5 before:content-[''] hover:bg-bg"
         >
           {/* 이름은 «찜» 하나, 아이콘은 하트 하나. 반응 스위치는 찜을 어디에 두는지만 가른다
             * — 켜지면 세모(내 찜·알림), 꺼져 있으면 이 브라우저. 예전에는 꺼지면 «북마크» 였다. */}
@@ -131,11 +110,10 @@ export default function ProductCard({ product }: ProductCardProps) {
           /* 북마크와 같은 상단 액션 위계로 맞추고, 그림자 없이 상태 색만으로 구분한다. */
           className={`absolute top-2.5 right-12 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 before:absolute before:-inset-1.5 before:content-[''] ${
             isInCart
-              ? // 담김은 연두 계열로 뺀다. 예전에는 담김과 «담기 전 hover» 가 둘 다
-                // bg-primary + text-white 라 완전히 같아 보였다 — 옆 카드에 마우스만
-                // 올려도 이미 담긴 것처럼 읽혔다.
-                "bg-highlight-soft text-highlight-strong"
-              : "text-white hover:bg-white/15"
+              ? // 담김은 남색으로 채운다. 담기 전은 흰 동그라미이고 hover 도 회색까지만이라 둘이 같아 보이지 않는다
+                // (예전에는 담김과 «담기 전 hover» 가 둘 다 bg-primary + text-white 라 담긴 것처럼 읽혔다).
+                "bg-primary text-white shadow-[0_1px_4px_rgba(25,31,40,0.16)]"
+              : "text-text bg-white shadow-[0_1px_4px_rgba(25,31,40,0.16)] hover:bg-bg"
           }`}
         >
           <ShoppingCart size={16} strokeWidth={1.2} fill="currentColor" />
@@ -159,7 +137,8 @@ export default function ProductCard({ product }: ProductCardProps) {
         {cardBadges(product.mandatoryPrograms).length > 0 && (
           <p className="mt-1.5 flex flex-wrap gap-1">
             {cardBadges(product.mandatoryPrograms).map(label => (
-              <span key={label} className="bg-light-soft text-primary rounded px-1.5 py-0.5 text-[11px] font-semibold">
+              // 랜딩의 «여성기업» 표시처럼 회색 작은 칸
+              <span key={label} className="bg-bg text-muted-strong rounded-md px-1.5 py-0.5 text-[11px] font-semibold">
                 {label}
               </span>
             ))}
@@ -172,19 +151,6 @@ export default function ProductCard({ product }: ProductCardProps) {
             {product.codeLabel ? `${product.codeLabel} · ` : ""}
             {product.code}
           </p>
-        )}
-
-        {benchmark && miniRange && (
-          <div aria-hidden="true" className="bg-bg-secondary relative mt-3 h-1.5 rounded-full">
-            <span
-              className="bg-primary absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white"
-              style={{ left: `${bandPosition(price, miniRange)}%` }}
-            />
-            <span
-              className="bg-text absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${bandPosition(median ?? 0, miniRange)}%` }}
-            />
-          </div>
         )}
 
         <Price price={price} note={productPriceNote(product)} className="mt-2.5" />

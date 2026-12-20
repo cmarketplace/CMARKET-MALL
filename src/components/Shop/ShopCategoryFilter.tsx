@@ -17,13 +17,17 @@ interface ShopCategoryFilterProps {
 
 type CategoryIconVariant = "grid" | "tag" | "mail" | "pencil" | "eraser" | "book" | "pen" | "magnet" | "ruler" | "clip" | "scissors" | "palette" | "lab" | "shield" | "box";
 
+/**
+ * 아이콘 칸 색 — 랜딩 상품 띠(`Landing/CategoryStrip.tsx`)의 파스텔 판(노랑·하늘·연두·살구·분홍)과 같은 면에
+ * 진한 같은 계열 아이콘을 얹는다. 예전에는 고르지 않은 칸이 회색 면에 옅은 아이콘이라 거의 안 보였다(대표 2026-12-20).
+ * 고른 칸은 남색 테두리로 가린다(랜딩 «고른 카드» 와 같은 방식).
+ */
 const iconPalettes = [
-  { strong: "#006CD1", soft: "#BFDCF6" },
-  { strong: "#FF5D6C", soft: "#FFC9CF" },
-  { strong: "#12AD80", soft: "#BDEBDD" },
-  { strong: "#FF8A3D", soft: "#FFD7BC" },
-  { strong: "#8E62E8", soft: "#DCCCF8" },
-  { strong: "#00A5C8", soft: "#B9E8F1" },
+  { tile: "#ffec9e", icon: "#b88600" },
+  { tile: "#e7effb", icon: "#3f6fc4" },
+  { tile: "#e6f3ec", icon: "#2b8a5c" },
+  { tile: "#fff0df", icon: "#d2712c" },
+  { tile: "#f9e8ed", icon: "#c4486f" },
 ];
 
 /**
@@ -81,12 +85,12 @@ function iconForCategory(category: string): CategoryIconVariant {
   return "box";
 }
 
-function FilledCategoryIcon({ variant, active, palette }: { variant: CategoryIconVariant; active: boolean; palette: (typeof iconPalettes)[number] }) {
+function FilledCategoryIcon({ variant, palette }: { variant: CategoryIconVariant; palette: (typeof iconPalettes)[number] }) {
   const main = "fill-[var(--icon-main)]";
   const detail = "fill-[var(--icon-detail)]";
   const iconStyle = {
-    "--icon-main": active ? palette.strong : palette.soft,
-    "--icon-detail": active ? "#FFFFFF" : "var(--color-light-soft)",
+    "--icon-main": palette.icon,
+    "--icon-detail": palette.tile,
   } as CSSProperties;
   const gesture = {
     grid: "rotate-[-2deg]",
@@ -251,7 +255,7 @@ export default function ShopCategoryFilter({
                       onMajorCategoryChange(category);
                       setIsMajorMenuOpen(false);
                     }}
-                    className={`block w-full cursor-pointer rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${isSelected ? "bg-highlight-soft font-semibold text-highlight-strong" : "text-muted hover:bg-primary hover:text-white"}`}
+                    className={`block w-full cursor-pointer rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${isSelected ? "bg-bg font-semibold text-text" : "text-muted hover:bg-primary hover:text-white"}`}
                   >
                     {category}
                   </button>
@@ -297,10 +301,12 @@ export default function ShopCategoryFilter({
                 className="group w-20 shrink-0 snap-start cursor-pointer text-left"
               >
                 <span
-                  className="flex aspect-square items-center justify-center rounded-[26px] transition-all duration-200 sm:rounded-[30px]"
-                  style={{ backgroundColor: isActive ? `${palette.strong}1F` : "var(--color-bg)" }}
+                  className={`flex aspect-square items-center justify-center rounded-[26px] transition-shadow duration-200 sm:rounded-[30px] ${
+                    isActive ? "shadow-[inset_0_0_0_2px_var(--color-primary)]" : ""
+                  }`}
+                  style={{ backgroundColor: palette.tile }}
                 >
-                  <FilledCategoryIcon variant={iconVariant} active={isActive} palette={palette} />
+                  <FilledCategoryIcon variant={iconVariant} palette={palette} />
                 </span>
                 <span
                   className={`mt-2 block truncate text-center text-sm ${

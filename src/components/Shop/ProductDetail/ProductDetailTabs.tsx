@@ -106,8 +106,8 @@ export default function ProductDetailTabs({
         aria-label="상품 상세 바로가기"
         // 좁은 화면에서 탭이 넘치면 밀어서 볼 수 있어야 하므로 overflow-x-auto 는
         // 남기되, 막대 3개짜리 내비에 스크롤바가 그려지는 건 군더더기라 감춘다.
-        // 상단 메뉴(로고 줄 + 메뉴 줄)의 높이만큼 내려 붙인다 — 로고 줄 높이(top-16)로 두면 메뉴 줄에 가려진다.
-        className="sticky top-[105px] z-40 flex overflow-x-auto border-b border-bg bg-white/95 text-center text-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:top-[113px]"
+        // 상단 메뉴(위 틈 + 로고 판 + 메뉴 줄 = 115px · 넓은 화면 127px, 실측)만큼 내려 붙인다 — 로고 줄 높이로 두면 메뉴 줄에 가려진다.
+        className="sticky top-[115px] z-40 flex overflow-x-auto border-b border-bg bg-white/95 text-center text-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:top-[127px]"
       >
         {sections.map(section => (
           <button

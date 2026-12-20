@@ -236,7 +236,14 @@ async function ReorderSection({
   orders: Promise<StorefrontOrder[]>
   month: string
 }) {
-  return <ReorderPanel viewerName={member?.displayName ?? null} orders={await orders} month={month} />
+  return (
+    <ReorderPanel
+      viewerName={member?.displayName ?? null}
+      orders={await orders}
+      month={month}
+      customerType={member?.customerType ?? null}
+    />
+  )
 }
 
 async function CategoryLink({ feed }: { feed: Promise<Feed> }) {

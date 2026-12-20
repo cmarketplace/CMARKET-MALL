@@ -50,7 +50,7 @@ export default function ShopUserMenu() {
         onClick={() => setOpen((previous) => !previous)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="text-primary hover:bg-bg flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold whitespace-nowrap transition-colors sm:px-3"
+        className="text-text hover:bg-white/70 flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold whitespace-nowrap transition-colors sm:px-3"
       >
         <UserRound size={20} strokeWidth={1.5} />
 

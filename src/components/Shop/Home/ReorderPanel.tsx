@@ -3,7 +3,7 @@ import { ArrowUp } from 'lucide-react'
 
 import BudgetWidget from '@/components/Shop/Home/BudgetWidget'
 import ReorderList from '@/components/Shop/Home/ReorderList'
-import type { StorefrontOrder } from '@/lib/order-types'
+import type { CustomerType, StorefrontOrder } from '@/lib/order-types'
 import { detectRepeats } from '@/lib/reorder'
 
 interface ReorderPanelProps {
@@ -12,23 +12,31 @@ interface ReorderPanelProps {
   orders: StorefrontOrder[]
   /** KST 이번 달 'YYYY-MM'. 서버가 넘긴다. */
   month: string
+  /** 누가 보는가 — 발주기관은 «우리 기관 · 부서 예산», 공급기업은 «우리 회사 · 구매 예산». 모르면 발주기관 글. */
+  customerType: CustomerType | null
 }
 
-const won = (n: number) => n.toLocaleString('ko-KR')
+/** 화면 글 — 기업 계정에 «우리 기관 재주문»·«부서 예산» 이 그대로 나오던 것을 가른다(대표 2026-12-20) */
+function wordingOf(customerType: CustomerType | null) {
+  return customerType === 'COMPANY'
+    ? { title: '우리 회사 재주문', budget: '구매 예산 현황' }
+    : { title: '우리 기관 재주문', budget: '부서 예산 현황' }
+}
 
 /**
- * 우리 기관 재주문 — 반복 주문 감지 + 부서 예산.
+ * 우리 기관(공급기업은 «우리 회사») 재주문 — 반복 주문 감지 + 예산.
  *
  * 지난 주문에서 «같은 걸 또 샀다» 를 찾아 품목마다 지난번 수량으로 다시 담게 한다(`ReorderList`). 예산 칸은 이번 달 주문
  * 합계를 담당자가 적어 둔 월 예산과 견준다(예산은 브라우저에만 저장 — `BudgetWidget`).
  */
-export default function ReorderPanel({ viewerName, orders, month }: ReorderPanelProps) {
+export default function ReorderPanel({ viewerName, orders, month, customerType }: ReorderPanelProps) {
+  const wording = wordingOf(customerType)
   if (!viewerName) {
     return (
       <section className="rounded-2xl bg-light-soft px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-text text-base font-semibold">우리 기관 재주문</h2>
+            <h2 className="text-text text-base font-semibold">{wording.title}</h2>
             <p className="text-muted mt-1 text-sm">
               로그인하면 반복 주문 품목과 이번 달 예산 사용 현황이 여기 보입니다.
             </p>
@@ -53,7 +61,7 @@ export default function ReorderPanel({ viewerName, orders, month }: ReorderPanel
   return (
     <section id="reorder" className="scroll-mt-28">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-text text-xl font-semibold">우리 기관 재주문</h2>
+        <h2 className="text-text text-xl font-semibold">{wording.title}</h2>
         <Link href="/shop/orders" className="text-primary text-xs font-semibold hover:underline">
           지난 주문 {orders.length}건 보기
         </Link>
@@ -82,11 +90,8 @@ export default function ReorderPanel({ viewerName, orders, month }: ReorderPanel
           )}
         </div>
 
-        <BudgetWidget month={month} spend={monthSpend} orderCount={monthOrders} />
+        <BudgetWidget month={month} spend={monthSpend} orderCount={monthOrders} heading={wording.budget} />
       </div>
-      <p className="text-muted mt-2 text-[11px]">
-        이번 달 사용 {won(monthSpend)}원은 취소되지 않은 주문의 청구 예정 금액 합계입니다.
-      </p>
     </section>
   )
 }

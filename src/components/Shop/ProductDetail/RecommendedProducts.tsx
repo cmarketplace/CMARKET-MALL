@@ -28,14 +28,17 @@ export default function RecommendedProducts({
         {recommendedProducts.map(product => (
           <Link key={product.id} href={`/shop/${product.id}`} className="group">
             {/* Image */}
-            <div className="bg-light-soft relative aspect-square overflow-hidden rounded-xl">
-              <Image
-                src={product.img}
-                alt={product.name}
-                fill
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 20vw, 16.66vw"
-                className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-              />
+            {/* 목록 카드와 같은 사진 칸 — 흰 면·얇은 선, 사진은 안쪽 여백 안 가운데 */}
+            <div className="relative aspect-square overflow-hidden rounded-[20px] bg-white shadow-[inset_0_0_0_1px_var(--color-border)]">
+              <span className="absolute inset-[9%]">
+                <Image
+                  src={product.img}
+                  alt={product.name}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 20vw, 16.66vw"
+                  className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                />
+              </span>
             </div>
 
             {/* Info */}
