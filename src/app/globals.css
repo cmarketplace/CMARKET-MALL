@@ -311,6 +311,47 @@ body {
   --color-on-dark-subtle: #b9bec6;
 }
 
+/* 로그인한 몰(/shop 아래 전부) — 랜딩과 같은 색(대표 2026-12-20 «랜딩과 다르게 디자인 이상한 부분»).
+ *
+ * 랜딩처럼 단추·강조 글자는 먹색 남색 한 색(#191f28), 옅은 면은 연회색이다. 몰 화면 곳곳의 `primary`·`navy`·
+ * `blue-tint` 를 여기서 한꺼번에 바꾼다 — 컴포넌트마다 색을 고쳐 쓰면 새 화면이 다시 파랑으로 돌아간다.
+ * 보라는 로고 꽃(SemoNemoLogo)에만 쓴다.
+ *
+ * `highlight`(민트)는 그대로 둔다 — «견적 유효»·«A 등급»·«구독 중» 같은 좋은 상태를 뜻하는 색이라
+ * 남색으로 바꾸면 단추와 구별이 안 된다. 숫자·찜 단추처럼 상태가 아닌 자리는 컴포넌트에서 남색으로 바꿨다.
+ *
+ * 한국어 줄바꿈은 낱말 단위(keep-all)로 — «있습니|다» 처럼 낱말 중간에서 끊기지 않게 한다.
+ * 띄어쓰기 없는 긴 이름(품번·주소)은 칸을 넘을 때만 끊는다(break-word). */
+.shop-theme {
+  --color-primary: #191f28;
+  --color-primary-dark: #3a4250; /* hover — 랜딩과 같이 한 단 밝게 */
+  --color-primary-light: #3a4250;
+  --color-navy: #191f28;
+  --color-accent: #eceef1;
+  --color-accent-dark: #cfd3d9;
+  --color-blue-tint: #f4f5f6; /* 랜딩 연회색 카드 면 */
+  --color-blue-tint-2: #eceef1;
+  --color-cyan: #686273;
+  --color-brand-from: #191f28;
+  --color-brand-via: #3a4250;
+  --color-brand-to: #34e8a5;
+  --color-on-dark-muted: #d5d8dd; /* on #191f28 = 12.6:1 */
+  --color-on-dark-subtle: #b9bec6;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 몰 머리말(회색 판 + 메뉴 줄)은 115px · 넓은 화면 127px 이다 — 앵커로 옮겨 갈 때 섹션 제목이 그 뒤에 숨지 않게.
+ * 레이어 밖 규칙이라 컴포넌트의 scroll-mt-* 보다 앞선다. */
+.shop-theme :is(section[id], [data-scroll-anchor]) {
+  scroll-margin-top: 128px;
+}
+@media (min-width: 640px) {
+  .shop-theme :is(section[id], [data-scroll-anchor]) {
+    scroll-margin-top: 140px;
+  }
+}
+
 @layer utilities {
   .keyword-gradient-glow {
     background: linear-gradient(

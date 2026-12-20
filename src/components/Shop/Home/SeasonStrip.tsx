@@ -15,7 +15,7 @@ interface SeasonStripProps {
  * 시즌 — 할인 배너가 아니라 **배송 마감 카운트다운**.
  *
  * 왼쪽 판은 D-day 와 마감, 오른쪽은 그 시즌 상품 세 장. 다른 시즌은 칩으로만 둔다.
- * 판은 navy 한 색이다 — 디자인 시스템의 «파랑·시안·민트·회색만» 안에서 가장 진한 면.
+ * 판은 navy 한 색이다 — 몰에서는 랜딩과 같은 먹색 남색(`globals.css` .shop-theme)이다.
  */
 export default function SeasonStrip({ featured, others, today }: SeasonStripProps) {
   if (!featured && others.length === 0) return null
@@ -27,7 +27,9 @@ export default function SeasonStrip({ featured, others, today }: SeasonStripProp
           <div className="bg-navy flex flex-col rounded-3xl p-6 text-white">
             <span className="text-on-dark-muted text-xs font-semibold tracking-wide">시즌</span>
             <p className="mt-3 text-[40px] leading-none font-semibold tabular-nums">
-              {featured.event.title} {ddayLabel(daysUntil(featured.event.date, today))}
+              {/* «D-11» 이 «D-» 와 «11» 로 갈라지지 않게 한 덩어리로 */}
+              {featured.event.title}{' '}
+              <span className="whitespace-nowrap">{ddayLabel(daysUntil(featured.event.date, today))}</span>
             </p>
             {featured.event.deadline && (
               <p className="mt-4 text-sm leading-6">

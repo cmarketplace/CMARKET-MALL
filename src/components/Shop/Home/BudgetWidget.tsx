@@ -8,6 +8,8 @@ interface BudgetWidgetProps {
   /** 이번 달 청구 예정 합계(취소 제외) */
   spend: number
   orderCount: number
+  /** 칸 이름 — 발주기관 «부서 예산 현황», 공급기업 «구매 예산 현황»(`ReorderPanel` 이 정한다) */
+  heading: string
 }
 
 const STORAGE_KEY = 'cpoint.monthlyBudget'
@@ -59,7 +61,7 @@ function setBudget(value: number | null) {
  * 예산은 기관 시스템에서 오지 않는다(아직). 담당자가 한 번 적어 두면 이 브라우저에 남고,
  * «연말까지 월평균 얼마 쓸 수 있는지» 를 같이 보여 준다 — 예산 마감 전 선구매를 유도하는 자리.
  */
-export default function BudgetWidget({ month, spend, orderCount }: BudgetWidgetProps) {
+export default function BudgetWidget({ month, spend, orderCount, heading }: BudgetWidgetProps) {
   const budget = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -80,7 +82,9 @@ export default function BudgetWidget({ month, spend, orderCount }: BudgetWidgetP
   return (
     <div className="rounded-2xl border border-border p-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-muted text-xs font-semibold">부서 예산 현황 · {label}</p>
+        <p className="text-muted text-xs font-semibold">
+          {heading} · {label}
+        </p>
         <button
           type="button"
           onClick={() => {
@@ -137,7 +141,10 @@ export default function BudgetWidget({ month, spend, orderCount }: BudgetWidgetP
           )}
         </>
       )}
-      <p className="text-muted mt-3 text-[11px]">예산은 이 브라우저에만 저장됩니다.</p>
+      {/* «사용 N원» 이 무엇을 더한 값인지 — 그 숫자가 있는 이 칸 안에 둔다(예전에는 왼쪽 칸 밑에 붙어 있었다) */}
+      <p className="text-muted mt-3 text-[11px] leading-5">
+        사용 {won(spend)}원은 이번 달 취소되지 않은 주문의 청구 예정 금액 합계입니다. 예산은 이 브라우저에만 저장됩니다.
+      </p>
     </div>
   )
 }

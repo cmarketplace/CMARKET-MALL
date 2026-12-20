@@ -1,8 +1,11 @@
+import { notFound } from 'next/navigation'
+
 import ShopNav from '@/components/Shop/ShopNav'
 import BudgetFiller, { type BudgetSeed } from '@/components/Shop/Hub/BudgetFiller'
 import { HubHeader } from '@/components/Shop/Requests/RequestKit'
 import { fetchCuration, fetchProductsByIds, maskProducts, SemoFeedError } from '@/lib/catalog'
 import { listOrders, OrderError } from '@/lib/orders'
+import { BUDGET_OPEN } from '@/config/budget'
 import { getShopMember } from '@/lib/shop-member'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +19,8 @@ const MAX_ITEMS = 12
  * 그 경우 화면이 «주문 기록이 없어 MD 추천으로 채웠습니다» 를 적는다.
  */
 export default async function ShopBudgetPage({ searchParams }: { searchParams: Promise<{ amount?: string }> }) {
+  // 예산 기능은 지금 닫혀 있다(`config/budget.ts`) — 예전 주소·즐겨찾기로 들어와도 없는 화면으로 답한다
+  if (!BUDGET_OPEN) notFound()
   const { amount } = await searchParams
   const member = await getShopMember()
 

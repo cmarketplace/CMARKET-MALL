@@ -325,7 +325,7 @@ export default function ProductPurchase({
             <button
               type="button"
               onClick={handleAddToCart}
-              className="bg-primary hover:bg-primary-dark flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white transition-colors"
+              className="bg-primary hover:bg-primary-dark flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold text-white transition-colors"
             >
               <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
               {quantity}개 더 담기
@@ -344,7 +344,7 @@ export default function ProductPurchase({
         <button
           type="button"
           onClick={handleAddToCart}
-          className="bg-primary hover:bg-primary-dark mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors"
+          className="bg-primary hover:bg-primary-dark mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition-colors"
         >
           <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
           장바구니 담기
