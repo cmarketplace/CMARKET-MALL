@@ -3,6 +3,7 @@ import { ArrowUp } from 'lucide-react'
 
 import BudgetWidget from '@/components/Shop/Home/BudgetWidget'
 import ReorderList from '@/components/Shop/Home/ReorderList'
+import { BUDGET_OPEN } from '@/config/budget'
 import type { CustomerType, StorefrontOrder } from '@/lib/order-types'
 import { detectRepeats } from '@/lib/reorder'
 
@@ -28,6 +29,9 @@ function wordingOf(customerType: CustomerType | null) {
  *
  * 지난 주문에서 «같은 걸 또 샀다» 를 찾아 품목마다 지난번 수량으로 다시 담게 한다(`ReorderList`). 예산 칸은 이번 달 주문
  * 합계를 담당자가 적어 둔 월 예산과 견준다(예산은 브라우저에만 저장 — `BudgetWidget`).
+ *
+ * 예산 칸은 지금 닫혀 있다(`config/budget.ts`, 대표 2026-12-20 «예산은 지금 오픈하지 말자»). 닫히면 반복 주문 칸이
+ * 한 줄을 다 쓴다 — 오른쪽 반이 비어 보이지 않게.
  */
 export default function ReorderPanel({ viewerName, orders, month, customerType }: ReorderPanelProps) {
   const wording = wordingOf(customerType)
@@ -38,7 +42,9 @@ export default function ReorderPanel({ viewerName, orders, month, customerType }
           <div>
             <h2 className="text-text text-base font-semibold">{wording.title}</h2>
             <p className="text-muted mt-1 text-sm">
-              로그인하면 반복 주문 품목과 이번 달 예산 사용 현황이 여기 보입니다.
+              {BUDGET_OPEN
+                ? '로그인하면 반복 주문 품목과 이번 달 예산 사용 현황이 여기 보입니다.'
+                : '로그인하면 반복 주문 품목이 여기 보입니다.'}
             </p>
           </div>
           <Link
@@ -67,7 +73,7 @@ export default function ReorderPanel({ viewerName, orders, month, customerType }
         </Link>
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+      <div className={BUDGET_OPEN ? 'mt-5 grid gap-4 lg:grid-cols-2' : 'mt-5'}>
         <div className="rounded-2xl border border-border p-5">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <p className="text-muted text-xs font-semibold">반복 주문 감지</p>
@@ -90,7 +96,9 @@ export default function ReorderPanel({ viewerName, orders, month, customerType }
           )}
         </div>
 
-        <BudgetWidget month={month} spend={monthSpend} orderCount={monthOrders} heading={wording.budget} />
+        {BUDGET_OPEN && (
+          <BudgetWidget month={month} spend={monthSpend} orderCount={monthOrders} heading={wording.budget} />
+        )}
       </div>
     </section>
   )

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
+import { BUDGET_OPEN } from "@/config/budget";
+
 import TwoToneIcon, { type TwoToneIconName } from "../TwoToneIcon";
 import { SECTION_TITLE_CLASS, SECTION_TITLE_STYLE } from "../SectionHeading";
 import { RevealCard, RevealSection } from "../SectionReveal";
@@ -25,7 +27,8 @@ import OrgPicks from "./OrgPicks";
  * 옅은 두 줄)이 한 이야기로 이어지고, 오른쪽은 도구가 든 틀 하나. (세 칸으로 나눴던 짜임은 칸끼리 다퉈 바꿨다.)
  * 도구 안에 있던 제목·설명·주석은 큰 제목과 TIP 으로 옮겼다.
  *
- * 넓은 화면에서는 섹션이 화면에 멈춘 채(sticky) 스크롤하는 만큼 차례가 하나씩 넘어가고, 넷을 다 지나면 풀린다.
+ * 넓은 화면에서는 섹션이 화면에 멈춘 채(sticky) 스크롤하는 만큼 차례가 하나씩 넘어가고, 다 지나면 풀린다
+ * (차례 수는 `TOOLS.length` 로 센다 — 예산 기능이 닫혀 있으면 셋).
  * 차례를 누르면 그 차례가 걸리는 스크롤 위치로 옮긴다. 휴대폰·움직임 줄이기에서는 멈추지 않고 그냥 탭이다.
  *
  * «견적 받기» 단추는 두지 않는다. 요청 접수(세모 #2167·#2169)가 운영에 없어 눌러도 접수되지 않는다.
@@ -35,7 +38,7 @@ type Tip = { icon: TwoToneIconName; title: string; body: string };
 /** TIP 아이콘 바탕 — 상품 띠와 같은 파스텔 셋을 차례로 쓴다. */
 const TIP_FILLS = ["#ffec9e", "#cfe0ff", "#c9ecd9"];
 
-const TOOLS: {
+const ALL_TOOLS: {
   key: string;
   label: string;
   title: [string, string];
@@ -140,6 +143,9 @@ const TOOLS: {
     more: { href: "/shop/products", label: "점검 관련 상품 보기" },
   },
 ];
+
+/** 예산 기능이 닫혀 있으면(`config/budget.ts`) «남은 예산 채우기» 탭을 뺀다 — 금액을 넘길 몰 화면(`/shop/budget`)이 없다. */
+const TOOLS = ALL_TOOLS.filter((tool) => BUDGET_OPEN || tool.key !== "budget");
 
 export default function BuyerTools() {
   const [active, setActive] = useState(0);

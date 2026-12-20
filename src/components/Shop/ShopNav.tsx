@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { ChevronLeft, Heart, ReceiptText, ShoppingCart } from 'lucide-react'
 
 import { SemoNemoLogo } from '@/components/Landing/SemoNemoLogo'
+import { BUDGET_OPEN } from '@/config/budget'
 import { TENANT } from '@/config/tenant'
 import { useShop } from '@/app/providers/ShopProvider'
 import type { RoundProgram } from '@/lib/open-round'
@@ -28,6 +29,8 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
   const pathname = usePathname()
   // 열린 회차가 없는 칸은 뺀다 — 주소로 바로 들어와 그 화면에 있을 때만 남긴다(어디 있는지 보이게).
   const shownToday = (item: ShopMenuItem) => {
+    // 예산 채우기는 지금 닫혀 있다(`config/budget.ts`)
+    if (item.key === 'budget' && !BUDGET_OPEN) return false
     const round: RoundProgram | undefined = ROUND_LINKS[item.href]
     return !round || openRounds[round] || (item.match?.(pathname) ?? false)
   }
