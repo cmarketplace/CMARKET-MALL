@@ -13,6 +13,9 @@ import { toShopIdentity } from '@/lib/shop-identity'
  * 이 몰의 이용자에는 **사번 계정**이 섞여 이름만으로는 동명이인을 가릴 수 없다 — 펼친 화면에
  * 사번을 함께 보여준다. 좁은 화면에서는 이름을 감추고 아이콘만 남긴다(헤더가 장바구니와
  * 로고를 이미 쓰고 있어 이름까지 항상 걸면 줄이 밀린다). 정보는 감춰지지 않는다.
+ *
+ * 회원 계정은 이름 자리에 상호가 온다 — 기관 이름은 «한국파스퇴르연구소_테스트» 처럼 길다(2026-12-20 대표 화면).
+ * 넓이를 정해 말줄임하고, 마우스를 올리면(title) 전체 이름이 보인다. 펼친 판에는 줄여 쓰지 않고 다 적는다.
  */
 export default function ShopUserMenu() {
   const { data: session, status } = useSession()
@@ -50,11 +53,13 @@ export default function ShopUserMenu() {
         onClick={() => setOpen((previous) => !previous)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="text-text hover:bg-white/70 flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold whitespace-nowrap transition-colors sm:px-3"
+        title={identity.displayName}
+        className="text-primary hover:bg-white/70 flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold whitespace-nowrap transition-colors sm:px-3"
       >
-        <UserRound size={20} strokeWidth={1.5} />
+        <UserRound size={20} strokeWidth={1.5} className="shrink-0" />
 
-        <span className="hidden max-w-32 truncate sm:inline">{identity.displayName}</span>
+        {/* 버튼이 flex 라 이 칸은 블록으로 서서 최대 너비·말줄임이 걸린다 */}
+        <span className="hidden max-w-36 min-w-0 truncate sm:inline xl:max-w-48">{identity.displayName}</span>
 
         <span className="sr-only">계정 메뉴 열기</span>
       </button>
@@ -65,7 +70,8 @@ export default function ShopUserMenu() {
           className="rounded-md absolute right-0 z-50 mt-2 w-64 overflow-hidden bg-white shadow-[0_12px_32px_rgba(1,35,80,0.18)]"
         >
           <div className="px-4 py-3.5">
-            <p className="text-text truncate text-base font-semibold">{identity.displayName}</p>
+            {/* 펼친 판은 넓이가 정해져 있다 — 긴 상호도 줄여 쓰지 않고 줄을 바꿔 다 적는다 */}
+            <p className="text-text text-base leading-6 font-semibold break-all">{identity.displayName}</p>
 
             <p className="text-muted mt-1 truncate text-sm">
               {identity.isEmployee ? '사번' : '아이디'} {identity.memberId}

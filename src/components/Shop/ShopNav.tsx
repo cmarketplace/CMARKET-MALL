@@ -79,7 +79,9 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
 
           {/* Navigation */}
           <div className="flex items-center justify-end gap-0.5 sm:gap-2">
-            {/* 주문 내역 — 후불몰이라 «언제 결제하는지» 를 보러 오는 화면이다.
+            {/* 오른쪽 바로가기 글자는 넓은 화면(xl, 1280px)부터 — 그보다 좁으면 계정 이름까지 한 판에 들어가지 않아
+              * «주문 / 내역» 이 두 줄로 꺾이고 아이콘이 눌리고 로고가 가운데서 밀렸다. 그때는 아이콘만(이름은 aria-label).
+              * 주문 내역 — 후불몰이라 «언제 결제하는지» 를 보러 오는 화면이다.
               * 로그인 전에도 링크는 보인다: 누르면 게이트가 로그인 문으로 안내한다.
               * 바로가기는 여기 하나, 나머지는 메뉴 «내 구매» 묶음에 있다(계정 메뉴에서는 뺐다).
               * 휴대폰에서는 글자를 감추므로 이름을 따로 단다. */}
@@ -88,8 +90,8 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
               aria-label="주문 내역"
               className="text-text flex min-h-11 items-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold transition-colors hover:bg-white/70 sm:px-3"
             >
-              <ReceiptText size={20} strokeWidth={1.4} />
-              <span className="hidden sm:inline">주문 내역</span>
+              <ReceiptText size={20} strokeWidth={1.4} className="shrink-0" />
+              <span className="hidden whitespace-nowrap xl:inline">주문 내역</span>
             </Link>
 
             {/* 내 찜 — 반응 스위치(SHOP_REACTIONS)가 켜졌을 때만 */}
@@ -99,19 +101,20 @@ export default function ShopNav({ showBack = false }: ShopNavProps) {
                 aria-label="내 찜"
                 className="text-text flex min-h-11 items-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold transition-colors hover:bg-white/70 sm:px-3"
               >
-                <Heart size={20} strokeWidth={1.4} />
-                <span className="hidden sm:inline">내 찜</span>
+                <Heart size={20} strokeWidth={1.4} className="shrink-0" />
+                <span className="hidden whitespace-nowrap xl:inline">내 찜</span>
               </Link>
             )}
 
             {/* Cart */}
             <Link
               href="/shop/cart"
+              aria-label={cartCount > 0 ? `장바구니 ${cartCount}개` : '장바구니'}
               className="text-text flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-2.5 py-2.5 text-base font-semibold transition-colors hover:bg-white/70 sm:px-4"
             >
-              <ShoppingCart size={20} strokeWidth={1.2} fill="currentColor" />
+              <ShoppingCart size={20} strokeWidth={1.2} fill="currentColor" className="shrink-0" />
 
-              <span className="hidden sm:inline">장바구니</span>
+              <span className="hidden whitespace-nowrap xl:inline">장바구니</span>
 
               {cartCount > 0 && (
                 <span className="bg-primary flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold text-white tabular-nums">
