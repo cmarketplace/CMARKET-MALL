@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation'
-import Image from 'next/image'
 
 import { signInWithCmarket } from '@/app/actions/auth'
 import { LoginErrorNotice } from '@/app/login/LoginErrorNotice'
 import { SignInButton } from '@/app/login/SignInButton'
 import { auth } from '@/auth'
+import { SemoNemoLogo } from '@/components/Landing/SemoNemoLogo'
 import { TENANT } from '@/config/tenant'
 import { IS_SSO_CONFIGURED, isAllowedGroup, safeNextPath } from '@/lib/shop-auth'
 
@@ -44,10 +44,10 @@ export default async function LoginPage({
 
   return (
     <LoginShell>
-      <p className="text-text mt-3 text-base font-semibold">씨마켓 회원 로그인이 필요합니다</p>
+      <p className="text-text mt-6 text-xl font-bold">씨마켓 회원 로그인이 필요합니다</p>
       <p className="text-muted mt-2 text-sm leading-6">
-        세모네모는 씨마켓 회원만 이용할 수 있습니다. 발주기관은 공급사별 단가와 낙찰가 기준을
-        비교해 주문하고, 공급사 회원은 세모네모 판매가로 안전결제 구매를 할 수 있습니다.
+        세모네모는 씨마켓 회원만 이용할 수 있습니다. 발주기관은 공급사별 단가를 비교해 업체와 직접
+        계약하고, 기업 회원은 씨마켓 포인트로 결제합니다.
       </p>
       {/* 기업 회원이 «몰에 따로 가입해야 하나» 를 묻지 않게 — 로그인은 씨마켓 SSO 하나뿐이다(auth.ts) */}
       <p className="text-muted mt-2 text-sm leading-6 break-keep">
@@ -99,18 +99,12 @@ export default async function LoginPage({
  */
 function LoginShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="bg-bg flex min-h-screen items-center justify-center px-6">
-      <div className="rounded-md w-full max-w-md bg-white p-10 shadow-[0_18px_48px_rgba(1,35,80,0.10)]">
-        <Image
-          src="/images/cmarket-logo.png"
-          alt={TENANT.orgName}
-          width={525}
-          height={105}
-          priority
-          className="h-auto w-[118px]"
-        />
+    // 몰과 같은 랜딩 색(.shop-theme) — 로그인 화면은 /shop 레이아웃 밖이라 여기서 따로 입힌다(옛 파란 단추 없앰)
+    <main className="shop-theme bg-[#f4f5f6] flex min-h-screen items-center justify-center px-4 sm:px-6">
+      <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-[0_18px_48px_rgba(25,31,40,0.08)] sm:p-10">
+        <SemoNemoLogo title={TENANT.shopName} className="block h-8 w-auto text-[#343434]" />
 
-        <h1 className="text-text mt-6 text-2xl font-bold">{TENANT.shopName}</h1>
+        <h1 className="sr-only">{TENANT.shopName}</h1>
 
         {children}
       </div>
