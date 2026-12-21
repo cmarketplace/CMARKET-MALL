@@ -15,7 +15,7 @@
  *
  *   INSTITUTION 발주기관(씨마켓 BUYER). 후불 포함 어느 결제든 되고, 장바구니에서 고른
  *               업체 조합(최저가·업체 최소화·직접 고르기)대로 공급사가 배정된다.
- *   COMPANY     공급기업(씨마켓 SUPPLIER 가 고객으로 구매). 안전결제만, 카드·포인트 선불만,
+ *   COMPANY     공급기업(씨마켓 SUPPLIER 가 고객으로 구매). 안전결제만, 포인트 선불만(2026-12-16 — 카드는 충전에만),
  *               공급사 선택 없음 — 세모가 **무조건 최저가** 오퍼로 확정하고 거래 형태를
  *               «씨마켓 구매대행»(CMARKET_AGENCY)으로 남긴다. 공급사 화면의 거래 상대는 씨마켓이다.
  *               씨마켓 직원(EMPLOYEE)도 여기다(2026-09-16 대표 결정 — 기관이 아니므로 기업과 같이 선불만).
@@ -87,14 +87,29 @@ export function isPrepaid(method: PaymentMethod | null | undefined): boolean {
  *
  *   발주기관 · 안전결제  세금계산서 후불 · 카드 · 포인트
  *   발주기관 · 직접 구매  세금계산서 후불만 (카드·포인트는 씨마켓이 받는 안전결제에만 있다)
- *   공급기업 · 안전결제  카드 · 포인트 (후불 불가, 직접 구매 불가)
+ *   공급기업 · 안전결제  포인트 (모자라면 주문 확정 때 저장 카드로 충전 — 후불·직접 구매 불가)
  *
  * 순서가 곧 화면 순서이고 첫 번째가 기본 선택이다.
  */
 export function allowedPaymentMethods(customerType: CustomerType, route: OrderRoute): PaymentMethod[] {
-  if (customerType === "COMPANY") return ["CARD", "POINT"];
+  // 기업끼리의 거래는 대금이 씨마켓에 예치된 뒤 접수된다(대표 2026-12-16) — 카드는 포인트 충전에만 쓴다.
+  if (customerType === "COMPANY") return ["POINT"];
   if (route === "DIRECT") return ["TAX_INVOICE"];
   return ["TAX_INVOICE", "CARD", "POINT"];
+}
+
+/** 새 기업 주문에 카드 결제를 받지 않을 때의 말 — 주문 API·스텁이 같은 말을 한다(옛 탭에서 카드로 눌러도 이 말이 뜬다). */
+export const COMPANY_CARD_REFUSED_MESSAGE =
+  "기업 주문은 씨마켓에 먼저 예치한 포인트로만 결제합니다. 카드는 포인트 충전에 쓰입니다 — 화면을 새로고침한 뒤 «충전하고 주문» 으로 진행해 주세요.";
+
+/**
+ * 공급기업·직원의 **새** 주문 결제수단 확인 — 포인트면 null, 아니면 거절 문구. 이미 카드로 결제된 옛 주문의
+ * 취소·환불은 이 확인을 지나지 않는다(취소 경로는 결제수단을 보지 않는다).
+ */
+export function companyPaymentProblem(method: PaymentMethod | null): string | null {
+  if (method === "POINT") return null;
+  if (method === "CARD") return COMPANY_CARD_REFUSED_MESSAGE;
+  return "공급기업·씨마켓 직원 주문은 씨마켓 포인트 선불로만 결제할 수 있습니다(후불 불가).";
 }
 
 /** 공급기업은 안전결제뿐 — 경로 선택 자체가 없다. */

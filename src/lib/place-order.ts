@@ -16,6 +16,7 @@ import type {
   PaymentOptions,
   StorefrontOrder,
 } from '@/lib/order-types'
+import { sendUntilKnown, type PointChargeInput, type PointChargeReceipt } from '@/lib/point-charge'
 import type { StorefrontQuote } from '@/lib/quote-types'
 
 export interface PlacedOrder {
@@ -151,6 +152,63 @@ export async function fetchPaymentOptions(): Promise<PaymentOptions> {
     throw new Error(payload?.message ?? '결제수단을 불러오지 못했습니다.')
   }
   return { cards: payload.cards, points: payload.points }
+}
+
+/**
+ * 서버가 답한 충전 실패. 상태로 «확정된 거절»(402 카드 거절 등 — 다음은 새 키)과 «결과 모름»(409·5xx·연결 끊김 0 —
+ * 같은 키를 들고 있는다)을 가른다(`point-charge.ts` `keepsChargeKey`).
+ */
+export class PointChargeError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+    this.name = 'PointChargeError'
+  }
+}
+
+/**
+ * 저장 카드로 포인트를 충전한다(`/api/shop/point-charges` — 브라우저는 세모를 직접 부르지 않는다).
+ *
+ * 409(같은 충전 진행 중)·503(세모가 답을 못 받음)은 **같은 본문·같은 충전 키**로 잠시 뒤 두 번까지 저절로 다시 묻는다
+ * (`sendUntilKnown`). 그래도 모르면 그 상태로 던진다 — 부른 쪽이 키를 들고 있다가 손님이 다시 누를 때 같은 키로 보낸다.
+ */
+export async function chargePoints(
+  input: PointChargeInput,
+  options?: Parameters<typeof sendUntilKnown>[1],
+): Promise<PointChargeReceipt> {
+  const body = JSON.stringify(input)
+  return sendUntilKnown(async () => {
+    let response: Response
+    try {
+      response = await fetch('/api/shop/point-charges', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      })
+    } catch {
+      throw new PointChargeError(
+        '연결이 끊겨 충전 결과를 확인하지 못했습니다. 다시 눌러 주세요 — 같은 충전으로 이어져 두 번 결제되지 않습니다.',
+        0,
+      )
+    }
+
+    if (response.status === 401) throw new LoginRequiredError()
+
+    const payload = await readPayload<Partial<PointChargeReceipt> & { message?: string }>(response)
+    if (!response.ok || !payload || typeof payload.balance !== 'number') {
+      throw new PointChargeError(
+        payload?.message ?? '포인트를 충전하지 못했습니다.',
+        response.ok ? 502 : response.status,
+      )
+    }
+    return {
+      status: payload.status === 'DUPLICATE' ? 'DUPLICATE' : 'CHARGED',
+      amount: Number(payload.amount) || 0,
+      balance: payload.balance,
+    }
+  }, options)
 }
 
 export async function cancelOrder(orderNo: string): Promise<StorefrontOrder> {
