@@ -30,7 +30,9 @@ const {
   paymentView,
   refundLabel,
   routeMissingCode,
+  withoutAccounts,
 } = await import("./order-parts.ts");
+const { paymentRule, paymentSentRequest, paymentUndoRequest, semoOrderPath } = await import("./part-payment.ts");
 const { demoOrdersFor } = await import("./demo-orders.ts");
 
 /* ── 시험 재료 ──────────────────────────────────────────────────────── */
@@ -512,4 +514,71 @@ test("주문 일시는 한국어 오전·오후 — 서버 ICU 와 상관없이(
   assert.equal(formatKOrderedAt("2026-12-20T15:00:00.000Z"), "2026년 12월 21일 오전 12:00");
   assert.equal(formatKOrderedAt("2026-12-21T03:00:00.000Z"), "2026년 12월 21일 오후 12:00");
   assert.equal(formatKOrderedAt("not-a-date"), "not-a-date");
+});
+
+/* ── «보냈어요» 주문자 확인·오류 코드(세모 #2236) ─────────────────────── */
+
+test("세모 통로에 주문자 sub(employeeNo)를 싣는다 — 한 건 조회·보냈어요(본문)·되돌리기(조회값)", () => {
+  const sub = "BUYER::gov 1";
+  assert.equal(semoOrderPath("CPM 1", sub), "/orders/CPM%201?employeeNo=BUYER%3A%3Agov%201");
+  const sent = paymentSentRequest("CPM1", "u-1", sub, "재무팀");
+  assert.equal(sent.path, "/orders/CPM1/units/u-1/payment-sent");
+  assert.deepEqual(JSON.parse(sent.init.body), { employeeNo: sub, payerName: "재무팀" });
+  assert.equal(sent.init.method, "POST");
+  // 이름이 비면 싣지 않는다
+  assert.deepEqual(JSON.parse(paymentSentRequest("CPM1", "u-1", sub, null).init.body), { employeeNo: sub });
+  const undo = paymentUndoRequest("CPM1", "u-1", sub);
+  assert.equal(undo.path, "/orders/CPM1/units/u-1/payment-sent?employeeNo=BUYER%3A%3Agov%201");
+  assert.equal(undo.init.method, "DELETE");
+});
+
+test("계좌는 employeeNo 를 실은 한 건 조회에서만 — 그 null 만 «업체 미등록», 목록·누르기 응답의 null 은 «모름»", () => {
+  const registered = { bankName: "기업은행", accountNumber: "1", holder: null };
+  const detail = order({
+    supplierParts: [
+      part(1, { payment: pay("DUE", { account: null }) }), // 보냈는데 null = 업체 미등록
+      part(2, { payment: pay("DUE", { account: registered }) }),
+      part(3, { payment: null }),
+    ],
+  });
+  // employeeNo 를 실은 한 건 조회 그대로 — 미등록 안내는 첫 몫에만
+  assert.deepEqual(detail.supplierParts.map(p => p.payment && paymentView(p.payment).accountMissing), [true, false, null]);
+  // 목록·누르기 응답(employeeNo 없이 온 계좌) — 칸째 빼서 «모름», 미등록이라고 말하지 않는다
+  const unknown = withoutAccounts(detail);
+  assert.deepEqual(unknown.supplierParts.map(p => p.payment && "account" in p.payment), [false, false, null]);
+  assert.equal(paymentView(unknown.supplierParts[0].payment).accountMissing, false);
+  assert.equal(detail.supplierParts[1].payment.account, registered); // 원본은 그대로
+  const old = order();
+  assert.equal(withoutAccounts(old), old);
+});
+
+test("«보냈어요»·되돌리기 판정(스텁 = 세모 #2236) — 남의 주문 404, 단계마다 409 코드, 이미 한 것은 200", () => {
+  const sub = "BUYER::gov1";
+  const make = (payment, over = {}) => order({ memberId: sub, supplierParts: [part(1, { payment })], ...over });
+  const code = r => (r.kind === "error" ? `${r.status} ${r.code}` : r.kind);
+
+  assert.equal(code(paymentRule(make(pay("DUE")), "u1", null, "send")), "400 VALIDATION_ERROR");
+  assert.equal(code(paymentRule(undefined, "u1", sub, "send")), "404 MALL_PAYMENT_ORDER_NOT_FOUND");
+  assert.equal(code(paymentRule(make(pay("DUE")), "u1", "BUYER::someone", "send")), "404 MALL_PAYMENT_ORDER_NOT_FOUND");
+  assert.equal(code(paymentRule(make(pay("DUE")), "u-none", sub, "send")), "404 MALL_PAYMENT_ORDER_NOT_FOUND");
+  assert.equal(code(paymentRule(make(pay("NOT_DUE")), "u1", sub, "send")), "409 MALL_PAYMENT_NOT_CONFIRMED");
+  assert.equal(code(paymentRule(make(null), "u1", sub, "send")), "409 MALL_PAYMENT_NOTHING_DUE");
+  assert.equal(code(paymentRule(make(null, { route: "SAFE" }), "u1", sub, "send")), "409 MALL_PAYMENT_NOT_DIRECT");
+  assert.equal(code(paymentRule(make(pay("DUE")), "u1", sub, "send")), "apply");
+  // 이미 알렸거나 업체가 이미 확인했으면 그대로 200 — 돌려받은 주문의 단계로 화면이 바뀐다
+  assert.equal(code(paymentRule(make(pay("SENT")), "u1", sub, "send")), "same");
+  assert.equal(code(paymentRule(make(pay("RECEIVED")), "u1", sub, "send")), "same");
+  assert.equal(code(paymentRule(make(pay("SENT")), "u1", sub, "undo")), "apply");
+  assert.equal(code(paymentRule(make(pay("DUE")), "u1", sub, "undo")), "same");
+  assert.equal(code(paymentRule(make(pay("RECEIVED")), "u1", sub, "undo")), "409 MALL_PAYMENT_ALREADY_RECEIVED");
+});
+
+test("«보냈어요» 오류 코드마다 다른 말", () => {
+  assert.match(partActionMessage("payment-sent", 404, "MALL_PAYMENT_ORDER_NOT_FOUND"), /찾을 수 없어요/);
+  assert.match(partActionMessage("payment-sent", 409, "MALL_PAYMENT_NOT_CONFIRMED"), /아직 구매확정 전이에요/);
+  assert.match(partActionMessage("payment-sent", 409, "MALL_PAYMENT_NOTHING_DUE"), /보낼 대금이 없어요/);
+  assert.match(partActionMessage("payment-sent", 409, "MALL_PAYMENT_NOT_DIRECT"), /바로 보내는 주문이 아니에요/);
+  assert.match(partActionMessage("payment-undo", 409, "MALL_PAYMENT_ALREADY_RECEIVED"), /되돌릴 수 없어요/);
+  // 구매확정 코드와 섞이지 않는다
+  assert.doesNotMatch(partActionMessage("confirm", 409, "MALL_PAYMENT_NOT_CONFIRMED"), /«보냈어요»/);
 });

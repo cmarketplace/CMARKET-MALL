@@ -11,7 +11,8 @@ import type {
   StorefrontOrder,
   SupplierPart,
 } from '@/lib/order-types'
-import { asListRow } from '@/lib/order-parts'
+import { asListRow, withoutAccounts } from '@/lib/order-parts'
+import { paymentSentRequest, paymentUndoRequest, semoOrderPath } from '@/lib/part-payment'
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
 import { mallOrderTotals } from '@/lib/semo-order-totals'
 import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
@@ -359,7 +360,8 @@ export async function semoListOrders(memberId: string): Promise<OrderListPage> {
  * 돌려준다. 남의 주문은 «없는 주문»(404)으로 접는다 — 403 은 존재를 알려 준다.
  */
 export async function semoGetOrder(memberId: string, orderNo: string): Promise<StorefrontOrder> {
-  const order = await semoFetch<SemoOrderPayload>(`/orders/${encodeURIComponent(orderNo)}`)
+  // 주문자 sub 를 실어야 받는 계좌가 온다(세모 #2236) — 그래서 이 조회의 계좌 null 만 «업체 미등록» 이다
+  const order = await semoFetch<SemoOrderPayload>(semoOrderPath(orderNo, memberId))
   if ((order.employeeNo ?? '') !== memberId) {
     throw new PostpaidMallError(404, '주문을 찾을 수 없습니다.')
   }
@@ -410,12 +412,14 @@ export async function semoConfirmUnit(memberId: string, orderNo: string, unitId:
   // 확정은 섰는데 주문이 안 실렸으면 한 건 조회로 다시 읽는다(화면은 어차피 새로 불러온다).
   if (!order) return semoGetOrder(memberId, orderNo)
   const [mall] = await withSuppliers([toMallOrder(order)])
-  return mall
+  // 누르기 응답의 계좌는 «모름» — 계좌는 employeeNo 를 실은 한 건 조회에서만 읽는다
+  return withoutAccounts(mall)
 }
 
 /**
- * 직접 구매 대금 «보냈어요» — `POST …/units/:unitId/payment-sent { payerName? }`(fork 창). 소유 확인은 몰이 먼저 한다.
- * 보낸 사람 이름은 비우면 싣지 않는다.
+ * 직접 구매 대금 «보냈어요» — `POST …/units/:unitId/payment-sent { employeeNo, payerName? }`(세모 #2229·#2236).
+ * 소유 확인은 몰이 먼저 하고, 세모도 employeeNo 를 주문자와 대조한다(다르면 404 MALL_PAYMENT_ORDER_NOT_FOUND).
+ * 이미 알렸거나 업체가 이미 확인했어도 200 — 돌려받은 주문의 단계로 화면이 바뀐다. 보낸 사람 이름은 비우면 싣지 않는다.
  */
 export async function semoMarkPaymentSent(
   memberId: string,
@@ -425,22 +429,18 @@ export async function semoMarkPaymentSent(
 ): Promise<StorefrontOrder> {
   await semoGetOrder(memberId, orderNo)
 
-  const order = await semoFetch<SemoOrderPayload>(
-    `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/payment-sent`,
-    { method: 'POST', body: JSON.stringify(payerName ? { payerName } : {}) },
-  )
+  const request = paymentSentRequest(orderNo, unitId, memberId, payerName)
+  const order = await semoFetch<SemoOrderPayload>(request.path, request.init)
   const [mall] = await withSuppliers([toMallOrder(order)])
-  return mall
+  return withoutAccounts(mall)
 }
 
-/** «보냈어요» 되돌리기 — `DELETE …/units/:unitId/payment-sent`. 업체가 입금을 확인한 뒤에는 세모가 거절한다. */
+/** «보냈어요» 되돌리기 — `DELETE …/units/:unitId/payment-sent?employeeNo=`. 업체가 입금을 확인한 뒤에는 409 ALREADY_RECEIVED. */
 export async function semoUndoPaymentSent(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
   await semoGetOrder(memberId, orderNo)
 
-  const order = await semoFetch<SemoOrderPayload>(
-    `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/payment-sent`,
-    { method: 'DELETE' },
-  )
+  const request = paymentUndoRequest(orderNo, unitId, memberId)
+  const order = await semoFetch<SemoOrderPayload>(request.path, request.init)
   const [mall] = await withSuppliers([toMallOrder(order)])
-  return mall
+  return withoutAccounts(mall)
 }

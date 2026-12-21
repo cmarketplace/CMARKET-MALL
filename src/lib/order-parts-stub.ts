@@ -1,6 +1,7 @@
 import { demoOrdersFor } from '@/lib/demo-orders'
 import { isLivePart, isPartConfirmed } from '@/lib/order-parts'
 import type { StorefrontOrder, SupplierPart } from '@/lib/order-types'
+import { paymentRule, type PaymentAction } from '@/lib/part-payment'
 import { loadState, PostpaidMallError, saveState, stubCustomerType } from '@/lib/postpaid-mall-stub'
 
 /**
@@ -73,34 +74,43 @@ export function stubConfirmUnit(memberKey: string, orderNo: string, unitId: stri
   return order
 }
 
-/** «보냈어요» — 보낼 차례(DUE)에서만. 이미 알렸거나 업체가 확인했으면 처음 값 그대로(세모 멱등 — 이름을 바꾸지 않는다). */
+/**
+ * «보냈어요»·되돌리기 — 세모 #2236 과 같은 판정(`paymentRule`): 주문자 sub(employeeNo)가 없으면 400, 주문이 없거나
+ * 남의 주문이면 404 MALL_PAYMENT_ORDER_NOT_FOUND, 단계가 안 맞으면 409 코드. 이미 알렸거나 업체가 확인했으면 처음 값
+ * 그대로 200(이름을 바꾸지 않는다).
+ */
+function stubPayment(
+  employeeNo: string,
+  orderNo: string,
+  unitId: string,
+  action: PaymentAction,
+  payerName: string | null = null,
+): StorefrontOrder {
+  const state = loadState()
+  const order = state.orders.find(row => row.orderNo === orderNo)
+  const rule = paymentRule(order, unitId, employeeNo, action)
+  if (rule.kind === 'error') throw new PostpaidMallError(rule.status, rule.message, rule.code)
+  const found = order as StorefrontOrder
+  if (rule.kind === 'same') return found
+
+  const payment = rule.part.payment as NonNullable<SupplierPart['payment']>
+  rule.part.payment =
+    action === 'send'
+      ? { ...payment, state: 'SENT', sentAt: new Date().toISOString(), payerName }
+      : { ...payment, state: 'DUE', sentAt: null, payerName: null }
+  saveState(state)
+  return found
+}
+
 export function stubMarkPaymentSent(
-  memberKey: string,
+  employeeNo: string,
   orderNo: string,
   unitId: string,
   payerName: string | null,
 ): StorefrontOrder {
-  const { state, order, part } = findPart(memberKey, orderNo, unitId, { order: null, unit: null, unsupported: null })
-  // 세모와 같이 409 — 직접 결제가 아니거나 보낼 돈이 없는 몫, 아직 구매확정 전
-  if (!part.payment) throw new PostpaidMallError(409, '업체 계좌로 바로 보내는 주문이 아닙니다.')
-  if (part.payment.state === 'SENT' || part.payment.state === 'RECEIVED') return order
-  if (part.payment.state !== 'DUE') {
-    throw new PostpaidMallError(409, '아직 구매확정 전입니다. 대금은 구매확정 뒤에 주고받습니다.')
-  }
-  part.payment = { ...part.payment, state: 'SENT', sentAt: new Date().toISOString(), payerName }
-  saveState(state)
-  return order
+  return stubPayment(employeeNo, orderNo, unitId, 'send', payerName)
 }
 
-/** «보냈어요» 되돌리기 — 업체가 입금을 확인하기 전(SENT)까지. 이미 되돌렸으면 그대로(멱등). */
-export function stubUndoPaymentSent(memberKey: string, orderNo: string, unitId: string): StorefrontOrder {
-  const { state, order, part } = findPart(memberKey, orderNo, unitId, { order: null, unit: null, unsupported: null })
-  if (!part.payment) throw new PostpaidMallError(409, '업체 계좌로 바로 보내는 주문이 아닙니다.')
-  if (part.payment.state === 'DUE') return order
-  if (part.payment.state !== 'SENT') {
-    throw new PostpaidMallError(409, '업체가 이미 입금을 확인해 되돌릴 수 없습니다.')
-  }
-  part.payment = { ...part.payment, state: 'DUE', sentAt: null, payerName: null }
-  saveState(state)
-  return order
+export function stubUndoPaymentSent(employeeNo: string, orderNo: string, unitId: string): StorefrontOrder {
+  return stubPayment(employeeNo, orderNo, unitId, 'undo')
 }

@@ -1,5 +1,12 @@
 import { formatKDateTime } from '@/lib/kdate'
 import {
+  MALL_PAYMENT_ALREADY_RECEIVED,
+  MALL_PAYMENT_NOT_CONFIRMED,
+  MALL_PAYMENT_NOT_DIRECT,
+  MALL_PAYMENT_NOTHING_DUE,
+  MALL_PAYMENT_ORDER_NOT_FOUND,
+} from '@/lib/part-payment'
+import {
   ORDER_STATUS_HINT,
   orderStatusLabel,
   type DeclinedItem,
@@ -267,21 +274,28 @@ export function paymentAmount(part: Pick<SupplierPart, 'amount' | 'payment'>): n
 }
 
 /**
- * 목록 한 줄의 모양 — 송장과 받는 계좌를 뺀다. 세모 목록은 계좌를 늘 null 로 주는데, 그 null 을 «업체 미등록» 으로
- * 읽으면 안 되므로 «모름»(칸 없음)으로 바꾼다. 몫이 없는 주문은 그대로.
+ * 받는 계좌를 «모름»(칸 없음)으로 — 세모는 주문자 sub(employeeNo)를 실은 한 건 조회에만 계좌를 주고 나머지(목록·
+ * 누르기 응답)는 null 로 준다(#2236). 그 null 을 «업체 미등록» 으로 읽으면 안 되므로, 몰이 employeeNo 를 실어 읽은
+ * 한 건 조회(`semoGetOrder`) 밖의 응답은 이 함수로 계좌 칸을 뺀다. 몫이 없는 주문은 그대로.
  */
-export function asListRow(order: StorefrontOrder): StorefrontOrder {
-  if (!order.supplierParts && order.shipments === undefined) return order
-  const row: StorefrontOrder = { ...order }
-  delete row.shipments
-  if (row.supplierParts) {
-    row.supplierParts = row.supplierParts.map(part => {
+export function withoutAccounts(order: StorefrontOrder): StorefrontOrder {
+  if (!order.supplierParts?.some(part => part.payment && 'account' in part.payment)) return order
+  return {
+    ...order,
+    supplierParts: order.supplierParts.map(part => {
       if (!part.payment) return part
       const payment = { ...part.payment }
       delete payment.account
       return { ...part, payment }
-    })
+    }),
   }
+}
+
+/** 목록 한 줄의 모양 — 송장과 받는 계좌를 뺀다(`withoutAccounts`). 몫이 없는 주문은 그대로. */
+export function asListRow(order: StorefrontOrder): StorefrontOrder {
+  if (!order.supplierParts && order.shipments === undefined) return order
+  const row: StorefrontOrder = withoutAccounts({ ...order })
+  delete row.shipments
   return row
 }
 
@@ -454,6 +468,21 @@ export function partActionMessage(action: PartAction, status: number, code: stri
         return '이 주문은 몰에서 구매확정을 받지 않아요. 씨마켓 «나의 거래 관리» 에서 확인해 주세요.'
       case 'CUSTOMER_CONFIRM_UNAVAILABLE':
         return '지금은 구매확정을 받을 수 없어요. 잠시 뒤 다시 눌러 주세요.'
+    }
+  }
+
+  if (action !== 'confirm') {
+    switch (code) {
+      case MALL_PAYMENT_ORDER_NOT_FOUND:
+        return NOT_FOUND
+      case MALL_PAYMENT_NOT_CONFIRMED:
+        return '아직 구매확정 전이에요. 구매확정한 뒤에 «보냈어요» 를 눌러 주세요.'
+      case MALL_PAYMENT_NOTHING_DUE:
+        return '이 업체 몫은 취소됐거나 모두 반품돼 보낼 대금이 없어요. 화면을 새로 불러와 주세요.'
+      case MALL_PAYMENT_NOT_DIRECT:
+        return '이 주문은 업체 계좌로 바로 보내는 주문이 아니에요.'
+      case MALL_PAYMENT_ALREADY_RECEIVED:
+        return '업체가 이미 입금을 확인해 되돌릴 수 없어요. 잘못 보냈으면 업체에 알려 주세요.'
     }
   }
 
