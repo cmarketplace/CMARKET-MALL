@@ -18,11 +18,11 @@ import {
   SemoFeedError,
   type Curation,
 } from '@/lib/catalog'
+import type { StorefrontOrder } from '@/lib/order-types'
+import { listOrders, OrderError } from '@/lib/orders'
 import type { ItemRequest } from '@/lib/item-request-types'
 import { listItemRequests } from '@/lib/item-requests'
 import { registeredToBuy } from '@/lib/registered-notice'
-import type { StorefrontOrder } from '@/lib/order-types'
-import { listOrders, OrderError } from '@/lib/orders'
 import { loadSection } from '@/lib/section-load'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
 import { getShopMember, payerMissing, semoPayerMemberId, type ShopMember } from '@/lib/shop-member'
