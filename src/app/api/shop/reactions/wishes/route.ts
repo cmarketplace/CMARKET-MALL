@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { fetchProductsByIds, maskForViewer } from '@/lib/catalog'
+import { forViewer } from '@/lib/direct-offers'
 import type { WishlistEntry } from '@/lib/reaction-types'
 import { attachSocialProof, reactionErrorResponse, requireReactionMember } from '@/lib/reactions-server'
 import { semoAddWish, semoListWishes } from '@/lib/semo-reactions'
@@ -26,7 +27,8 @@ export async function GET(request: Request) {
 
     const products = await attachSocialProof(
       (await fetchProductsByIds(wishes.map(wish => wish.itemId))).map(product =>
-        maskForViewer(product, member.tier),
+        // 발주기관은 직접 계약을 받는 업체의 값만(대표 2026-12-22)
+        forViewer(maskForViewer(product, member.tier), member.customerType),
       ),
       member,
     )

@@ -3,17 +3,21 @@
  * (FITI 포인트몰과 같은 분리 — 서버 전용 `orders.ts` 가 타입까지 갖고 있으면
  * 화면이 타입을 가져오는 순간 서버 코드가 번들에 딸려 들어간다.)
  *
- * ## 주문 경로 두 가지 (2026-09-07 결정) · 가격은 같다 (2026-09-14 D3)
+ * ## 주문 경로는 고객 유형이 정한다 (2026-12-16 대표 결정 «발주기관은 업체와 직접 계약만») · 가격은 같다 (D3)
  *
  *   SAFE   씨마켓 안전결제 — 씨마켓이 대금을 받아 공급사에 정산한다. 계약 상대 1곳,
- *          세금계산서 1장(씨마켓 발행), 카드·포인트 선불 또는 세금계산서 후불(발주기관만).
+ *          세금계산서 1장(씨마켓 발행). **기업 고객**(공급기업·직원)의 유일한 경로다.
  *          엔씨하이는 이 거래에서 돈을 받지 않고 플랫폼 수수료만 씨마켓에 별도 청구한다.
- *   DIRECT 공급사 직접 구매 — 공급사와 직접 계약한다. 계약 상대·계산서·결제가 공급사
- *          수만큼이고, 결제는 공급사별 세금계산서 후불뿐이다. 발주기관만 고를 수 있다.
+ *   DIRECT 공급사 직접 구매 — 공급사와 직접 계약한다. 주문서·계약·계산서·결제가 공급사
+ *          수만큼이고, 결제는 공급사별 세금계산서 후불뿐이다. **발주기관**의 유일한 경로다(`orderRouteFor`).
+ *
+ * 12-16 전에는 발주기관이 둘 중에 골랐다(안전결제면 후불·카드·포인트). 그때 선 안전결제 주문이 원장에 남아 있어
+ * SAFE 문구는 발주기관의 주문 내역·영수증에도 여전히 쓰인다. 새 주문은 몰 주문 API 가 DIRECT·후불만 받는다
+ * (`institutionOrderTerms`).
  *
  * ## 고객 유형 두 가지 (2026-09-14 대표 결정 D1·D2·D5)
  *
- *   INSTITUTION 발주기관(씨마켓 BUYER). 후불 포함 어느 결제든 되고, 장바구니에서 고른
+ *   INSTITUTION 발주기관(씨마켓 BUYER). 공급사 직접 구매·공급사별 세금계산서 후불만(12-16)이고, 장바구니에서 고른
  *               업체 조합(최저가·업체 최소화·직접 고르기)대로 공급사가 배정된다.
  *   COMPANY     공급기업(씨마켓 SUPPLIER 가 고객으로 구매). 안전결제만, 카드·포인트 선불만,
  *               공급사 선택 없음 — 세모가 **무조건 최저가** 오퍼로 확정하고 거래 형태를
@@ -99,7 +103,36 @@ export function allowedPaymentMethods(customerType: CustomerType, route: OrderRo
 
 /** 공급기업은 안전결제뿐 — 경로 선택 자체가 없다. */
 export function allowedRoutes(customerType: CustomerType): OrderRoute[] {
-  return customerType === "COMPANY" ? ["SAFE"] : ["SAFE", "DIRECT"];
+  // 발주기관도 고르지 않는다(대표 2026-12-16) — 공급사 직접 구매 하나다.
+  return [orderRouteFor(customerType)];
+}
+
+/**
+ * 주문 경로 — 손님이 고르지 않는다(대표 2026-12-16). 발주기관은 공급사와 직접 계약(DIRECT)하고,
+ * 기업(공급기업·직원)은 씨마켓 안전결제(SAFE)다. 결제 화면·주문 API·견적서가 이 값 하나를 쓴다.
+ */
+export function orderRouteFor(customerType: CustomerType): OrderRoute {
+  return customerType === "COMPANY" ? "SAFE" : "DIRECT";
+}
+
+/** 발주기관이 안전결제·카드·포인트를 보낸 주문(12-16 전에 열어 둔 화면)에 돌려주는 말. */
+export const INSTITUTION_DIRECT_ONLY_MESSAGE =
+  "발주기관 주문은 공급사와 직접 계약하고, 대금은 공급사마다 세금계산서로 후불 결제합니다. 씨마켓 안전결제·카드·포인트로는 주문할 수 없습니다. 화면을 새로고침한 뒤 다시 주문해 주세요.";
+
+/**
+ * 발주기관 주문의 경로·결제수단 — 공급사 직접 구매 + 세금계산서 후불 하나뿐이다(대표 2026-12-16).
+ *
+ * 경로는 반드시 DIRECT 여야 한다(비우면 옛 규칙에서는 안전결제였다). 결제수단은 비우거나 후불만 받는다.
+ * 그 밖의 조합은 조용히 바꿔 받지 않고 문구를 돌려준다 — 바꿔 받으면 손님이 본 계약 상대·결제와 다른 주문이 선다.
+ * 몰 주문 API(`/api/shop/orders`)와 키 없는 스텁이 이 함수로 거른다. 세모도 같은 판정을 하도록 뒤따라 고친다.
+ */
+export function institutionOrderTerms(
+  rawRoute: unknown,
+  rawMethod: unknown,
+): { route: "DIRECT"; paymentMethod: "TAX_INVOICE" } | string {
+  if (rawRoute !== "DIRECT") return INSTITUTION_DIRECT_ONLY_MESSAGE;
+  if (rawMethod !== undefined && rawMethod !== null && rawMethod !== "TAX_INVOICE") return INSTITUTION_DIRECT_ONLY_MESSAGE;
+  return { route: "DIRECT", paymentMethod: "TAX_INVOICE" };
 }
 
 /** 취소를 받아 주는 상태. 공급사가 수락(CONTRACTED)한 뒤에는 관리자 개입 경로다. */

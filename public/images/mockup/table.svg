@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480" role="img" aria-label="대표 이미지(실제 상품 사진 아님)">
+<defs><radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef4fb"/></radialGradient><radialGradient id="sh"><stop offset="0" stop-color="#1b2a41" stop-opacity=".3"/><stop offset="1" stop-color="#1b2a41" stop-opacity="0"/></radialGradient><linearGradient id="g0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c99d"/><stop offset="1" stop-color="#d9ab6c"/></linearGradient><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c69357"/><stop offset="1" stop-color="#a8773a"/></linearGradient></defs>
+<rect width="480" height="480" fill="url(#bg)"/>
+<ellipse cx="244" cy="362" rx="156" ry="19" fill="url(#sh)"/>
+<g transform="translate(0 22)"><path d="M84 176L136 142H392L344 176Z" fill="url(#g0)" /><rect x="84" y="176" width="260" height="16" rx="3" fill="url(#g1)" /><path d="M344 176L392 142V158L344 192Z" fill="#96642b" /><path d="M104 194V334M326 194V334M374 172V296M150 194V288" fill="none" stroke="#59616d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><path d="M176 160L196 148H254L238 160Z" fill="#fff" /><path d="M276 160L292 148H336L322 160Z" fill="#5a97ef" opacity=".8"/></g>
+<text x="240" y="438" text-anchor="middle" font-family="Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif" font-size="20" fill="#7a8698">대표 이미지</text>
+</svg>

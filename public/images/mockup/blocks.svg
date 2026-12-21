@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480" role="img" aria-label="대표 이미지(실제 상품 사진 아님)">
+<defs><radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef4fb"/></radialGradient><radialGradient id="sh"><stop offset="0" stop-color="#1b2a41" stop-opacity=".3"/><stop offset="1" stop-color="#1b2a41" stop-opacity="0"/></radialGradient></defs>
+<rect width="480" height="480" fill="url(#bg)"/>
+<ellipse cx="244" cy="362" rx="156" ry="19" fill="url(#sh)"/>
+<g transform="translate(0 22)"><path d="M128 246L150 226H230L208 246Z" fill="#ffd98a" /><rect x="128" y="246" width="80" height="80" rx="0" fill="#f3b73c" /><path d="M208 246L230 226V306L208 326Z" fill="#c98d18" /><path d="M232 246L254 226H334L312 246Z" fill="#8dbcf5" /><rect x="232" y="246" width="80" height="80" rx="0" fill="#4a87dd" /><path d="M312 246L334 226V306L312 326Z" fill="#2a5fae" /><path d="M180 166L202 146H282L260 166Z" fill="#f9a59d" /><rect x="180" y="166" width="80" height="80" rx="0" fill="#e35d54" /><path d="M260 166L282 146V226L260 246Z" fill="#b2342c" /><circle cx="168" cy="286" r="18" fill="#fff" opacity=".85"/><path d="M272 268L294 304H250Z" fill="#fff" opacity=".85"/><rect x="204" y="190" width="32" height="32" rx="4" fill="#fff" opacity=".85"/></g>
+<text x="240" y="438" text-anchor="middle" font-family="Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif" font-size="20" fill="#7a8698">대표 이미지</text>
+</svg>

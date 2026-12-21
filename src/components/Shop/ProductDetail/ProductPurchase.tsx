@@ -6,6 +6,7 @@ import { Check, ExternalLink, Repeat, ShoppingCart } from "lucide-react";
 
 import { TENANT } from "@/config/tenant";
 import { addedMessage, quantitySetMessage } from "@/lib/cart-feedback";
+import { directOffersOf, noDirectSupplier } from "@/lib/direct-offers";
 import { showToast } from "@/lib/shop-toast";
 import { useShop } from "@/app/providers/ShopProvider";
 import GradeBadge from "@/components/Shop/GradeBadge";
@@ -74,7 +75,10 @@ export default function ProductPurchase({
   restricted,
   canChooseSupplier,
 }: ProductPurchaseProps) {
-  const offers = product.offers ?? [];
+  // 발주기관은 직접 계약을 받는 업체에만 담긴다(대표 2026-12-21) — 받지 않는 업체는 아래 공급사 카드에만 «직접 계약을 받지 않는
+  // 업체» 로 보이고 고를 수 없다. 최저가·최소 주문 수량·가격 밴드도 받는 업체끼리 본다. 파는 곳이 모두 그렇다면 담을 수 없다.
+  const offers = canChooseSupplier ? directOffersOf(product) : (product.offers ?? []);
+  const blockedForInstitution = canChooseSupplier && noDirectSupplier(product);
   // 공급사가 정한 최소 주문 수량(없으면 1). 수량 칸·슬라이더의 하한이고, 처음 수량이다.
   const minimum = orderMinimum(offers);
   const [quantity, setQuantity] = useState(minimum);
@@ -120,7 +124,8 @@ export default function ProductPurchase({
   const toCart = { label: "장바구니 보기", href: "/shop/cart" };
 
   // 장바구니 줄에 실을 업체 — 발주기관이 고른 것(null = 최저가 자동). 공급기업은 늘 null.
-  const pickedOfferId = canChooseSupplier ? selectedOfferId : null;
+  // 직접 계약을 받는 업체 안에서 고른 것만 싣는다 — 예전 줄에 남은 받지 않는 업체는 싣지 않는다(대표 2026-12-21)
+  const pickedOfferId = canChooseSupplier && pickedOffer ? selectedOfferId : null;
 
   const handleAddToCart = () => {
     // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine). 발주기관은 고른 업체(또는 자동)로 줄의 업체를 맞춘다.
@@ -259,11 +264,6 @@ export default function ProductPurchase({
                       {chosenTrust}
                     </span>
                   )}
-                  {canChooseSupplier && (
-                    <span className="bg-white text-muted rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                      {chosen.directPurchase ? "직접 구매 가능" : "안전결제 전용"}
-                    </span>
-                  )}
                 </p>
                 <ul className="text-muted mt-2 space-y-0.5 text-xs leading-5">
                   {auto && (
@@ -293,17 +293,22 @@ export default function ProductPurchase({
               </>
             )}
           </div>
-          <div className="ml-auto shrink-0 text-right">
-            <div className="flex items-end justify-end">
-              <strong className="text-3xl font-semibold leading-none text-text sm:text-[38px]">
-                {won(totalPrice)}
-              </strong>
-              <span className="ml-1.5 text-lg font-semibold leading-none text-text">원</span>
+          {/* 발주기관이 살 수 없는 상품이면 값 대신 그 말 — 살 수 없는 값은 보이지 않는다(대표 2026-12-22) */}
+          {blockedForInstitution ? (
+            <p className="ml-auto shrink-0 text-right text-lg font-semibold text-muted-strong">직접 계약 업체 없음</p>
+          ) : (
+            <div className="ml-auto shrink-0 text-right">
+              <div className="flex items-end justify-end">
+                <strong className="text-3xl font-semibold leading-none text-text sm:text-[38px]">
+                  {won(totalPrice)}
+                </strong>
+                <span className="ml-1.5 text-lg font-semibold leading-none text-text">원</span>
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                단가 {won(unitPrice)}원 × {quantity}개 · {priceNote}
+              </p>
             </div>
-            <p className="mt-2 text-xs text-muted">
-              단가 {won(unitPrice)}원 × {quantity}개 · {priceNote}
-            </p>
-          </div>
+          )}
         </div>
 
         {/* 배송·납품 — 이 업체가 정한 값만 나란히(없는 값은 칸째 뺀다). 장바구니 배송비 계산과 같은 값이다 */}
@@ -326,10 +331,10 @@ export default function ProductPurchase({
       </div>
 
       {/* ── 공급사별 카드 ── */}
-      {!restricted && offers.length >= 2 && (
+      {!restricted && (product.offers ?? []).length >= 2 && (
         <div className="mt-6">
           <OfferTable
-            offers={offers}
+            offers={product.offers ?? []}
             quantity={quantity}
             bestOfferId={auto?.offerId ?? null}
             selectedOfferId={picked?.offerId ?? null}
@@ -353,8 +358,13 @@ export default function ProductPurchase({
         </div>
       )}
 
-      {/* ── 실행 ── */}
-      {isInCart && inCartLine ? (
+      {/* ── 실행 ── 발주기관이 살 수 없는 상품이면 담기 대신 이유를 말한다 */}
+      {blockedForInstitution ? (
+        <p role="alert" className="mt-5 rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-5 break-keep text-[#B3261E]">
+          <strong className="font-semibold">발주기관은 이 상품을 주문할 수 없습니다</strong> — 파는 업체가 모두 직접 계약을
+          받지 않는 업체입니다. 아래 «씨마켓 홈페이지에서 공고 올리기» 로 같은 품목을 공고해 업체를 찾을 수 있습니다.
+        </p>
+      ) : isInCart && inCartLine ? (
         <div className="mt-5">
           <p className="text-muted-strong flex items-center gap-1.5 text-sm">
             <Check size={16} strokeWidth={2} className="text-highlight-strong shrink-0" aria-hidden="true" />
@@ -415,7 +425,9 @@ export default function ProductPurchase({
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#D7F2E9] text-[#12AD80]">
             <DetailStatusIcon variant="delivery" className="h-5 w-5" />
           </span>
-          <span className="text-sm font-semibold text-text">안전결제 시 씨마켓이 교환·반품 책임</span>
+          <span className="text-sm font-semibold text-text">
+            {canChooseSupplier ? "교환·반품은 계약한 공급사와 직접 처리" : "안전결제 시 씨마켓이 교환·반품 책임"}
+          </span>
         </div>
         <div className="flex items-center gap-3 rounded-xl bg-[#F7F3FD] px-4 py-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EADFFD] text-[#8E62E8]">

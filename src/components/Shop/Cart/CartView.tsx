@@ -9,6 +9,7 @@ import ShopNav from "@/components/Shop/ShopNav";
 import CartItem from "@/components/Shop/Cart/CartItem";
 import CartSummary from "@/components/Shop/Cart/CartSummary";
 import CombinationModes from "@/components/Shop/Cart/CombinationModes";
+import DirectContractNote from "@/components/Shop/Cart/DirectContractNote";
 import EmptyCart from "@/components/Shop/Cart/EmptyCart";
 import RecommendedCarousel from "@/components/Shop/RecommendedCarousel";
 import type { Product } from "@/components/Shop/product.data";
@@ -98,7 +99,9 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                   ? "업체는 품목마다 가장 싼 곳(최저가 조합) 또는 한 업체(업체 최소화)로 정해집니다. 줄마다 직접 고를 수도 있고, 고른 줄은 방식이 바꾸지 않습니다."
                   : isCompany && !anonymous
                     ? "업체는 수량 기준 최저가로 자동 배정됩니다(씨마켓 구매대행). 주문은 씨마켓 안전결제로 진행됩니다."
-                    : "세모네모 판매가로 담겼습니다. 주문은 씨마켓 안전결제로 진행됩니다."}
+                    : isCompany
+                      ? "세모네모 판매가로 담겼습니다. 주문은 씨마켓 안전결제로 진행됩니다."
+                      : "업체와 직접 계약하고, 대금은 업체마다 세금계산서로 후불 결제합니다."}
               </p>
             )}
           </div>
@@ -194,6 +197,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                       onRemove={productId => removeWithUndo([productId])}
                       canChoose={!isCompany}
                     />
+                    {!isCompany && <DirectContractNote product={item.product} />}
                   </div>
                 );
               })}
