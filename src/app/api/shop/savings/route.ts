@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 
 import type { Product } from '@/components/Shop/product.data'
 import { fetchStorefrontPage, maskForViewer, SemoFeedError } from '@/lib/catalog'
+import { forViewer } from '@/lib/direct-offers'
 import { matchScore, MAX_PASTE_ROWS, nameTokens } from '@/lib/purchase-paste'
 import { getShopMember } from '@/lib/shop-member'
 
@@ -58,7 +59,9 @@ export async function POST(request: Request) {
             .map(item => ({ item, score: matchScore(name, item.name) }))
             .sort((a, b) => b.score - a.score || a.item.basePrice - b.item.basePrice)
             .slice(0, CANDIDATES)
-            .map(entry => maskForViewer(entry.item, member.tier))
+            .map(entry => forViewer(maskForViewer(entry.item, member.tier), member.customerType))
+            // 발주기관이 살 수 없는 상품(직접 계약 업체 없음)은 절감 후보가 아니다(대표 2026-12-22)
+            .filter(item => !item.directUnavailable)
 
           return { index: start + offset, candidates: ranked }
         }),

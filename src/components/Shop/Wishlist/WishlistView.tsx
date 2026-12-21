@@ -22,6 +22,8 @@ const won = (value: number) => `${Math.round(value).toLocaleString("ko-KR")}원`
 function PriceSince({ entry }: { entry: WishlistEntry }) {
   // 찜할 때 값(세모가 적은 공급가액)과 지금 값을 같은 축에서 견준 뒤, 차이는 고객 단가(부가세 포함)로 말한다.
   if (entry.priceAtWish === null || !entry.product.basePrice || entry.priceAtWish === entry.product.basePrice) return null;
+  // 발주기관에게 살 수 없는 상품(직접 계약 업체 없음)은 값을 견주지 않는다(대표 2026-12-22)
+  if (entry.product.directUnavailable) return null;
   const taxFree = entry.product.taxCategory === "EXEMPT" || entry.product.taxCategory === "ZERO_RATED";
   const then = customerUnitPrice({ unitPrice: entry.priceAtWish, taxFree });
   const now = customerUnitPrice({ unitPrice: entry.product.basePrice, taxFree });

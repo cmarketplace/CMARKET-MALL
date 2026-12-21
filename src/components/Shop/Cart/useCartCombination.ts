@@ -19,6 +19,7 @@ import {
   type CartPlan,
 } from '@/lib/cart-plan'
 import type { CartLine } from '@/lib/cart'
+import { forDirectContract } from '@/lib/direct-offers'
 
 export interface CartCombination {
   plan: CartPlan
@@ -52,9 +53,14 @@ export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolea
   const { cartItems } = useShop()
   const plan = useSyncExternalStore(subscribeCartPlan, getCartPlanSnapshot, getCartPlanServerSnapshot)
 
+  // 공급기업이 아니면 발주기관이다 — 직접 계약을 받지 않는 업체의 오퍼를 빼고 조합한다(대표 2026-12-21, `direct-offers.ts`).
+  // 그래서 최저가 조합·업체 최소화가 그 업체로 떨어지지 않는다. 저장된 장바구니 줄은 그대로다.
   const selected = useMemo(
-    () => cartItems.filter(line => !plan.deselectedIds.includes(line.product.id)),
-    [cartItems, plan.deselectedIds],
+    () =>
+      cartItems
+        .filter(line => !plan.deselectedIds.includes(line.product.id))
+        .map(line => (lowestOnly ? line : { ...line, product: forDirectContract(line.product) })),
+    [cartItems, plan.deselectedIds, lowestOnly],
   )
 
   const inputs = useMemo<CombinationInput[]>(

@@ -12,7 +12,7 @@ import type { Subscription } from '@/lib/subscription-types'
 export const dynamic = 'force-dynamic'
 
 /**
- * 내 구독 — 정기구독의 상태·다음 결제일·주기별 결제 기록과 일시정지/재개/해지.
+ * 내 구독 — 정기구독의 상태·다음 결제(주문)일·주기별 기록과 일시정지/재개/해지.
  *
  * 구독의 정본은 세모다. 여기서는 세션의 신원 키로 세모에 묻고 그대로 그린다.
  */
@@ -41,7 +41,11 @@ export default async function ShopSubscriptionsPage() {
         <div className="mx-auto w-full max-w-2xl">
           <h1 className="text-text text-2xl font-semibold">내 구독</h1>
           <p className="text-muted mt-1 text-sm leading-6">
-            결제일 아침 9시에 씨마켓 포인트로 자동 결제되고 그 회차의 주문이 섭니다. 주문의 진행은{' '}
+            {/* 발주기관 구독은 후불이다(대표 2026-12-16) — 구독마다의 말은 카드가 세모 `route` 로 가른다 */}
+            {member?.customerType === 'INSTITUTION'
+              ? '주문일 아침 9시에 그 회차의 주문이 자동으로 섭니다. 대금은 공급사가 보낸 세금계산서로 냅니다.'
+              : '결제일 아침 9시에 씨마켓 포인트로 자동 결제되고 그 회차의 주문이 섭니다.'}{' '}
+            주문의 진행은{' '}
             <Link href="/shop/orders" className="text-primary font-semibold hover:underline">
               주문 내역
             </Link>

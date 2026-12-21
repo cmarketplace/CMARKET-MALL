@@ -6,6 +6,8 @@ import { FileText } from 'lucide-react'
 
 import { amountRows } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
+import { directOrderAmounts } from '@/lib/direct-contracts'
+import { acceptsDirectContract } from '@/lib/direct-offers'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -36,9 +38,9 @@ const formatDate = (iso: string) =>
 /**
  * 장바구니 요약 — 금액 · 업체/배송/계산서 수 · 견적서 · 결제 화면으로.
  *
- * 주문은 여기서 내지 않는다. «어떻게 살 것인가»(안전결제 / 직접 구매)를 고르는 화면이
+ * 주문은 여기서 내지 않는다. 계약 상대와 결제를 보여 주고 주문을 확정하는 화면이
  * 따로 있고(`/shop/checkout`), 배송지도 거기서 적는다. 여기가 하는 일은 «얼마인가» 와
- * «견적서 먼저 받을 것인가» 둘이다.
+ * «견적서 먼저 받을 것인가» 둘이다. 발주기관은 업체와 직접 계약하므로(대표 2026-12-16) 계산서가 업체 수만큼이다.
  *
  * 금액은 `cart-amounts.ts` 만 쓴다(배송비 포함 총액 = 청구 예정액).
  */
@@ -59,15 +61,19 @@ export default function CartSummary({
   const [needsLogin, setNeedsLogin] = useState(false)
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
-  const amounts = combinationAmounts(result)
+  // 발주기관은 업체마다 따로 계약·계산서를 받으므로 업체별 계약 금액의 합이 내는 돈이다(대표 2026-12-21). 기업은 한 번에 셈한 값.
+  const amounts = safeOnly ? combinationAmounts(result) : directOrderAmounts(result)
   // 배송비는 부가세 포함으로 보인다 — 면세 몫은 부가세 없음(`amountRows`, 대표 2026-12-19)
   const rows = amountRows(amounts, { shippingTaxFree: result.shippingTaxFree })
   const hasSelection = result.lines.length > 0
-  const n = result.supplierCount
+  // 발주기관 — 직접 계약을 받지 않는 업체로 잡힌 묶음(파는 곳이 모두 그런 상품)은 계약이 서지 않아 업체·배송·계산서 수와
+  // 업체별 소계에서 뺀다(대표 2026-12-22 «살 수 없는 값은 보이지 않는다»). 기업은 그대로.
+  const groups = safeOnly ? result.groups : result.groups.filter(group => acceptsDirectContract(group.offer))
+  const n = safeOnly ? result.supplierCount : new Set(groups.map(group => group.supplierKey)).size
   // 배송은 묶음(업체 + 배송조건)마다 한 건 — 한 업체가 조건 둘을 쓰면 «업체 1곳 · 배송 2건»
-  const shipments = result.shipmentCount
+  const shipments = safeOnly ? result.shipmentCount : groups.length
   const groupsPerSupplier = new Map<string, number>()
-  for (const group of result.groups) groupsPerSupplier.set(group.supplierKey, (groupsPerSupplier.get(group.supplierKey) ?? 0) + 1)
+  for (const group of groups) groupsPerSupplier.set(group.supplierKey, (groupsPerSupplier.get(group.supplierKey) ?? 0) + 1)
   const seenPerSupplier = new Map<string, number>()
   const groupLabel = (group: (typeof result.groups)[number]) => {
     if ((groupsPerSupplier.get(group.supplierKey) ?? 1) < 2) return group.label
@@ -119,7 +125,7 @@ export default function CartSummary({
             {[
               ['업체', `${n}곳`],
               ['배송', `${shipments}건`],
-              ['계산서', n > 1 && !safeOnly ? `${n}장 · 안전결제 1장` : '1장'],
+              ['계산서', n > 1 && !safeOnly ? `${n}장` : '1장'],
             ].map(([label, value]) => (
               <div key={label}>
                 <p className="text-muted text-sm">{label}</p>
@@ -130,9 +136,9 @@ export default function CartSummary({
         )}
 
         {/* 업체별 소계 */}
-        {result.groups.length > 0 && !anonymous && (
+        {groups.length > 0 && !anonymous && (
           <ul className="space-y-1.5">
-            {result.groups.map(group => (
+            {groups.map(group => (
               <li key={group.key} className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-text inline-flex min-w-0 items-center gap-1.5">
                   <span aria-hidden="true" className="bg-primary h-1.5 w-1.5 shrink-0 rounded-full" />
@@ -240,7 +246,7 @@ export default function CartSummary({
               : 'bg-bg text-muted pointer-events-none'
           }`}
         >
-          {hasSelection ? '주문 방법 선택으로' : '주문할 상품을 선택하세요'}
+          {hasSelection ? (safeOnly ? '주문 방법 선택으로' : '주문서 작성하기') : '주문할 상품을 선택하세요'}
         </Link>
       </div>
     </aside>
