@@ -21,6 +21,8 @@ interface StubSupplier {
   name: string
   leadDays: number
   trustScore: number
+  /** 상위 N%(세모 구간). null 은 하위 70% — 화면에 안 보인다 */
+  trustPercentile: number | null
   recentAwards: number
   directPurchase: boolean
   shippingFee: number | null
@@ -42,10 +44,10 @@ const STUB_POLICIES: Record<string, Pick<CatalogOffer, 'shippingPolicyType' | 's
 
 const SUPPLIERS: Record<string, StubSupplier> = {
   // 세모 기본 조건 모양 — 포함가 3,000(옛 공급가액 칸에는 역산 2,727 을 함께), 반품비 3,000·6,000 포함가
-  S1: { id: 'sup-hanbit', name: '한빛오피스(주)', leadDays: 2, trustScore: 92, recentAwards: 8, directPurchase: true, shippingFee: 2_727, shippingFeeGross: 3_000, freeShippingOver: 100_000, returnFee: 2_727, returnFeeFreeShipping: 5_455, returnFeeGross: 3_000, returnFeeFreeShippingGross: 6_000 },
-  S2: { id: 'sup-daehan', name: '대한문구유통', leadDays: 3, trustScore: 88, recentAwards: 5, directPurchase: true, shippingFee: 2_727, shippingFeeGross: 3_000, freeShippingOver: 50_000, returnFee: 2_727, returnFeeGross: 3_000 },
-  S3: { id: 'sup-seoulmro', name: '서울MRO', leadDays: 1, trustScore: 81, recentAwards: 2, directPurchase: false, shippingFee: null, freeShippingOver: null },
-  S4: { id: 'sup-green', name: '그린위생', leadDays: 2, trustScore: 85, recentAwards: 3, directPurchase: true, shippingFee: 3_000, freeShippingOver: 80_000, returnFee: 2_500, returnFeeFreeShipping: 5_000 },
+  S1: { id: 'sup-hanbit', name: '한빛오피스(주)', leadDays: 2, trustScore: 92, trustPercentile: 5, recentAwards: 8, directPurchase: true, shippingFee: 2_727, shippingFeeGross: 3_000, freeShippingOver: 100_000, returnFee: 2_727, returnFeeFreeShipping: 5_455, returnFeeGross: 3_000, returnFeeFreeShippingGross: 6_000 },
+  S2: { id: 'sup-daehan', name: '대한문구유통', leadDays: 3, trustScore: 88, trustPercentile: 10, recentAwards: 5, directPurchase: true, shippingFee: 2_727, shippingFeeGross: 3_000, freeShippingOver: 50_000, returnFee: 2_727, returnFeeGross: 3_000 },
+  S3: { id: 'sup-seoulmro', name: '서울MRO', leadDays: 1, trustScore: 81, trustPercentile: null, recentAwards: 2, directPurchase: false, shippingFee: null, freeShippingOver: null },
+  S4: { id: 'sup-green', name: '그린위생', leadDays: 2, trustScore: 85, trustPercentile: 20, recentAwards: 3, directPurchase: true, shippingFee: 3_000, freeShippingOver: 80_000, returnFee: 2_500, returnFeeFreeShipping: 5_000 },
 }
 
 /** 한 공급사의 값 — `[공급사키, 기본단가, 구간단가…, 추이방향]` 을 손으로 적기 좋게 접은 모양 */
@@ -191,6 +193,7 @@ function buildOffers(spec: StubProductSpec): CatalogOffer[] {
       tiers: offer.tiers ?? [],
       trend: trendOf(offer.price, offer.trend),
       trustScore: supplier.trustScore,
+      trustPercentile: supplier.trustPercentile,
       recentAwards: supplier.recentAwards,
       directPurchase: supplier.directPurchase,
       shippingFee: supplier.shippingFee,

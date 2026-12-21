@@ -218,6 +218,7 @@ export function effectiveOffers(product: Product): CatalogOffer[] {
       tiers: [],
       trend: [],
       trustScore: null,
+      trustPercentile: null,
       recentAwards: null,
       directPurchase: true,
       shippingFee: null,

@@ -199,9 +199,18 @@ test("배송 묶음 — 업체 + 배송조건마다 한 번 · 같은 업체도 
   assert.equal(result.shipmentCount, 2);
 });
 
-test("신뢰 점수 — «신뢰 85» 대신 «신뢰 점수 85», 설명은 만점과 다시 매기는 때만(요소별 배점은 싣지 않음)", () => {
-  assert.equal(facts.trustScoreText(85), "신뢰 점수 85");
-  assert.match(facts.TRUST_SCORE_NOTE, /100점 만점/);
+test("신뢰 — 점수는 안 보이고 «신뢰 상위 N%» 만(대표 12-21), 하위 70%·값 없음·세모가 안 보냄은 아무것도 안 띄움", () => {
+  assert.equal(facts.trustScoreText({ trustPercentile: 10, trustScore: 85 }), "신뢰 상위 10%");
+  assert.equal(facts.trustScoreText({ trustPercentile: 1 }), "신뢰 상위 1%");
+  assert.equal(facts.trustScoreText({ trustPercentile: 30 }), "신뢰 상위 30%");
+  // 하위 70% 는 null 로 온다 — «하위 70%» 라고 쓰지 않는다
+  assert.equal(facts.trustScoreText({ trustPercentile: null, trustScore: 85 }), null);
+  // 세모가 아직 trustPercentile 을 안 보낸 피드 — 점수가 있어도 점수를 띄우지 않는다
+  assert.equal(facts.trustScoreText({ trustScore: 85 }), null);
+  assert.equal(facts.trustScoreText({ trustPercentile: 50 }), null);
+  assert.equal(facts.trustScoreText({ trustPercentile: 0 }), null);
+  assert.doesNotMatch(facts.TRUST_SCORE_NOTE, /점 만점|점수/);
+  assert.match(facts.TRUST_SCORE_NOTE, /상위 %/);
   assert.doesNotMatch(facts.TRUST_SCORE_NOTE, /수수료/);
 });
 

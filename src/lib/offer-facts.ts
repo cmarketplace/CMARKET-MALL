@@ -3,12 +3,12 @@ import { vatFromSupply } from '@/lib/cart-amounts'
 import { returnFeeFor, shippingIncludesVat, shippingPolicyTypeOf, type ShippingTerms } from '@/lib/shipping-policy'
 
 /**
- * 공급사 오퍼가 말해 주는 사실 — 배송비 · 무료배송 기준 · 납품까지 N영업일 · 최소 주문 수량 · 신뢰 점수.
+ * 공급사 오퍼가 말해 주는 사실 — 배송비 · 무료배송 기준 · 납품까지 N영업일 · 최소 주문 수량 · 신뢰 상위 %.
  * 상세(대표 오퍼·공급사 카드)와 장바구니가 같은 말과 같은 규칙을 쓰도록 여기 한곳에 둔다. 순수 함수만.
  *
  * **값은 오퍼에 실린 것만 쓴다.** 없는 값(null)은 칸을 비운다 — «무료»·«1개» 같은 기본 문구로 채우면
  * 세모가 준 값과 몰이 지어낸 값이 갈리지 않는다. 2026-12-18 세모 피드(`storefront-catalog.service.ts`)는
- * 납품 영업일(`supplier_item_stock.lead_time_days`)과 신뢰 점수를 싣고, 배송비·무료배송 기준·최소 주문
+ * 납품 영업일(`supplier_item_stock.lead_time_days`)과 신뢰도를 싣고, 배송비·무료배송 기준·최소 주문
  * 수량은 원천이 없어 싣지 않는다 — 그 칸은 세모가 채우는 날부터 저절로 보인다.
  */
 
@@ -189,19 +189,27 @@ export function shippingNote(offer: ShippingOffer, product?: TaxOf): string | nu
   return parts.join(' ')
 }
 
-/* ── 신뢰 점수 ──────────────────────────────────────────────────── */
+/* ── 신뢰 상위 % ────────────────────────────────────────────────── */
 
-export function trustScoreText(score: number): string {
-  return `신뢰 점수 ${score}`
+/** 손님에게 보이는 가장 낮은 구간 — 세모 구간은 1·5·10·15·20·30 이고 그 밖(하위 70%)은 null 로 온다 */
+const TRUST_PERCENTILE_MAX = 30
+
+/**
+ * «신뢰 상위 10%». 점수는 보이지 않는다(대표 12-21 «점수로 나오는 경우 모두 없애고 상위 %로»).
+ *
+ * 세모 `suppliers.trust_percentile` 을 그대로 쓴다 — 세모가 매일 03시 점수가 있는 공급사끼리 순위를 매겨 넣는
+ * 구간이다. 하위 70%(null)·값 없음·세모가 아직 이 칸을 안 보냄은 아무것도 띄우지 않는다(«하위 70%» 라고 쓰지
+ * 않는다). 이름은 예전 그대로 둔다 — 상세 두 화면의 import 줄을 열린 PR 이 함께 고치고 있어 겹치지 않게.
+ */
+export function trustScoreText(offer: { trustPercentile?: number | null }): string | null {
+  const raw = offer.trustPercentile
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0 || raw > TRUST_PERCENTILE_MAX) return null
+  return `신뢰 상위 ${Math.round(raw)}%`
 }
 
 /**
- * «신뢰 점수 85» 가 무엇인지. 세모 `suppliers.trust_score` 를 그대로 싣는다(`toTrustScore`, 0 이하는 «집계 전» 으로 안 실림).
- * 산식은 세모 `recalculate_supplier_trust_scores_with_percentiles`(매일 03:00 KST 일괄) — 여섯 요소의 합이다:
- * 인증 0~20 · 총 참여 0~10 · 계약 건수 0~20 · 총 금액 0~20 · 총 수수료 0~20 · 최근 참여 0~10
- * (`supplier-trust-score.dto.ts`). 산식이 바뀌면 이 글도 같이 바꾼다.
- *
- * 손님 화면에는 요소별 배점(특히 «수수료»)을 싣지 않는다 — 보일지는 대표 결정 대기(PR 본문 «여쭐 것»).
+ * «신뢰 상위 N%» 가 무엇인지. 세모가 매일 새벽 거래 기록(인증 · 계약 실적 · 견적 참여 등)으로 공급사 순위를
+ * 매긴다(`recalculate_trust_percentiles`). 요소별 배점(특히 «수수료»)은 싣지 않는다.
  */
 export const TRUST_SCORE_NOTE =
-  '신뢰 점수는 세모가 매일 새벽 다시 매기는 공급사 점수입니다(100점 만점). 인증, 계약 실적, 견적 참여 같은 거래 기록으로 셉니다.'
+  '신뢰 상위 %는 세모가 매일 새벽 인증, 계약 실적, 견적 참여 같은 거래 기록으로 공급사 순위를 매겨, 세모 공급사 가운데 위에서 몇 % 안에 드는지 보인 것입니다. 상위 30% 안에 드는 곳만 적습니다.'
