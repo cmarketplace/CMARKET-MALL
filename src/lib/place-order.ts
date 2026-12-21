@@ -210,8 +210,11 @@ export type QuoteRequest =
       kind: 'CART'
       route: OrderRoute | null
       mode: CombinationMode
-      /** 업체는 서버가 `mode` 로 다시 정한다(줄마다 고르는 업체는 없다). */
-      items: { itemId: string; quantity: number }[]
+      /**
+       * 업체는 서버가 `mode` 로 다시 정한다. 발주기관이 직접 고른 줄은 `offerId` 를 실어 그 업체로 고정한다
+       * (공급기업이 보내면 서버가 버린다 — 최저가).
+       */
+      items: { itemId: string; quantity: number; offerId?: string | null }[]
     }
   | { kind: 'SUBSCRIPTION'; planKey: string; people: number; frequencyIndex: number }
 

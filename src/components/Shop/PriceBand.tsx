@@ -94,13 +94,15 @@ export default function PriceBand({
         {priced.map(({ offer, price }) => {
           const isBest = offer.offerId === bestOfferId
           const isSelected = offer.offerId === selectedOfferId && !isBest
-          const size = isBest ? 'h-[22px] w-[22px] top-[27px]' : 'h-[16px] w-[16px] top-[30px]'
+          // 고른 업체도 최저가 점처럼 크게 — 어느 점이 지금 담기는 곳인지 한눈에 보이게
+          const size = isBest || isSelected ? 'h-[22px] w-[22px] top-[27px]' : 'h-[16px] w-[16px] top-[30px]'
           // 값이 같으면 점이 포개진다 — 지금 담기는 업체의 점을 위에 둔다.
           const layer = offer.offerId === active.offer.offerId ? 'z-10' : ''
           const ring = isBest
             ? 'ring-4 ring-blue-tint-2'
             : isSelected
-              ? 'ring-4 ring-highlight-soft bg-highlight'
+              ? // 민트는 «좋은 상태» 표시에만 쓴다 — 고른 점은 남색 진한 링
+                'ring-4 ring-primary/35'
               : ''
           return (
             <button
@@ -108,7 +110,7 @@ export default function PriceBand({
               type="button"
               onClick={onSelect ? () => onSelect(offer.offerId) : undefined}
               title={`${supplierLabel(offer)} ${won(price)}원`}
-              aria-label={`${supplierLabel(offer)} ${won(price)}원${isBest ? ' (자동 선정)' : ''}`}
+              aria-label={`${supplierLabel(offer)} ${won(price)}원${isBest ? ' (최저가)' : ''}${isSelected ? ' (고른 업체)' : ''}`}
               className={`absolute -translate-x-1/2 rounded-full border-2 border-white bg-primary transition-[left] duration-300 ${size} ${layer} ${ring} ${onSelect ? 'cursor-pointer' : 'cursor-default'}`}
               style={{ left: `${bandPosition(price, range)}%` }}
             />
