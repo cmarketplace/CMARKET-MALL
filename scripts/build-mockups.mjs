@@ -1,6 +1,7 @@
 // 사진 없는 상품에 넣는 목업 그림을 만든다(직접 그린 그림 — 남의 사진·그림 없음).
 // 고치면: node scripts/build-mockups.mjs public/images
 //   → mockup/<키>.svg · seonjang-gift.svg(선장품 선물상자) · landing/toner-set-generic.svg(랜딩 토너 바꿔 끼울 그림)
+//     · categories/<id>.svg(랜딩 첫 화면 분류 카드 5장 — src/config/category-showcase.ts 가 부름)
 //
 // FITI-MRO 의 같은 파일(PR #21, 72c1912)을 그대로 가져왔다 — 위 50개는 FITI 몰과 같은 그림이다.
 // 세모네모만 파는 «실험/연구실» 그림 6개(flask·reagent·pipette·syringe·vial·cylinder)와 «생활/주방» 그림 12개를
@@ -124,6 +125,86 @@ fs.writeFileSync(`${OUT}/seonjang-gift.svg`,`<svg xmlns="http://www.w3.org/2000/
 fs.writeFileSync(`${OUT}/landing/toner-set-generic.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="프린터 토너 네 가지 색 그림">
 <defs>${defs}</defs>
 <g transform="translate(-20 0)">${body}</g>
+</svg>
+`)}
+// ── 랜딩 첫 화면 분류 카드 그림 5장(대표 12-22 «분류 그림도 상표 없는 그림으로»).
+// 예전 PNG(상표·제품 글자가 찍힌 사진)와 같은 판 크기·같은 투명 배경이라 카드 안 크기·자리가 그대로다. 글자·상표·남의 그림 없음.
+const AT=(x,y,k,body)=>t(`translate(${x} ${y}) scale(${k}) translate(-240 -215)`,body)
+const AT2=(x,y,k,q,body)=>t(`translate(${x} ${y}) rotate(${q}) scale(${k}) translate(-240 -215)`,body)
+const SH=(o=.26)=>{const i='g'+n++;defs+=`<radialGradient id="${i}"><stop offset="0" stop-color="#1b2a41" stop-opacity="${o}"/><stop offset="1" stop-color="#1b2a41" stop-opacity="0"/></radialGradient>`;return `url(#${i})`}
+const CLIP=(d)=>{const i='g'+n++;defs+=`<clipPath id="${i}"><path d="${d}"/></clipPath>`;return `clip-path="url(#${i})"`}
+// 3/4 상자 — 앞면 (x,y,w,h), 깊이 d 만큼 오른쪽 위로
+const BOX=(x,y,w,h,d,a,b,top,side,deco='')=>p(`M${x} ${y}L${x+d} ${y-d*.6}H${x+w+d}L${x+w} ${y}Z`,top)+p(`M${x+w} ${y}L${x+w+d} ${y-d*.6}V${y+h-d*.6}L${x+w} ${y+h}Z`,side)+r(x,y,w,h,G(a,b))+deco
+const COOKIE=(x,y,q)=>c(x,y,q,G('#f0c27a','#b8782f','d'))+[[-.35,-.2],[.25,-.35],[.1,.25],[-.25,.35],[.4,.15]].map(([u,v])=>c(x+u*q,y+v*q,q*.13,'#5a3418')).join('')
+const CRACKER=(x,y,q,f='#f3cf86')=>r(x-q,y-q,q*2,q*2,G(f,'#d9a752','d'),q*.25)+[-.5,0,.5].map(u=>[-.5,0,.5].map(v=>c(x+u*q,y+v*q,q*.07,'#b07a35')).join('')).join('')
+const PIE=(x,y,w)=>e(x,y+w*.16,w*.5,w*.2,'#2e180b')+r(x-w*.5,y-w*.04,w,w*.2,G('#4a2814','#2e180b','h','#6b3a1f'))+r(x-w*.5,y+w*.02,w,w*.05,'#f3e6d2')+e(x,y-w*.04,w*.5,w*.22,G('#7a4424','#3a1f10','d'))+e(x-w*.14,y-w*.1,w*.18,w*.06,'#fff','opacity=".18"')
+const CAN=(x,b,w,h,a,d,wave)=>r(x-w/2,b-h,w,h,G(d,d,'h',a),w*.1)+p(`M${x-w/2} ${b-h*.62}C${x-w/6} ${b-h*.74} ${x+w/6} ${b-h*.44} ${x+w/2} ${b-h*.56}V${b-h*.46}C${x+w/6} ${b-h*.34} ${x-w/6} ${b-h*.64} ${x-w/2} ${b-h*.52}Z`,wave)+r(x-w/2,b-h,w,h*.09,G('#8d97a5','#8d97a5','h','#f4f6f9'),w*.08)+r(x-w/2,b-h*.07,w,h*.07,G('#8d97a5','#8d97a5','h','#f4f6f9'),w*.06)+e(x,b-h,w/2,w*.11,G('#eef2f6','#98a3b1'))+e(x+w*.08,b-h,w*.16,w*.05,'#7d8794')+lite(x-w*.32,b-h*.86,w*.1,h*.74,.35,w*.05)
+const CRIMP=(x,y,w,h,col)=>r(x,y,w,h,col,4)+Array.from({length:Math.floor(w/14)},(_,i)=>r(x+7+i*14,y+3,3,h-6,'#000',0,'opacity=".12"')).join('')
+const BAG=(x,y,w,h,a,b,win,chip='#f3c25a')=>CRIMP(x+4,y,w-8,26,b)+p(`M${x} ${y+22}H${x+w}Q${x+w+10} ${y+h/2} ${x+w} ${y+h-22}H${x}Q${x-10} ${y+h/2} ${x} ${y+22}Z`,G(b,b,'h',a))+CRIMP(x+4,y+h-26,w-8,26,b)+e(x+w/2,y+h*.56,w*.32,h*.2,win)+[[-.16,-.04,0],[.1,-.08,40],[0,.08,-30],[.18,.06,20],[-.12,.1,60]].map(([u,v,q])=>e(x+w/2+u*w,y+h*.56+v*h,w*.1,w*.065,chip,`transform="rotate(${q} ${x+w/2+u*w} ${y+h*.56+v*h})"`)).join('')+r(x+w*.18,y+h*.18,w*.64,h*.12,'#fff',h*.06,'opacity=".9"')+lite(x+w*.08,y+40,w*.07,h-80,.25,w*.03)
+const CANDY=(x,y,a,b,q=0)=>t(`rotate(${q} ${x} ${y})`,p(`M${x-26} ${y}L${x-58} ${y-22}V${y+22}Z`,b)+p(`M${x+26} ${y}L${x+58} ${y-22}V${y+22}Z`,b)+e(x,y,34,24,G(a,b,'d'))+e(x-8,y-8,12,5,'#fff','opacity=".45"'))
+const WAFER=(x,y,L,q=0)=>t(`rotate(${q} ${x} ${y})`,r(x-L/2,y-13,L,26,G('#e9b86a','#a8692a'),13)+[...Array(Math.floor(L/26))].map((_,i)=>s(`M${x-L/2+16+i*26} ${y-12}L${x-L/2+6+i*26} ${y+12}`,'#7a4a1e',3,'opacity=".6"')).join('')+e(x+L/2-4,y,8,12,'#5a3418'))
+const CAT_SNACK=()=>e(687,1062,600,58,SH(.22))
+ // 뒤 줄: 초록 과자 상자 · 보라 봉지 · 연두 봉지
+ +BOX(120,210,430,250,60,'#3fae6e','#1f7a45','#7fcf8a','#16603a',r(150,250,370,70,'#fff',35,'opacity=".92"')+[0,1,2].map(i=>c(210+i*130,395,52,G('#f3e2b0','#d9b46a','d'))+r(160+i*130,380,100,22,'#fff7e6',8)).join(''))
+ +BAG(560,70,270,420,'#b56ad8','#6a2a9c','#fff7fb','#f3b03a')
+ +t('rotate(6 1040 300)',BAG(900,100,280,410,'#9fdc7a','#4e9a32','#ffffff','#e8c46a'))
+ // 가운데 줄
+ +BOX(80,430,400,200,46,'#ffffff','#dfe7f0','#f1f5f9','#b7c2cf',r(80,470,400,46,'#2f6fd0')+CRACKER(190,575,44)+CRACKER(300,585,44)+CRACKER(410,575,40))
+ +BOX(150,600,430,200,46,'#e03a3a','#a81f24','#f07a72','#7a1814',r(180,630,240,50,'#ffd23a',25)+[0,1,2].map(i=>c(240+i*110,730,40,G('#7a4424','#3a1f10','d'))).join('')+c(500,700,30,'#ff8a80'))
+ +BOX(600,380,250,330,40,'#f6e0a8','#e0b867','#fff1c9','#b98a3a',p('M640 470Q725 420 810 470Q725 520 640 470Z','#c98a2e')+COOKIE(670,600,46)+COOKIE(780,620,40))
+ +BOX(880,330,200,380,36,'#2f4f9c','#1b2f66','#5a7cc9','#12204a',r(900,370,160,34,'#ffd23a',17)+WAFER(980,520,150,-8)+WAFER(980,580,150,-8)+WAFER(980,640,150,-8))
+ +BOX(1040,500,260,220,40,'#ff9ec2','#e0558a','#ffc6dc','#a8325f',c(1130,610,56,'#ffffff')+c(1130,610,40,'#ff6f9a')+c(1240,590,34,'#ffd23a'))
+ // 앞 줄: 캔 둘 · 초코파이 · 과자 · 노란 상자 · 초록 상자 · 보라 봉지 · 사탕
+ +CAN(150,1070,130,300,'#7cc8f5','#1d6fb8','#ffffff')+CAN(275,1080,130,300,'#ff6b5e','#b8171c','#ffffff')
+ +PIE(420,900,150)+PIE(500,960,150)
+ +BOX(620,680,250,260,36,'#ffd65c','#e6a91c','#ffe79a','#b98316',[0,1].map(i=>CRACKER(690+i*110,800,42,'#f8dc9a')).join('')+r(650,880,190,30,'#fff',15,'opacity=".9"'))
+ +BOX(900,760,230,180,34,'#6cc08a','#2c8f56','#a5e0b4','#1f6b40',e(1015,850,70,48,'#fff')+e(1015,850,52,34,'#f3a35a'))
+ +t('rotate(4 1230 800)',BAG(1130,640,200,300,'#c79be6','#7a3fb0','#ffffff','#f39a3c'))
+ +[[600,1010,48],[700,1040,40],[560,1060,36]].map(([x,y,q])=>COOKIE(x,y,q)).join('')
+ +WAFER(380,1040,170,-14)+WAFER(430,1080,170,-10)
+ +CANDY(860,1040,'#ff7a9a','#d63b66',-10)+CANDY(990,1050,'#a06ad8','#6a2a9c',8)+CANDY(1110,1030,'#ff9a52','#d9611f',-6)
+// 잉크병 — 가운데 x, 바닥 b
+const INK=(x,b,a,d)=>p(`M${x-50} ${b-176}Q${x-50} ${b-206} ${x-22} ${b-214}H${x+22}Q${x+50} ${b-206} ${x+50} ${b-176}V${b-14}Q${x+50} ${b} ${x+36} ${b}H${x-36}Q${x-50} ${b} ${x-50} ${b-14}Z`,G(d,d,'h',a))+lite(x-34,b-190,10,168,.35,5)+r(x-22,b-236,44,26,G('#c3cbd5','#c3cbd5','h','#ffffff'),4)+p(`M${x-24} ${b-234}L${x-7} ${b-300}H${x+7}L${x+24} ${b-234}Z`,G('#d5dbe3','#d5dbe3','h','#ffffff'))+r(x-4,b-314,8,16,'#e9edf2',3)
+const PRINTER=()=>p('M430 262L470 60H830L800 262Z',G('#3a424e','#1e232b'))+p('M466 262L500 88H804L780 262Z',G('#ffffff','#e6ebf1'))
+ +p('M170 330L270 250H1060L1000 330Z',G('#5f6b80','#353c47'))+r(170,330,830,250,G('#323943','#14181d'),20)+p('M1000 330L1060 250V500L1000 580Z','#0e1115')+lite(190,340,790,4,.12,2)
+ +c(226,372,9,'#59616d')+c(258,372,9,'#59616d')+c(290,372,6,'#3fae6e')+r(840,362,120,12,'#2a3038',6)
+ +r(290,420,620,22,'#07090b',8)+p('M290 442H910L970 566H230Z',G('#eef2f6','#c9d1da'))
+ +p('M322 450H878L922 552H278Z',G('#a8dcf7','#4f9fe0'))+p('M278 552L360 494L420 516L500 466L600 520L690 478L790 528L860 500L922 552Z',G('#3f8f5c','#2a6b42'))+p('M480 478L500 466L520 478L506 482Z','#fff')+p('M670 488L690 478L708 488Z','#fff')+p('M300 552H900L922 552H278Z','#2a6b42')
+ +s('M322 450H878','#ffffff',3,'opacity=".7"')
+const CAT_OFFICE=()=>e(800,995,700,40,SH(.22))+t('translate(10 -50) scale(1.02)',PRINTER())+t('translate(975 330) scale(.98)',TONER())+t('translate(-10 0) scale(1.25)',INK(190,800,'#59616d','#11151a')+INK(320,800,'#7fd6f7','#1491c8')+INK(450,800,'#ffe27a','#e0a400')+INK(580,800,'#ff8ac0','#c4206a'))
+// 시약병 — 가운데 x, 바닥 b, 몸통 폭 w·높이 h, 목 폭 nw, 뚜껑 색, 유리(밝은 a·어두운 d), 라벨 띠 색
+const GHS=(x,y,q)=>t(`rotate(45 ${x} ${y})`,r(x-q/2,y-q/2,q,q,'#fff',2,`stroke="#d62b2b" stroke-width="${q*.1}"`))+r(x-q*.06,y-q*.3,q*.12,q*.38,'#1e232b',q*.04)+c(x,y+q*.24,q*.07,'#1e232b')
+const BOTTLE=(x,b,w,h,nw,cap,a,d,band,o={})=>{const top=b-h,sh=w*.3,ch=o.capH??nw*.55,nt=top-sh*.55;const cd=o.capDark??'#11151a'
+ return p(`M${x-w/2} ${b-20}V${top+sh}Q${x-w/2} ${top} ${x-nw/2} ${top-sh*.25}V${nt}H${x+nw/2}V${top-sh*.25}Q${x+w/2} ${top} ${x+w/2} ${top+sh}V${b-20}Q${x+w/2} ${b} ${x+w/2-20} ${b}H${x-w/2+20}Q${x-w/2} ${b} ${x-w/2} ${b-20}Z`,G(d,d,'h',a),o.st??'')
+ +r(x-nw/2-6,nt-ch,nw+12,ch,G(cd,cd,'h',cap),6)+[...Array(Math.max(3,Math.floor(nw/12)))].map((_,i,A2)=>r(x-nw/2+(i+.5)*(nw/A2.length)-1.5,nt-ch+4,3,ch-8,'#000',0,'opacity=".18"')).join('')
+ +(o.noLabel?'':r(x-w/2+12,b-h*.78,w-24,h*(o.lh??.56),'#fbfbf8',4)+r(x-w/2+12,b-h*.78,w-24,h*.09,band,4)+[0,1,2].map(i=>r(x-w/2+28,b-h*.62+i*h*.07,(w-56)*(i===0?.8:.55),h*.028,'#9aa5b3',2)).join('')+GHS(x+w*.22,b-h*.38,w*.16)+(o.ghs2?GHS(x+w*.22,b-h*.24,w*.16):''))
+ +lite(x-w/2+10,top+sh*.6,w*.07,h*.7,.28,w*.03)}
+const AMBER=['#a5521c','#3a1604']
+const JUG=(x,b,w,h)=>{const top=b-h;return s(`M${x+w*.12} ${top+h*.06}Q${x+w*.5} ${top} ${x+w*.48} ${top+h*.32}`,G('#ffffff','#cfd7e1'),w*.11)+p(`M${x-w/2} ${b-24}V${top+h*.3}Q${x-w/2} ${top+h*.12} ${x-w*.2} ${top+h*.06}H${x+w*.2}Q${x+w/2} ${top+h*.12} ${x+w/2} ${top+h*.3}V${b-24}Q${x+w/2} ${b} ${x+w/2-24} ${b}H${x-w/2+24}Q${x-w/2} ${b} ${x-w/2} ${b-24}Z`,G('#dfe5ec','#dfe5ec','h','#ffffff'),'stroke="#c3cfde" stroke-width="3"')+p(`M${x+w*.14} ${top+h*.14}Q${x+w*.38} ${top+h*.12} ${x+w*.36} ${top+h*.3}H${x+w*.2}Q${x+w*.22} ${top+h*.2} ${x+w*.14} ${top+h*.2}Z`,'#e6f3ec','opacity=".9"')+r(x-w*.2,top-h*.05,w*.32,h*.1,G('#cfd7e1','#cfd7e1','h','#ffffff'),5)+r(x-w*.24,top-h*.1,w*.4,h*.07,G('#9aa5b3','#9aa5b3','h','#eef2f6'),6)
+ +r(x-w/2+16,b-h*.6,w-32,h*.44,'#fbfbf8',4)+r(x-w/2+16,b-h*.6,w-32,h*.07,'#2f6fd0',4)+[0,1,2].map(i=>r(x-w/2+34,b-h*.48+i*h*.055,(w-68)*(i===0?.75:.5),h*.022,'#9aa5b3',2)).join('')+GHS(x+w*.24,b-h*.3,w*.13)+GHS(x+w*.08,b-h*.3,w*.13)}
+const CAT_REAGENT=()=>e(687,1080,600,52,SH(.22))+t('translate(687 1080) scale(1.12) translate(-687 -1080)',''
+ +BOTTLE(330,760,290,420,120,'#3a424e',...AMBER,'#d62b2b',{ghs2:true})+JUG(690,720,350,480)+BOTTLE(1050,740,280,440,118,'#3a424e',...AMBER,'#c9302c',{ghs2:true})
+ +BOTTLE(215,1070,220,280,150,'#4a8df0','#ffffff','#d5dce5','#2f6fd0',{capDark:'#1c56b4',capH:62,st:'stroke="#c3cfde" stroke-width="3"'})
+ +BOTTLE(460,1090,190,270,88,'#ef4a3d',...AMBER,'#3fae6e',{capDark:'#a81f24',capH:60})
+ +BOTTLE(690,1080,220,330,96,'#3a424e',...AMBER,'#2f6fd0',{ghs2:true})
+ +BOTTLE(930,1070,240,240,170,'#3a424e','#ffffff','#d5dce5','#3fae6e',{capH:58,st:'stroke="#c3cfde" stroke-width="3"'})
+ +BOTTLE(1160,1070,190,240,86,'#ef4a3d',...AMBER,'#f59a3c',{capDark:'#a81f24',capH:56}))
+const CAT_POST=()=>e(687,1050,620,60,SH(.2))+AT(300,360,1.75,A.sticky())+AT(720,400,2.35,A.notebook())+AT(1160,380,1.9,A.penholder())+AT(250,700,1.25,A.tape())+AT(1000,700,1.6,A.stapler())+AT2(330,930,1.65,-58,A.scissors())+AT2(830,985,1.5,64,A.pen())+AT(1200,940,1.2,A.clip())
+// 안전용품 — 조끼·안전모·라바콘·귀덮개·장갑·보안경·방진 마스크
+const VEST=()=>{const out='M236 76Q244 52 276 52H330L430 300L530 52H584Q616 52 624 76Q640 250 700 330L690 650H170L160 330Q220 250 236 76Z';return p(out,G('#ff7a1a','#e8500c','h','#ff9a45'))+`<g ${CLIP(out)}>${r(140,420,600,50,G('#dfe4ea','#aeb7c3','v','#f4f6f9'))+r(140,540,600,50,G('#dfe4ea','#aeb7c3','v','#f4f6f9'))+r(258,40,50,380,G('#dfe4ea','#aeb7c3','h','#f4f6f9'))+r(552,40,50,380,G('#dfe4ea','#aeb7c3','h','#f4f6f9'))}</g>`+s('M330 56L430 300L530 56','#1e232b',14)+s('M624 76Q640 250 700 330','#1e232b',12)+s('M236 76Q220 250 160 330','#1e232b',12)+s('M430 300V650','#1e232b',7)+s('M170 650H690','#1e232b',10)+s('M236 76Q244 52 276 52H330M530 52H584Q616 52 624 76','#1e232b',10)}
+const CONE=()=>{const L=y=>1290-100*(y-80)/640,R2=y=>1360+100*(y-80)/640;const band=(y1,y2)=>p(`M${L(y1)} ${y1}H${R2(y1)}L${R2(y2)} ${y2}H${L(y2)}Z`,G('#dfe4ea','#ffffff','h','#ffffff'));return p('M1150 712H1500L1484 776H1166Z',G('#c4410c','#8a2a06'))+p('M1290 80Q1325 58 1360 80L1460 720H1190Z',G('#e2470b','#e2470b','h','#ff9a50'))+band(250,330)+band(470,550)+lite(1300,100,12,600,.25,6)}
+const HELMET=()=>e(780,656,290,54,G('#cfd7e1','#9aa5b3'))+p('M548 640Q548 352 780 336Q1012 352 1012 640Z',G('#ffffff','#cfd7e1','h','#ffffff'))+p('M740 340Q780 330 820 340L834 640H726Z',G('#eef2f6','#cfd7e1','h','#ffffff'))+s('M728 344L716 640M832 344L844 640','#b7c2cf',4)+p('M520 640Q780 700 1040 640L1060 672Q780 746 500 672Z',G('#eef2f6','#b7c2cf'))+e(660,440,40,90,'#fff','opacity=".55" transform="rotate(25 660 440)"')
+const MUFF=()=>s('M1110 480Q1110 250 1220 250Q1330 250 1330 480','#2a3038',28)+s('M1110 480Q1110 262 1220 262Q1330 262 1330 480','#59616d',6,'opacity=".6"')+r(1060,430,108,200,G('#ffd23a','#e0a400','h','#ffe58a'),48)+r(1150,452,28,156,'#1e232b',12)+r(1272,430,108,200,G('#e0a400','#ffd23a','h','#ffe58a'),48)+r(1262,452,28,156,'#1e232b',12)
+const GLOVE=(k)=>{const coat=G('#3a424e','#14181d','h','#59616d');return t(k,r(-74,-200,34,140,coat,17)+r(-36,-232,36,170,coat,18)+r(4,-222,36,160,coat,18)+r(44,-190,32,128,coat,16)+t('rotate(-38 -74 -20)',r(-106,-120,36,126,coat,18))+r(-80,-90,158,150,coat,34)+r(-76,40,150,96,G('#aeb5be','#7d8794','h','#c9ced5'),14)+[...Array(9)].map((_,i)=>r(-66+i*16,48,3,80,'#5f6b80',0,'opacity=".35"')).join('')+r(-76,124,150,14,'#2e8b57',6))}
+const GOGGLE=()=>s('M650 812L560 846','#2a3038',16)+s('M1030 812L1120 850','#2a3038',16)+p('M640 822Q640 784 700 784H980Q1040 784 1040 822V880Q1040 932 980 932H880Q856 900 840 900Q824 900 800 932H700Q640 932 640 880Z','#dff0fb','opacity=".72" stroke="#8fa2b8" stroke-width="5"')+p('M636 806Q636 772 690 772H990Q1044 772 1044 806V818H636Z','#2a3038')+s('M690 840L740 800M720 870L790 812M900 840L950 800','#ffffff',6,'opacity=".8"')
+const RESP=()=>s('M1170 730Q1110 760 1140 840','#f5c518',10)+s('M1390 730Q1450 760 1420 840','#f5c518',10)+p('M1180 690Q1280 600 1380 690Q1430 820 1280 966Q1130 820 1180 690Z',G('#ffffff','#dde3ea','h','#ffffff'),'stroke="#cfd7e1" stroke-width="3"')+s('M1280 640Q1300 800 1280 966','#cfd7e1',4)+s('M1196 700Q1280 660 1364 700','#aeb7c3',6)+s('M1150 760L1180 740M1410 760L1380 740','#f5c518',10)
+const CAT_SUPPLIES=()=>e(780,980,720,44,SH(.2))+VEST()+CONE()+HELMET()+MUFF()+GLOVE('translate(250 830) rotate(-62)')+GLOVE('translate(350 880) rotate(-48)')+GOGGLE()+RESP()
+const CATS={post:[1374,1145,'문구·사무용품 그림',CAT_POST],office:[1536,1024,'프린터·잉크·토너 그림',CAT_OFFICE],snack:[1374,1145,'과자·음료 그림',CAT_SNACK],reagent:[1374,1145,'시약병 그림',CAT_REAGENT],supplies:[1536,1024,'안전용품 그림',CAT_SUPPLIES]}
+fs.mkdirSync(`${OUT}/categories`,{recursive:true})
+for(const [k,[w,h,label,f]] of Object.entries(CATS)){defs='';n=0;const body=f()
+fs.writeFileSync(`${OUT}/categories/${k}.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${label}">
+<defs>${defs}</defs>
+${body}
 </svg>
 `)}
 console.log(Object.keys(A).length)
