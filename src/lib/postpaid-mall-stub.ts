@@ -4,6 +4,7 @@ import path from 'node:path'
 import { calculateCartAmounts, type ShippingParts } from '@/lib/cart-amounts'
 import {
   allowedPaymentMethods,
+  institutionOrderTerms,
   CANCELABLE_STATUSES,
   type CustomerType,
   type DealType,
@@ -228,6 +229,11 @@ export function stubPlaceOrder(input: {
   assertPayer(input.memberId, input.payerMemberId)
   const customerType = stubCustomerType(input.memberId)
   const dealType: DealType = customerType === 'COMPANY' ? 'CMARKET_AGENCY' : 'SUPPLIER_DIRECT'
+  // 발주기관은 공급사와 직접 계약·후불만(대표 2026-12-16) — 몰 주문 API 와 같은 판정. 세모도 뒤따라 같은 판정을 한다.
+  if (customerType === 'INSTITUTION') {
+    const terms = institutionOrderTerms(input.route, input.paymentMethod)
+    if (typeof terms === 'string') throw new PostpaidMallError(400, terms)
+  }
   if (customerType === 'COMPANY' && input.route !== 'SAFE') {
     throw new PostpaidMallError(
       400,

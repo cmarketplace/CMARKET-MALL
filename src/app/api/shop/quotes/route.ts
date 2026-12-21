@@ -11,7 +11,7 @@ import {
 import { createQuote, listQuotes } from '@/lib/quotes'
 import type { QuoteLine } from '@/lib/quote-types'
 import { getShopMember } from '@/lib/shop-member'
-import type { OrderRoute } from '@/lib/order-types'
+import { orderRouteFor } from '@/lib/order-types'
 
 /**
  * 견적서 발급 — «견적서 먼저, 주문은 결재 후».
@@ -24,13 +24,15 @@ import type { OrderRoute } from '@/lib/order-types'
  * 공급기업(SUPPLIER·EMPLOYEE — 세션 역할로 정한 `customerType`)의 견적은 주문과 같은 규칙으로 만든다:
  * 안전결제 고정, 업체 조합은 무조건 최저가(손으로 고른 업체·«업체 최소화» 무시). 그래야 그 견적번호로
  * 낸 주문이 세모가 실제로 세울 주문(최저가·씨마켓 구매대행)과 같다. 공급사명을 가릴지는 보기 등급(tier)이다.
+ *
+ * 견적서의 경로도 손님이 아니라 고객 유형이 정한다(`orderRouteFor`, 대표 2026-12-16) — 발주기관은 공급사 직접 구매,
+ * 기업은 안전결제. 주문과 같은 값이라 견적서의 계약 상대·계산서가 그 번호로 낸 주문과 어긋나지 않는다.
  */
 
 const MAX_LINES = 200
 
 interface CartQuoteBody {
   kind?: 'CART'
-  route?: unknown
   mode?: unknown
   items?: unknown
 }
@@ -40,10 +42,6 @@ interface SubscriptionQuoteBody {
   planKey?: unknown
   people?: unknown
   frequencyIndex?: unknown
-}
-
-function parseRoute(raw: unknown): OrderRoute | null {
-  return raw === 'SAFE' || raw === 'DIRECT' ? raw : null
 }
 
 function parseMode(raw: unknown): CombinationMode {
@@ -80,7 +78,9 @@ export async function POST(request: Request) {
       const quote = await createQuote({
         memberId: member.memberKey,
         kind: 'SUBSCRIPTION',
-        route: 'SAFE',
+        // 발주기관 구독은 주기마다 공급사와 직접 거래한다(12-16) — 어느 공급사인지는 그 주기 주문이 정하므로
+        // 계약 상대를 적지 않는다(null). 기업은 종전대로 안전결제(씨마켓 1곳)다.
+        route: orderRouteFor(member.customerType) === 'SAFE' ? 'SAFE' : null,
         lines: [],
         shipping: 0,
         subscription: {
@@ -153,7 +153,8 @@ export async function POST(request: Request) {
     const quote = await createQuote({
       memberId: member.memberKey,
       kind: 'CART',
-      route: isCompany ? 'SAFE' : parseRoute(body.route),
+      // 화면이 보낸 경로(옛 탭의 SAFE 등)는 읽지 않는다 — 주문 API 가 받는 경로와 같아야 한다.
+      route: orderRouteFor(member.customerType),
       lines,
       shipping: result.shipping,
       shippingTaxFree: result.shippingTaxFree,

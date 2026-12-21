@@ -36,9 +36,9 @@ const formatDate = (iso: string) =>
 /**
  * 장바구니 요약 — 금액 · 업체/배송/계산서 수 · 견적서 · 결제 화면으로.
  *
- * 주문은 여기서 내지 않는다. «어떻게 살 것인가»(안전결제 / 직접 구매)를 고르는 화면이
+ * 주문은 여기서 내지 않는다. 계약 상대와 결제를 보여 주고 주문을 확정하는 화면이
  * 따로 있고(`/shop/checkout`), 배송지도 거기서 적는다. 여기가 하는 일은 «얼마인가» 와
- * «견적서 먼저 받을 것인가» 둘이다.
+ * «견적서 먼저 받을 것인가» 둘이다. 발주기관은 업체와 직접 계약하므로(대표 2026-12-16) 계산서가 업체 수만큼이다.
  *
  * 금액은 `cart-amounts.ts` 만 쓴다(배송비 포함 총액 = 청구 예정액).
  */
@@ -114,7 +114,7 @@ export default function CartSummary({
             {[
               ['업체', `${n}곳`],
               ['배송', `${shipments}건`],
-              ['계산서', n > 1 && !safeOnly ? `${n}장 · 안전결제 1장` : '1장'],
+              ['계산서', n > 1 && !safeOnly ? `${n}장` : '1장'],
             ].map(([label, value]) => (
               <div key={label}>
                 <p className="text-muted text-sm">{label}</p>
@@ -235,7 +235,7 @@ export default function CartSummary({
               : 'bg-bg text-muted pointer-events-none'
           }`}
         >
-          {hasSelection ? '주문 방법 선택으로' : '주문할 상품을 선택하세요'}
+          {hasSelection ? (safeOnly ? '주문 방법 선택으로' : '주문서 작성하기') : '주문할 상품을 선택하세요'}
         </Link>
       </div>
     </aside>

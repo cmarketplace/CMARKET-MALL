@@ -73,7 +73,8 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
           const facts = [
             ...offerFactTexts(offer, product),
             trustScoreText(offer),
-            institution ? (offer.directPurchase ? '안전결제 · 직접 구매' : '안전결제만') : null,
+            // 발주기관은 업체와 직접 계약만 한다(대표 2026-12-16) — 직접 구매를 받지 않는 업체만 적는다.
+            institution && !offer.directPurchase ? '직접 계약 불가' : null,
           ].filter((fact): fact is string => fact !== null)
 
           const body = (
