@@ -7,6 +7,7 @@ import { FileText } from 'lucide-react'
 import { amountRows } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
 import { directOrderAmounts } from '@/lib/direct-contracts'
+import { acceptsDirectContract } from '@/lib/direct-offers'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -65,11 +66,14 @@ export default function CartSummary({
   // 배송비는 부가세 포함으로 보인다 — 면세 몫은 부가세 없음(`amountRows`, 대표 2026-12-19)
   const rows = amountRows(amounts, { shippingTaxFree: result.shippingTaxFree })
   const hasSelection = result.lines.length > 0
-  const n = result.supplierCount
+  // 발주기관 — 직접 계약을 받지 않는 업체로 잡힌 묶음(파는 곳이 모두 그런 상품)은 계약이 서지 않아 업체·배송·계산서 수와
+  // 업체별 소계에서 뺀다(대표 2026-12-22 «살 수 없는 값은 보이지 않는다»). 기업은 그대로.
+  const groups = safeOnly ? result.groups : result.groups.filter(group => acceptsDirectContract(group.offer))
+  const n = safeOnly ? result.supplierCount : new Set(groups.map(group => group.supplierKey)).size
   // 배송은 묶음(업체 + 배송조건)마다 한 건 — 한 업체가 조건 둘을 쓰면 «업체 1곳 · 배송 2건»
-  const shipments = result.shipmentCount
+  const shipments = safeOnly ? result.shipmentCount : groups.length
   const groupsPerSupplier = new Map<string, number>()
-  for (const group of result.groups) groupsPerSupplier.set(group.supplierKey, (groupsPerSupplier.get(group.supplierKey) ?? 0) + 1)
+  for (const group of groups) groupsPerSupplier.set(group.supplierKey, (groupsPerSupplier.get(group.supplierKey) ?? 0) + 1)
   const seenPerSupplier = new Map<string, number>()
   const groupLabel = (group: (typeof result.groups)[number]) => {
     if ((groupsPerSupplier.get(group.supplierKey) ?? 1) < 2) return group.label
@@ -132,9 +136,9 @@ export default function CartSummary({
         )}
 
         {/* 업체별 소계 */}
-        {result.groups.length > 0 && !anonymous && (
+        {groups.length > 0 && !anonymous && (
           <ul className="space-y-1.5">
-            {result.groups.map(group => (
+            {groups.map(group => (
               <li key={group.key} className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-text inline-flex min-w-0 items-center gap-1.5">
                   <span aria-hidden="true" className="bg-primary h-1.5 w-1.5 shrink-0 rounded-full" />

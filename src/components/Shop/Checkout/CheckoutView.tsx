@@ -189,8 +189,11 @@ export default function CheckoutView({
       )
   // 발주기관이 내는 돈은 업체별 계산서의 합이다 — 총 결제 금액·금액 줄도 업체별 계약 금액의 합으로 보인다(대표 2026-12-21).
   // 업체마다 부가세를 따로 사사오입하므로 한 번에 셈한 값과 몇 원 다를 수 있다. 기업은 씨마켓 한 곳이라 한 번에 셈한 값이다.
-  const amounts = isCompany ? wholeOrderAmounts : sumContractAmounts(contracts)
+  // 직접 계약할 수 없는 업체(막힌 품목의 업체)는 계약이 서지 않으므로 합에서 빼고 그 줄에는 값을 보이지 않는다(대표 2026-12-22).
   const blockedSuppliers = new Set(directBlockers.map(line => supplierKey(line.offer)))
+  const amounts = isCompany
+    ? wholeOrderAmounts
+    : sumContractAmounts(contracts.filter(contract => !blockedSuppliers.has(contract.supplierKey)))
 
   // 고를 수 있는 결제수단은 고객 유형 × 경로가 정한다. 경로를 바꿔 지금 고른 수단이 사라지면 첫 번째로.
   const methods = allowedPaymentMethods(customerType, effectiveRoute)
@@ -486,17 +489,22 @@ export default function CheckoutView({
                       <div className="min-w-0">
                         <p className="text-text font-medium break-keep wrap-anywhere">{contract.label}</p>
                         <p className="text-muted mt-0.5 text-xs leading-5 break-keep">
-                          {contract.lineCount}품목 · 배송비{' '}
-                          {contract.shippingPayable > 0 ? `${won(contract.shippingPayable)}원` : '무료'}
-                          {contract.shipmentCount > 1 && ` (${contract.shipmentCount}건)`} ·{' '}
+                          {contract.lineCount}품목 ·{' '}
                           {blockedSuppliers.has(contract.supplierKey) ? (
                             <span className="font-semibold text-[#B3261E]">직접 계약 불가</span>
                           ) : (
-                            '계산서 1장'
+                            <>
+                              배송비 {contract.shippingPayable > 0 ? `${won(contract.shippingPayable)}원` : '무료'}
+                              {contract.shipmentCount > 1 && ` (${contract.shipmentCount}건)`} · 계산서 1장
+                            </>
                           )}
                         </p>
                       </div>
-                      <strong className="text-text font-semibold tabular-nums">{won(contract.amounts.total)}원</strong>
+                      {blockedSuppliers.has(contract.supplierKey) ? (
+                        <span className="text-muted-strong text-sm font-semibold">계약 불가</span>
+                      ) : (
+                        <strong className="text-text font-semibold tabular-nums">{won(contract.amounts.total)}원</strong>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -765,11 +773,14 @@ export default function CheckoutView({
                     <p className="text-text truncate font-medium">{line.product.name}</p>
                     <p className="text-muted mt-0.5 break-words break-keep">
                       {!isCompany && line.offer.supplierName ? `${line.offer.supplierName} · ` : ''}
-                      {won(customerUnitOf(line))}원 × {line.quantity} · {customerPriceNote(taxFreeOf(line))}
+                      {/* 발주기관이 직접 계약할 수 없는 줄은 값을 보이지 않는다(대표 2026-12-22) */}
+                      {directBlockers.includes(line)
+                        ? `${line.quantity}개 · 직접 계약 업체 없음`
+                        : `${won(customerUnitOf(line))}원 × ${line.quantity} · ${customerPriceNote(taxFreeOf(line))}`}
                     </p>
                   </div>
                   <strong className="text-text self-end font-semibold tabular-nums">
-                    {won(customerUnitOf(line) * line.quantity)}원
+                    {directBlockers.includes(line) ? '—' : `${won(customerUnitOf(line) * line.quantity)}원`}
                   </strong>
                 </li>
               ))}

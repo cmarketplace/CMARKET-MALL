@@ -1,5 +1,6 @@
 import { calculateCartAmounts, type AmountLine, type CartAmounts } from '@/lib/cart-amounts'
 import type { CombinationResult } from '@/lib/cart-combination'
+import { acceptsDirectContract } from '@/lib/direct-offers'
 import { supplierKey, supplierLabel } from '@/lib/offer-pricing'
 import { shippingPartsOf } from '@/lib/shipping-policy'
 
@@ -94,10 +95,13 @@ export function sumContractAmounts(contracts: readonly DirectContract[]): CartAm
   )
 }
 
-/** 장바구니 조합 결과 → 업체별 계약(카탈로그 단가). 결제 화면은 견적서로 잠근 단가가 있어 줄을 직접 넘긴다. */
+/**
+ * 장바구니 조합 결과 → 업체별 계약(카탈로그 단가). 결제 화면은 견적서로 잠근 단가가 있어 줄을 직접 넘긴다.
+ * 직접 계약을 받지 않는 업체로 잡힌 줄(파는 곳이 모두 그런 상품)은 계약이 서지 않으므로 뺀다 — 발주기관 총액에 살 수 없는 값을 넣지 않는다.
+ */
 export function contractsOfCombination(result: Pick<CombinationResult, 'lines' | 'groups'>): DirectContract[] {
   return directContracts(
-    result.lines.map(line => ({
+    result.lines.filter(line => acceptsDirectContract(line.offer)).map(line => ({
       supplierKey: supplierKey(line.offer),
       label: supplierLabel(line.offer),
       unitPrice: line.unitPrice,

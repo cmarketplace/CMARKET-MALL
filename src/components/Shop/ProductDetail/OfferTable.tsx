@@ -109,10 +109,11 @@ export default function OfferTable({
           // 지금 담기는 업체 — 고른 곳, 없으면 최소 주문 수량을 채우는 곳 중 가장 싼 곳(`bestOffer`).
           const isActive = offer.offerId === activeId
           const isSelected = offer.offerId === selectedOfferId
-          // 지금 수량을 받지 않는 업체는 고를 수 없다(최소 주문 수량)
-          const selectable = Boolean(onSelect) && acceptsQuantity(offer, quantity)
-          // 값이 같은 업체가 여럿이면 모두 최저가다 — 담기는 곳은 그중 세모 순위가 앞선 한 곳뿐이다.
+          // 발주기관에게 직접 계약을 받지 않는 업체는 고를 수 없고 값도 보이지 않는다(대표 2026-12-21·22) — 고르는 동그라미도 없다
           const blocked = institution && !acceptsDirectContract(offer)
+          // 지금 수량을 받지 않는 업체(최소 주문 수량)·직접 계약을 받지 않는 업체는 고를 수 없다
+          const selectable = Boolean(onSelect) && acceptsQuantity(offer, quantity) && !blocked
+          // 값이 같은 업체가 여럿이면 모두 최저가다 — 담기는 곳은 그중 세모 순위가 앞선 한 곳뿐이다.
           const floor = institution ? lowestDirect : lowest
           const isLowest = !blocked && unit === floor
           const name = supplierLabel(offer)
@@ -124,7 +125,7 @@ export default function OfferTable({
 
           const body = (
             <>
-              {onSelect && (
+              {onSelect && !blocked && (
                 <span
                   aria-hidden="true"
                   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
@@ -183,12 +184,12 @@ export default function OfferTable({
                       ))}
                     </p>
                   )}
-                  {onSelect && !selectable && (
+                  {onSelect && !selectable && !blocked && (
                     <p className="text-muted-strong text-xs leading-5">
                       {won(offerMinQuantity(offer))}개부터 받는 업체라 지금 수량으로는 고를 수 없습니다.
                     </p>
                   )}
-                  {offer.tiers.length > 0 && (
+                  {offer.tiers.length > 0 && !blocked && (
                     <p className="text-muted text-xs leading-5">
                       {offer.tiers
                         .map(tier => `${won(tier.minQuantity)}개부터 ${won(customerTierPrice(offer, tier, product))}원`)
@@ -197,23 +198,26 @@ export default function OfferTable({
                   )}
                 </div>
 
-                <div className="shrink-0 text-right tabular-nums">
-                  <p className={`${blocked ? 'text-muted' : 'text-text'} text-lg leading-snug font-semibold`}>
-                    {won(unit)}
-                    <span className="ml-0.5 text-sm">원</span>
-                  </p>
-                  {quantity > 1 && (
-                    <p className="text-muted mt-0.5 text-xs">
-                      {won(quantity)}개 {won(unit * quantity)}원
+                {/* 살 수 없는 값은 보이지 않는다 — 직접 계약을 받지 않는 업체 카드에는 값 칸이 없다(대표 2026-12-22) */}
+                {!blocked && (
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="text-text text-lg leading-snug font-semibold">
+                      {won(unit)}
+                      <span className="ml-0.5 text-sm">원</span>
                     </p>
-                  )}
-                  {!blocked && unit > floor && <p className="text-muted mt-0.5 text-xs">최저보다 +{won(unit - floor)}원</p>}
-                  {offer.trend.length >= 2 && (
-                    <span className="text-primary mt-1.5 flex justify-end">
-                      <Sparkline values={offer.trend} label={`${name} 6개월 단가 추이`} />
-                    </span>
-                  )}
-                </div>
+                    {quantity > 1 && (
+                      <p className="text-muted mt-0.5 text-xs">
+                        {won(quantity)}개 {won(unit * quantity)}원
+                      </p>
+                    )}
+                    {unit > floor && <p className="text-muted mt-0.5 text-xs">최저보다 +{won(unit - floor)}원</p>}
+                    {offer.trend.length >= 2 && (
+                      <span className="text-primary mt-1.5 flex justify-end">
+                        <Sparkline values={offer.trend} label={`${name} 6개월 단가 추이`} />
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </>
           )

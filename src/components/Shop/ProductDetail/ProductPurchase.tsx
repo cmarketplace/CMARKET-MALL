@@ -124,7 +124,8 @@ export default function ProductPurchase({
   const toCart = { label: "장바구니 보기", href: "/shop/cart" };
 
   // 장바구니 줄에 실을 업체 — 발주기관이 고른 것(null = 최저가 자동). 공급기업은 늘 null.
-  const pickedOfferId = canChooseSupplier ? selectedOfferId : null;
+  // 직접 계약을 받는 업체 안에서 고른 것만 싣는다 — 예전 줄에 남은 받지 않는 업체는 싣지 않는다(대표 2026-12-21)
+  const pickedOfferId = canChooseSupplier && pickedOffer ? selectedOfferId : null;
 
   const handleAddToCart = () => {
     // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine). 발주기관은 고른 업체(또는 자동)로 줄의 업체를 맞춘다.
@@ -292,17 +293,22 @@ export default function ProductPurchase({
               </>
             )}
           </div>
-          <div className="ml-auto shrink-0 text-right">
-            <div className="flex items-end justify-end">
-              <strong className="text-3xl font-semibold leading-none text-text sm:text-[38px]">
-                {won(totalPrice)}
-              </strong>
-              <span className="ml-1.5 text-lg font-semibold leading-none text-text">원</span>
+          {/* 발주기관이 살 수 없는 상품이면 값 대신 그 말 — 살 수 없는 값은 보이지 않는다(대표 2026-12-22) */}
+          {blockedForInstitution ? (
+            <p className="ml-auto shrink-0 text-right text-lg font-semibold text-muted-strong">직접 계약 업체 없음</p>
+          ) : (
+            <div className="ml-auto shrink-0 text-right">
+              <div className="flex items-end justify-end">
+                <strong className="text-3xl font-semibold leading-none text-text sm:text-[38px]">
+                  {won(totalPrice)}
+                </strong>
+                <span className="ml-1.5 text-lg font-semibold leading-none text-text">원</span>
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                단가 {won(unitPrice)}원 × {quantity}개 · {priceNote}
+              </p>
             </div>
-            <p className="mt-2 text-xs text-muted">
-              단가 {won(unitPrice)}원 × {quantity}개 · {priceNote}
-            </p>
-          </div>
+          )}
         </div>
 
         {/* 배송·납품 — 이 업체가 정한 값만 나란히(없는 값은 칸째 뺀다). 장바구니 배송비 계산과 같은 값이다 */}

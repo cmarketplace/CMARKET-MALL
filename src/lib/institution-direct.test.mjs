@@ -377,3 +377,27 @@ test("예시 카탈로그 목록 줄(오퍼 없음)도 발주기관 값 — 비�
   const prices = sorted.slice(0, -1).map(productCustomerPrice);
   assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
 });
+
+/* ── #60 업체 고르기와 함께 — 발주기관은 직접 계약을 받지 않는 업체를 고를 수 없다(12-22 합친 뒤) ─────────── */
+
+test("장바구니 줄에 받지 않는 업체가 골라져 있어도(예전 줄) 조합은 그 업체로 고정하지 않는다 — pinMissed 로 알린다", () => {
+  const beaker = product("beaker", [offer({ offerId: "b3", price: 6_800, ...seoul }), offer({ offerId: "b1", price: 7_200, priceRank: 2, ...hanbitOffer })]);
+  const [line] = combine([{ product: forDirectContract(beaker), quantity: 2, offerId: "b3" }], "best").lines;
+  assert.equal(line.offer.offerId, "b1");
+  assert.equal(line.pinned, false);
+  assert.equal(line.pinMissed, true);
+  // 받는 업체를 고르면 그대로 고정
+  const [picked] = combine([{ product: forDirectContract(beaker), quantity: 2, offerId: "b1" }], "best").lines;
+  assert.equal(picked.pinned, true);
+  // 업체 최소화도 받지 않는 업체 고정을 따르지 않는다
+  const [single] = combine([{ product: forDirectContract(beaker), quantity: 2, offerId: "b3" }], "single").lines;
+  assert.equal(single.offer.directPurchase !== false, true);
+});
+
+test("업체별 계약 합에서 계약이 서지 않는 줄(받지 않는 업체로만 팔리는 상품)은 뺀다 — 살 수 없는 값을 총액에 넣지 않는다", () => {
+  const only = product("only", [offer({ offerId: "o3", price: 15_400, ...seoul })]);
+  const pen = product("pen", [offer({ offerId: "n1", price: 1_000, ...hanbitOffer })]);
+  const result = combine([{ product: forDirectContract(only), quantity: 1 }, { product: forDirectContract(pen), quantity: 1 }], "best");
+  assert.deepEqual(contractsOfCombination(result).map(c => c.supplierKey), ["sup-hanbit"]);
+  assert.equal(directOrderAmounts(result).total, 1_100);
+});
