@@ -53,8 +53,13 @@ export interface CatalogOffer {
   tiers: PriceTier[];
   /** 최근 6개월 단가 추이(월별, 오래된 것부터). 비면 추이 칸을 그리지 않는다. */
   trend: number[];
-  /** 세모 공급자 신뢰도 점수(0~100). */
+  /** 세모 공급자 신뢰도 점수(0~100). 화면에는 보이지 않는다 — 손님에게는 `trustPercentile` 만 보인다(대표 12-21). */
   trustScore: number | null;
+  /**
+   * 세모 공급자 신뢰 상위 N%(1·5·10·15·20·30). null 은 하위 70%·점수 없음·세모가 아직 안 보냄 — 그때는 아무것도
+   * 띄우지 않는다.
+   */
+  trustPercentile: number | null;
   /** 최근 6개월 씨마켓 공고 낙찰 건수. */
   recentAwards: number | null;
   /** 이 공급사가 «직접 구매» 경로를 받는가. 아니면 안전결제 전용이다. */

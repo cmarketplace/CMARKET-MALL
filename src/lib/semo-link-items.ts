@@ -167,6 +167,7 @@ function linkOffer(offeringId: string, price: number, basis: LinkItemBasis): Cat
     tiers: [],
     trend: [],
     trustScore: null,
+    trustPercentile: null,
     recentAwards: null,
     directPurchase: false,
     shippingFee: null,
