@@ -42,12 +42,11 @@ export interface CartCombination {
  * 순수 계산은 `cart-combination.ts` 에 있고, 여기는 저장소 셋(장바구니 줄·계획·선택)을
  * 묶어 한 번에 계산해 줄 뿐이다.
  *
- * 업체는 조합 방식(최저가 조합 / 업체 최소화)이 정한다. 줄마다 손님이 고르는 «직접 고르기» 는 없다 —
- * 판매 업체는 이미 정해져 있다(대표 규칙). 예전 화면에서 고른 업체(`CartLine.offerId`)가 장바구니에 남아
- * 있어도 계산에 쓰지 않는다. 저장값은 지우지 않는다(저장 형식은 `cart.ts` 몫).
+ * 업체는 조합 방식(최저가 조합 / 업체 최소화)이 정하되, 발주기관이 상세·장바구니에서 **직접 고른 업체**
+ * (`CartLine.offerId`)가 있는 줄은 방식과 상관없이 그 업체로 간다(대표 2026-12-20 «업체 고르도록 둬»).
  *
- * `lowestOnly` — 공급기업(공급사·직원) 손님. 조합 방식도 고르지 않는다(세모가 무조건 최저가로 확정한다):
- * 저장된 조합 방식을 **무시하고** 최저가 조합 하나로 계산한다.
+ * `lowestOnly` — 공급기업(공급사·직원) 손님. 업체도 조합 방식도 고르지 않는다(세모가 무조건 최저가로 확정한다):
+ * 저장된 조합 방식과 줄에 남은 고른 업체를 **무시하고** 최저가 조합 하나로 계산한다. 저장값은 지우지 않는다.
  */
 export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolean } = {}): CartCombination {
   const { cartItems } = useShop()
@@ -59,8 +58,13 @@ export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolea
   )
 
   const inputs = useMemo<CombinationInput[]>(
-    () => selected.map(line => ({ product: line.product, quantity: line.quantity })),
-    [selected],
+    () =>
+      selected.map(line => ({
+        product: line.product,
+        quantity: line.quantity,
+        offerId: lowestOnly ? null : (line.offerId ?? null),
+      })),
+    [selected, lowestOnly],
   )
 
   const canSingle = useMemo(
