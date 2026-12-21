@@ -111,10 +111,17 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase text-primary">{product.tag}</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-highlight-soft px-2.5 py-1 text-xs font-semibold text-highlight-strong">
-                <DetailStatusIcon variant="availability" className="h-[15px] w-[15px]" />
-                {product.offerCount > 1 ? `${product.offerCount}개 공급사 판매 중` : "구매 가능"}
-              </span>
+              {/* 발주기관에게 파는 업체가 모두 직접 계약을 받지 않는 상품은 «구매 가능» 이 아니다(대표 2026-12-22) */}
+              {product.directUnavailable ? (
+                <span className="inline-flex items-center rounded-full bg-bg px-2.5 py-1 text-xs font-semibold text-muted-strong">
+                  직접 계약 업체 없음
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-highlight-soft px-2.5 py-1 text-xs font-semibold text-highlight-strong">
+                  <DetailStatusIcon variant="availability" className="h-[15px] w-[15px]" />
+                  {product.offerCount > 1 ? `${product.offerCount}개 공급사 판매 중` : "구매 가능"}
+                </span>
+              )}
             </div>
 
             <h1 className="mt-5 max-w-2xl text-2xl font-semibold leading-[1.3] text-text break-keep wrap-anywhere sm:text-3xl">
