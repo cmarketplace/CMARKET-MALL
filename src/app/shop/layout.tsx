@@ -2,7 +2,6 @@ import { SessionProvider } from "next-auth/react";
 
 import { auth } from "@/auth";
 import ShopFooter from "@/components/Shop/ShopFooter";
-import { linkBuyEnabled } from "@/config/link-buy";
 import { reactionsEnabled } from "@/config/reactions";
 import { openRoundsToday } from "@/config/rounds";
 import { IS_SSO_CONFIGURED } from "@/lib/shop-auth";
@@ -39,7 +38,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <div className="shop-theme flex flex-1 flex-col">
         {/* 반응 스위치(SHOP_REACTIONS)는 서버 값이라 여기서 읽어 내려보낸다 — 기본 꺼짐 */}
         {/* 열린 회차가 없는 공동구매·연간 단가계약은 메뉴에서 뺀다 — 날짜로 판단(src/config/rounds.ts) */}
-        <ShopProvider reactionsEnabled={reactionsEnabled()} linkBuyEnabled={linkBuyEnabled()} openRounds={openRoundsToday()}>
+        <ShopProvider reactionsEnabled={reactionsEnabled()} openRounds={openRoundsToday()}>
           {children}
         </ShopProvider>
         <ShopFooter />
