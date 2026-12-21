@@ -1,4 +1,6 @@
 import { calculateCartAmounts, type AmountLine, type CartAmounts } from '@/lib/cart-amounts'
+import type { CombinationResult } from '@/lib/cart-combination'
+import { supplierKey, supplierLabel } from '@/lib/offer-pricing'
 import { shippingPartsOf } from '@/lib/shipping-policy'
 
 /**
@@ -10,8 +12,10 @@ import { shippingPartsOf } from '@/lib/shipping-policy'
  * 결제 화면의 «공급사별 금액» 이 같은 규칙으로 이 파일에서 나온다: 금액 산식은 `calculateCartAmounts`, 배송비는
  * 그 공급사의 배송 묶음(업체 + 배송조건)들을 `shippingPartsOf` 로 모은 세 몫이다.
  *
- * 부가세를 공급사마다 사사오입하므로 공급사별 금액을 더하면 주문 전체 금액(한 번에 셈)과 몇 원 다를 수 있다.
- * 화면은 그 차이를 숨기지 않는다(`directContractsGap`).
+ * 부가세를 공급사마다 사사오입하므로 공급사별 금액을 더하면 주문 전체를 한 번에 셈한 값과 몇 원 다를 수 있다.
+ * 발주기관이 실제로 내는 돈은 업체별 계산서의 합이므로, 발주기관 화면의 «총 결제 금액»·금액 줄은 **업체별 계약 금액의 합**
+ * 이다(`sumContractAmounts` · `directOrderAmounts`, 대표 2026-12-21). 주문 뒤 영수증·주문 내역은 세모가 준 주문 금액을 그대로
+ * 보인다 — 세모가 직접 구매 주문 금액을 업체별 합으로 셈하도록 따로 고친다(PR 본문 «세모 쪽 일»).
  */
 
 /** 금액 줄 + 어느 공급사 몫인가. */
@@ -74,9 +78,38 @@ export function directContracts(
 }
 
 /**
- * 공급사별 금액의 합 − 주문 전체 금액. 부가세를 공급사마다 사사오입해서 생기는 몇 원이다(0 이면 같다).
- * 화면은 0 이 아닐 때만 «더하면 N원 다릅니다» 를 적는다.
+ * 업체별 계약 금액의 합 — 발주기관이 실제로 내는 돈. 금액 줄(공급가액·부가세·배송비)도 업체별 값을 더한 것이라
+ * 세 줄을 더하면 합계와 1원까지 같다(`amountRows`).
  */
-export function directContractsGap(contracts: readonly DirectContract[], orderTotal: number): number {
-  return contracts.reduce((sum, contract) => sum + contract.amounts.total, 0) - orderTotal
+export function sumContractAmounts(contracts: readonly DirectContract[]): CartAmounts {
+  return contracts.reduce<CartAmounts>(
+    (sum, contract) => ({
+      supply: sum.supply + contract.amounts.supply,
+      shipping: sum.shipping + contract.amounts.shipping,
+      vat: sum.vat + contract.amounts.vat,
+      total: sum.total + contract.amounts.total,
+      shippingPayable: (sum.shippingPayable ?? 0) + (contract.amounts.shippingPayable ?? 0),
+    }),
+    { supply: 0, shipping: 0, vat: 0, total: 0, shippingPayable: 0 },
+  )
+}
+
+/** 장바구니 조합 결과 → 업체별 계약(카탈로그 단가). 결제 화면은 견적서로 잠근 단가가 있어 줄을 직접 넘긴다. */
+export function contractsOfCombination(result: Pick<CombinationResult, 'lines' | 'groups'>): DirectContract[] {
+  return directContracts(
+    result.lines.map(line => ({
+      supplierKey: supplierKey(line.offer),
+      label: supplierLabel(line.offer),
+      unitPrice: line.unitPrice,
+      unitGrossPrice: line.unitGrossPrice,
+      taxFree: line.taxFree,
+      quantity: line.quantity,
+    })),
+    result.groups,
+  )
+}
+
+/** 발주기관이 이 조합으로 내는 금액 — 업체별 계약 금액의 합. 장바구니 요약·조합 카드가 쓴다(공급기업은 `combinationAmounts`). */
+export function directOrderAmounts(result: Pick<CombinationResult, 'lines' | 'groups'>): CartAmounts {
+  return sumContractAmounts(contractsOfCombination(result))
 }

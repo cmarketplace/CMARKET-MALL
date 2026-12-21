@@ -8,6 +8,7 @@ import {
   estimateMonthly,
   SUBSCRIPTION_PLANS,
 } from '@/config/subscriptions'
+import { forDirectContract } from '@/lib/direct-offers'
 import { createQuote, listQuotes } from '@/lib/quotes'
 import type { QuoteLine } from '@/lib/quote-types'
 import { getShopMember } from '@/lib/shop-member'
@@ -121,7 +122,13 @@ export async function POST(request: Request) {
       await fetchProductsByIds(requested.map(line => line.itemId)),
       member.tier,
     )
-    const byId = new Map(products.map(product => [product.id, product]))
+    // 발주기관 견적은 직접 계약을 받는 업체로만 조합한다(대표 2026-12-21) — 장바구니·결제 화면과 같은 업체가 잡힌다.
+    const byId = new Map(
+      products.map(product => [
+        product.id,
+        member.customerType === 'COMPANY' ? product : forDirectContract(product),
+      ]),
+    )
     const missing = requested.filter(line => !byId.has(line.itemId))
     if (missing.length > 0) {
       return NextResponse.json(

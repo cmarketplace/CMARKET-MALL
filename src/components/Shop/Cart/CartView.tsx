@@ -9,6 +9,7 @@ import ShopNav from "@/components/Shop/ShopNav";
 import CartItem from "@/components/Shop/Cart/CartItem";
 import CartSummary from "@/components/Shop/Cart/CartSummary";
 import CombinationModes from "@/components/Shop/Cart/CombinationModes";
+import DirectContractNote from "@/components/Shop/Cart/DirectContractNote";
 import EmptyCart from "@/components/Shop/Cart/EmptyCart";
 import RecommendedCarousel from "@/components/Shop/RecommendedCarousel";
 import type { Product } from "@/components/Shop/product.data";
@@ -189,6 +190,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                       onToggleSelect={toggleSelect}
                       onRemove={productId => removeWithUndo([productId])}
                     />
+                    {!isCompany && <DirectContractNote product={item.product} />}
                   </div>
                 );
               })}

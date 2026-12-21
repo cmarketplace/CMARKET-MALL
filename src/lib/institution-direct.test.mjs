@@ -1,6 +1,8 @@
 // 발주기관은 업체와 직접 계약만(대표 2026-12-16) — `npm test` (node --test, 의존성 없음).
 //   1) 경로는 고객 유형이 정하고, 발주기관 세션이 안전결제·카드·포인트를 보내면 주문 API 가 거절한다(`institutionOrderTerms`).
-//   2) 결제 화면의 공급사별 금액(부가세·배송비 포함)은 세모가 공급사별 계약을 세우는 규칙과 같다(`direct-contracts.ts`).
+//   2) 결제 화면의 공급사별 금액(부가세·배송비 포함)은 세모가 공급사별 계약을 세우는 규칙과 같고, 발주기관의 총 결제 금액은
+//      그 합이다(`direct-contracts.ts`, 대표 12-21).
+//   3) 직접 계약을 받지 않는 업체는 발주기관의 조합(최저가·업체 최소화)에 들어가지 않는다(`direct-offers.ts`, 대표 12-21).
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +15,9 @@ registerHooks({
 });
 
 const { orderRouteFor, institutionOrderTerms, allowedPaymentMethods, INSTITUTION_DIRECT_ONLY_MESSAGE } = await import("./order-types.ts");
-const { directContracts, directContractsGap } = await import("./direct-contracts.ts");
+const { directContracts, sumContractAmounts, directOrderAmounts, contractsOfCombination } = await import("./direct-contracts.ts");
+const { acceptsDirectContract, nonDirectOffers, directOffersOf, noDirectSupplier, forDirectContract } = await import("./direct-offers.ts");
+const { amountRows } = await import("./cart-amounts.ts");
 const { calculateCartAmounts } = await import("./cart-amounts.ts");
 const { shippingPartsOf } = await import("./shipping-policy.ts");
 const { combine, combinationAmounts } = await import("./cart-combination.ts");
@@ -129,18 +133,35 @@ test("면세 업체는 부가세 0 · 무료배송이면 배송비 0", () => {
   assert.equal(contract.amounts.total, 98_200);
 });
 
-test("업체마다 부가세를 따로 사사오입하므로 더하면 주문 총액과 몇 원 다를 수 있다 — 그 차이를 숨기지 않는다", () => {
+test("발주기관 총 결제 금액 = 업체별 계약 금액의 합(내는 돈) — 한 번에 셈한 값과 1원 달라도 합을 보인다", () => {
   const lines = [line("A", { unitPrice: 1_005, quantity: 1 }), line("B", { unitPrice: 1_005, quantity: 1 })];
   const contracts = directContracts(lines, []);
   // 업체마다 부가세 round(100.5) = 101 → 1,106 + 1,106
   assert.deepEqual(contracts.map(c => c.amounts.total), [1_106, 1_106]);
-  // 주문 전체는 2,010 에서 한 번 → 부가세 201 → 2,211
-  const orderTotal = calculateCartAmounts(lines).total;
-  assert.equal(orderTotal, 2_211);
-  assert.equal(directContractsGap(contracts, orderTotal), 1);
-  // 금액이 맞아떨어지면 차이는 0
-  const even = [line("A", { unitPrice: 1_000, quantity: 1 }), line("B", { unitPrice: 2_000, quantity: 1 })];
-  assert.equal(directContractsGap(directContracts(even, []), calculateCartAmounts(even).total), 0);
+  const sum = sumContractAmounts(contracts);
+  assert.equal(sum.total, 2_212);
+  // 주문 전체를 한 번에 셈하면 2,010 → 부가세 201 → 2,211 — 화면은 이 값이 아니라 계산서 두 장의 합 2,212 를 보인다
+  assert.equal(calculateCartAmounts(lines).total, 2_211);
+  // 금액 줄(공급가액·부가세·배송비)도 업체별 합 — 세 줄을 더하면 총액과 1원까지 같다
+  assert.deepEqual([sum.supply, sum.vat, sum.shipping], [2_010, 202, 0]);
+  const rows = amountRows(sum, { shippingTaxFree: 0 });
+  assert.equal(rows.reduce((total, row) => total + row.amount, 0), sum.total);
+});
+
+test("업체별 합의 배송비 줄 — 포함가 배송비·별도 배송비가 섞여도 금액 줄의 합이 총액", () => {
+  const contracts = directContracts(
+    [line("A", { unitPrice: 5_455, unitGrossPrice: 6_000, quantity: 2 }), line("B", { unitPrice: 10_000, quantity: 1 })],
+    [
+      shipment("A", { shippingFee: 3_000, shippingIncludesVat: true, shippingPayable: 3_000 }),
+      shipment("B", { shippingFee: 2_727, shippingPayable: 3_000 }),
+    ],
+  );
+  const sum = sumContractAmounts(contracts);
+  assert.equal(sum.total, 15_000 + 14_000);
+  assert.equal(sum.shippingPayable, 6_000);
+  const rows = amountRows(sum, { shippingTaxFree: 0 });
+  assert.equal(rows.find(row => row.key === "shipping").amount, 6_000);
+  assert.equal(rows.reduce((total, row) => total + row.amount, 0), sum.total);
 });
 
 /* ── 장바구니 조합과 함께 — 결제 화면이 넘기는 그대로 ─────────────────── */
@@ -198,9 +219,10 @@ test("조합 결과로 낸 공급사별 금액 = 그 업체 품목만 따로 주
   assert.equal(contracts[0].amounts.total, 23_900 * 3 + 500 * 10 + 3_000);
   assert.equal(contracts[1].shippingPayable, 3_300);
 
-  // 합은 장바구니 요약 총액과 같거나 몇 원 다를 뿐이다
-  const gap = directContractsGap(contracts, combinationAmounts(result).total);
+  // 업체별 합은 한 번에 셈한 총액과 같거나 몇 원(업체 수 이하) 다를 뿐이다 — 발주기관 화면은 업체별 합을 보인다
+  const gap = sumContractAmounts(contracts).total - combinationAmounts(result).total;
   assert.ok(Math.abs(gap) <= contracts.length, `차이 ${gap}원`);
+  assert.equal(directOrderAmounts(result).total, sumContractAmounts(contracts).total);
   // 배송 세 몫을 공급사별로 나눠 모으면 주문 전체 세 몫과 같다(배송비를 빠뜨리거나 두 번 세지 않는다)
   const parts = shippingPartsOf(result.groups);
   const summed = ["exclusiveTaxable", "inclusiveTaxable", "taxFree"].map(key =>
@@ -209,4 +231,69 @@ test("조합 결과로 낸 공급사별 금액 = 그 업체 품목만 따로 주
       .reduce((a, b) => a + b, 0),
   );
   assert.deepEqual(summed, [parts.exclusiveTaxable, parts.inclusiveTaxable, parts.taxFree]);
+});
+
+/* ── 직접 계약을 받지 않는 업체 — 발주기관 조합에서 뺀다(대표 12-21) ─────────── */
+
+const seoul = { supplierId: "sup-seoulmro", supplierName: "서울MRO", directPurchase: false };
+const hanbitOffer = { supplierId: "sup-hanbit", supplierName: "한빛오피스(주)" };
+const daehan = { supplierId: "sup-daehan", supplierName: "대한문구유통" };
+
+test("직접 계약 여부 — directPurchase false 만 받지 않는 업체다(값이 없으면 받는 것으로)", () => {
+  assert.equal(acceptsDirectContract({ directPurchase: true }), true);
+  assert.equal(acceptsDirectContract({ directPurchase: false }), false);
+  assert.equal(acceptsDirectContract({}), true);
+  const beaker = product("beaker", [offer({ offerId: "b3", price: 6_800, ...seoul }), offer({ offerId: "b1", price: 7_200, priceRank: 2, ...hanbitOffer })]);
+  assert.deepEqual(nonDirectOffers(beaker).map(o => o.offerId), ["b3"]);
+  assert.deepEqual(directOffersOf(beaker).map(o => o.offerId), ["b1"]);
+  assert.equal(noDirectSupplier(beaker), false);
+  assert.equal(noDirectSupplier(product("x", [offer({ offerId: "x3", price: 1_000, ...seoul })])), true);
+  assert.equal(noDirectSupplier({ offers: [] }), false); // 오퍼가 아직 없으면 모른다
+});
+
+test("발주기관 최저가 조합은 더 싼 «직접 계약을 받지 않는 업체» 로 떨어지지 않는다", () => {
+  const beaker = product("beaker", [offer({ offerId: "b3", price: 6_800, ...seoul }), offer({ offerId: "b1", price: 7_200, priceRank: 2, ...hanbitOffer })]);
+  // 걸러지기 전에는 서울MRO(6,800)로 잡힌다 — 예전 화면이 결제 단계에서야 막던 경우
+  assert.equal(combine([{ product: beaker, quantity: 2 }], "best").lines[0].offer.offerId, "b3");
+  const filtered = forDirectContract(beaker);
+  const [assigned] = combine([{ product: filtered, quantity: 2 }], "best").lines;
+  assert.equal(assigned.offer.offerId, "b1");
+  // «최저 대비» 도 고를 수 있는 업체끼리 — 한빛이 곧 최저
+  assert.equal(assigned.cheapestCustomerUnitPrice, assigned.customerUnitPrice);
+  // 원래 상품은 그대로(장바구니 저장값을 바꾸지 않는다)
+  assert.equal(beaker.offers.length, 2);
+});
+
+test("발주기관 업체 최소화도 직접 계약을 받지 않는 업체로 모으지 않는다", () => {
+  // 서울MRO 가 두 품목을 다 대고 더 싸지만 직접 계약을 받지 않는다 — 한빛으로 모인다
+  const paper = product("paper", [
+    offer({ offerId: "p3", price: 20_000, ...seoul }),
+    offer({ offerId: "p1", price: 24_500, priceRank: 2, ...hanbitOffer }),
+    offer({ offerId: "p2", price: 23_900, priceRank: 3, ...daehan }),
+  ]);
+  const pen = product("pen", [offer({ offerId: "n3", price: 3_000, ...seoul }), offer({ offerId: "n1", price: 3_600, priceRank: 2, ...hanbitOffer })]);
+  const raw = combine([{ product: paper, quantity: 1 }, { product: pen, quantity: 1 }], "single");
+  assert.ok(raw.lines.every(l => l.offer.supplierId === "sup-seoulmro"));
+  const inputs = [paper, pen].map(p => ({ product: forDirectContract(p), quantity: 1 }));
+  const single = combine(inputs, "single");
+  assert.ok(single.lines.every(l => l.offer.supplierId === "sup-hanbit"));
+  const best = combine(inputs, "best");
+  assert.ok(best.lines.every(l => l.offer.directPurchase !== false));
+});
+
+test("파는 업체가 모두 직접 계약을 받지 않으면 상품을 그대로 둔다 — 장바구니·결제 화면이 «주문할 수 없음» 을 알린다", () => {
+  const only = product("only", [offer({ offerId: "o3", price: 5_000, ...seoul })]);
+  assert.equal(forDirectContract(only), only);
+  const [assigned] = combine([{ product: forDirectContract(only), quantity: 1 }], "best").lines;
+  assert.equal(assigned.offer.directPurchase, false); // 결제 화면 directBlockers 가 막는다
+});
+
+test("장바구니 요약·조합 카드의 발주기관 금액 = 결제 화면의 업체별 계약 합", () => {
+  const inputs = [
+    { product: forDirectContract(product("paper", [offer({ offerId: "p2", price: 23_900, ...daehan, shippingFee: 3_000, freeShippingOver: 50_000 })])), quantity: 1 },
+    { product: forDirectContract(product("pen", [offer({ offerId: "n1", price: 1_005, ...hanbitOffer })])), quantity: 1 },
+  ];
+  const result = combine(inputs, "best");
+  assert.equal(directOrderAmounts(result).total, sumContractAmounts(contractsOfCombination(result)).total);
+  assert.equal(directOrderAmounts(result).total, contractsOf(result).reduce((total, c) => total + c.amounts.total, 0));
 });

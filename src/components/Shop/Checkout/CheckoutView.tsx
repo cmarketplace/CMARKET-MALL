@@ -16,7 +16,7 @@ import {
   customerUnitPrice,
   type AmountRowKey,
 } from '@/lib/cart-amounts'
-import { directContracts, directContractsGap } from '@/lib/direct-contracts'
+import { directContracts, sumContractAmounts } from '@/lib/direct-contracts'
 import { supplierKey, supplierLabel } from '@/lib/offer-pricing'
 import {
   allowedPaymentMethods,
@@ -157,7 +157,7 @@ export default function CheckoutView({
       ? customerUnitPrice({ unitPrice: unitPriceOf(line), unitGrossPrice: grossOf(line), taxFree: taxFreeOf(line) })
       : line.customerUnitPrice
 
-  const amounts = calculateCartAmounts(
+  const wholeOrderAmounts = calculateCartAmounts(
     lines.map(line => ({
       unitPrice: unitPriceOf(line),
       unitGrossPrice: grossOf(line),
@@ -187,7 +187,9 @@ export default function CheckoutView({
         })),
         result.groups,
       )
-  const contractsGap = directContractsGap(contracts, amounts.total)
+  // 발주기관이 내는 돈은 업체별 계산서의 합이다 — 총 결제 금액·금액 줄도 업체별 계약 금액의 합으로 보인다(대표 2026-12-21).
+  // 업체마다 부가세를 따로 사사오입하므로 한 번에 셈한 값과 몇 원 다를 수 있다. 기업은 씨마켓 한 곳이라 한 번에 셈한 값이다.
+  const amounts = isCompany ? wholeOrderAmounts : sumContractAmounts(contracts)
   const blockedSuppliers = new Set(directBlockers.map(line => supplierKey(line.offer)))
 
   // 고를 수 있는 결제수단은 고객 유형 × 경로가 정한다. 경로를 바꿔 지금 고른 수단이 사라지면 첫 번째로.
@@ -499,9 +501,7 @@ export default function CheckoutView({
                   ))}
                 </ul>
                 <p className="text-muted mt-2 text-right text-xs leading-5">
-                  업체별 금액 · 부가세·배송비 포함
-                  {contractsGap !== 0 &&
-                    ` · 업체마다 부가세를 따로 셈해 더하면 총액과 ${won(Math.abs(contractsGap))}원 다릅니다`}
+                  업체별 금액(부가세·배송비 포함)을 더한 값이 총 결제 금액입니다
                 </p>
 
                 <div className="mt-4 rounded-xl bg-white px-4 py-3">

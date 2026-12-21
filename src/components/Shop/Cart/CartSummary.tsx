@@ -6,6 +6,7 @@ import { FileText } from 'lucide-react'
 
 import { amountRows } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
+import { directOrderAmounts } from '@/lib/direct-contracts'
 import {
   LoginRequiredError,
   getActiveQuoteServerSnapshot,
@@ -59,7 +60,8 @@ export default function CartSummary({
   const [needsLogin, setNeedsLogin] = useState(false)
 
   const count = result.lines.reduce((sum, line) => sum + line.quantity, 0)
-  const amounts = combinationAmounts(result)
+  // 발주기관은 업체마다 따로 계약·계산서를 받으므로 업체별 계약 금액의 합이 내는 돈이다(대표 2026-12-21). 기업은 한 번에 셈한 값.
+  const amounts = safeOnly ? combinationAmounts(result) : directOrderAmounts(result)
   // 배송비는 부가세 포함으로 보인다 — 면세 몫은 부가세 없음(`amountRows`, 대표 2026-12-19)
   const rows = amountRows(amounts, { shippingTaxFree: result.shippingTaxFree })
   const hasSelection = result.lines.length > 0

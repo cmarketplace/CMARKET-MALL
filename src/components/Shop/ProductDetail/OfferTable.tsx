@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import Sparkline from '@/components/Shop/Sparkline'
 import type { CatalogOffer, Product } from '@/components/Shop/product.data'
+import { acceptsDirectContract } from '@/lib/direct-offers'
 import { offerBadges } from '@/lib/mandatory'
 import { offerFactTexts, trustScoreText } from '@/lib/offer-facts'
 import { customerTierPrice, customerUnitPriceAt, productPriceNote, rankOffers, supplierLabel } from '@/lib/offer-pricing'
@@ -44,6 +45,9 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
   // 보이는 단가는 고객 단가(부가세 포함)다. 순위는 세모 자동매칭과 같게 공급가액으로 매긴다(`rankOffers`).
   // 최저는 보이는 값 중 가장 작은 값 — 공급가가 같아도 포함가 업체가 1원 쌀 수 있다(6,000 vs 5,455 × 1.1).
   const priceOf = (offer: CatalogOffer) => customerUnitPriceAt(offer, quantity, product)
+  // 발주기관 — 직접 계약을 받지 않는 업체는 고를 수 없어 «최저가»·«최저보다 +N원» 견줌에서 뺀다(대표 2026-12-21). 카드는 흐리게 남긴다.
+  const directPrices = ranked.filter(acceptsDirectContract).map(priceOf)
+  const lowestDirect = directPrices.length > 0 ? Math.min(...directPrices) : 0
   const lowest = ranked.length > 0 ? Math.min(...ranked.map(priceOf)) : 0
   // 담기는 업체가 접힌 자리에 있으면(더 싼 곳들이 이 수량을 안 받는 경우) 펼친다 — 담기는 곳이 안 보이면 안 된다.
   const activeHidden = ranked.findIndex(offer => offer.offerId === bestOfferId) >= COLLAPSED_COUNT
@@ -67,14 +71,14 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
           // 지금 수량에서 주문을 받는 업체 — 최소 주문 수량을 채우는 곳 중 가장 싼 곳이다(`bestOffer`).
           const isActive = offer.offerId === bestOfferId
           // 값이 같은 업체가 여럿이면 모두 최저가다 — 담기는 곳은 그중 세모 순위가 앞선 한 곳뿐이다.
-          const isLowest = unit === lowest
+          const blocked = institution && !acceptsDirectContract(offer)
+          const floor = institution ? lowestDirect : lowest
+          const isLowest = !blocked && unit === floor
           const name = supplierLabel(offer)
           const badges = offerBadges(offer.programs)
           const facts = [
             ...offerFactTexts(offer, product),
             trustScoreText(offer),
-            // 발주기관은 업체와 직접 계약만 한다(대표 2026-12-16) — 직접 구매를 받지 않는 업체만 적는다.
-            institution && !offer.directPurchase ? '직접 계약 불가' : null,
           ].filter((fact): fact is string => fact !== null)
 
           const body = (
@@ -82,7 +86,14 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
               <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-5 gap-y-2">
                 <div className="min-w-0 flex-1 basis-44">
                   {/* 공급사 이름은 자르지 않는다 — 길면 줄을 바꾼다. */}
-                  <p className="text-text text-[15px] leading-snug font-semibold break-keep wrap-anywhere">{name}</p>
+                  <p className={`${blocked ? 'text-muted' : 'text-text'} text-[15px] leading-snug font-semibold break-keep wrap-anywhere`}>
+                    {name}
+                  </p>
+                  {blocked && (
+                    <p className="mt-1.5 text-xs leading-5 font-semibold break-keep text-[#B3261E]">
+                      직접 계약을 받지 않는 업체 · 발주기관은 고를 수 없습니다
+                    </p>
+                  )}
 
                   {(isLowest || isActive || badges.length > 0) && (
                     <p className="mt-1.5 flex flex-wrap gap-1">
@@ -129,7 +140,7 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
                 </div>
 
                 <div className="shrink-0 text-right tabular-nums">
-                  <p className="text-text text-lg leading-snug font-semibold">
+                  <p className={`${blocked ? 'text-muted' : 'text-text'} text-lg leading-snug font-semibold`}>
                     {won(unit)}
                     <span className="ml-0.5 text-sm">원</span>
                   </p>
@@ -138,7 +149,7 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
                       {won(quantity)}개 {won(unit * quantity)}원
                     </p>
                   )}
-                  {unit > lowest && <p className="text-muted mt-0.5 text-xs">최저보다 +{won(unit - lowest)}원</p>}
+                  {!blocked && unit > floor && <p className="text-muted mt-0.5 text-xs">최저보다 +{won(unit - floor)}원</p>}
                   {offer.trend.length >= 2 && (
                     <span className="text-primary mt-1.5 flex justify-end">
                       <Sparkline values={offer.trend} label={`${name} 6개월 단가 추이`} />

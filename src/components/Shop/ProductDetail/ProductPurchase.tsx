@@ -6,6 +6,7 @@ import { Check, ExternalLink, Repeat, ShoppingCart } from "lucide-react";
 
 import { TENANT } from "@/config/tenant";
 import { addedMessage, quantitySetMessage } from "@/lib/cart-feedback";
+import { directOffersOf, noDirectSupplier } from "@/lib/direct-offers";
 import { showToast } from "@/lib/shop-toast";
 import { useShop } from "@/app/providers/ShopProvider";
 import GradeBadge from "@/components/Shop/GradeBadge";
@@ -69,7 +70,10 @@ export default function ProductPurchase({
   restricted,
   canChooseSupplier,
 }: ProductPurchaseProps) {
-  const offers = product.offers ?? [];
+  // 발주기관은 직접 계약을 받는 업체에만 담긴다(대표 2026-12-21) — 받지 않는 업체는 아래 공급사 카드에만 «직접 계약을 받지 않는
+  // 업체» 로 보이고 고를 수 없다. 최저가·최소 주문 수량·가격 밴드도 받는 업체끼리 본다. 파는 곳이 모두 그렇다면 담을 수 없다.
+  const offers = canChooseSupplier ? directOffersOf(product) : (product.offers ?? []);
+  const blockedForInstitution = canChooseSupplier && noDirectSupplier(product);
   // 공급사가 정한 최소 주문 수량(없으면 1). 수량 칸·슬라이더의 하한이고, 처음 수량이다.
   const minimum = orderMinimum(offers);
   const [quantity, setQuantity] = useState(minimum);
@@ -230,11 +234,6 @@ export default function ProductPurchase({
                       {chosenTrust}
                     </span>
                   )}
-                  {canChooseSupplier && !chosen.directPurchase && (
-                    <span className="bg-white text-muted rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                      직접 계약 불가
-                    </span>
-                  )}
                 </p>
                 <ul className="text-muted mt-2 space-y-0.5 text-xs leading-5">
                   {auto && (
@@ -297,10 +296,10 @@ export default function ProductPurchase({
       </div>
 
       {/* ── 공급사별 카드 ── */}
-      {!restricted && offers.length >= 2 && (
+      {!restricted && (product.offers ?? []).length >= 2 && (
         <div className="mt-6">
           <OfferTable
-            offers={offers}
+            offers={product.offers ?? []}
             quantity={quantity}
             bestOfferId={auto?.offerId ?? null}
             institution={canChooseSupplier}
@@ -315,8 +314,13 @@ export default function ProductPurchase({
         </div>
       )}
 
-      {/* ── 실행 ── */}
-      {isInCart && inCartLine ? (
+      {/* ── 실행 ── 발주기관이 살 수 없는 상품이면 담기 대신 이유를 말한다 */}
+      {blockedForInstitution ? (
+        <p role="alert" className="mt-5 rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-5 break-keep text-[#B3261E]">
+          <strong className="font-semibold">발주기관은 이 상품을 주문할 수 없습니다</strong> — 파는 업체가 모두 직접 계약을
+          받지 않는 업체입니다. 아래 «씨마켓 홈페이지에서 공고 올리기» 로 같은 품목을 공고해 업체를 찾을 수 있습니다.
+        </p>
+      ) : isInCart && inCartLine ? (
         <div className="mt-5">
           <p className="text-muted-strong flex items-center gap-1.5 text-sm">
             <Check size={16} strokeWidth={2} className="text-highlight-strong shrink-0" aria-hidden="true" />
