@@ -76,6 +76,52 @@ export function chargeAmountFor(shortage: number): number {
   return Math.min(POINT_CHARGE_MAX, Math.max(POINT_CHARGE_MIN, Math.ceil(shortage)))
 }
 
+/** 이번 충전의 셈 — 결제 화면 단추·안내와 충전 창이 같은 값을 말한다. */
+export interface ChargePlan {
+  /** 모자란 포인트(P) */
+  shortage: number
+  /** 이번에 저장 카드로 충전할 금액(원) */
+  amount: number
+  /** 모자란 만큼이 최소 충전 금액보다 적어 최소 금액(1,000원)으로 올렸다 — 남는 포인트는 다음 주문에 쓴다 */
+  raisedToMinimum: boolean
+  /** 1회 한도(1,000만 원)에 걸려 이번 충전으로는 다 못 채운다 — 이어서 한 번 더 충전한다 */
+  capped: boolean
+}
+
+export function chargePlan(orderTotal: number, balance: number): ChargePlan {
+  const shortage = pointShortage(orderTotal, balance)
+  const amount = chargeAmountFor(shortage)
+  return { shortage, amount, raisedToMinimum: amount > shortage, capped: amount < shortage }
+}
+
+const won = (n: number) => n.toLocaleString('ko-KR')
+
+/** 결제 화면 확정 단추 — 모자란 금액이 아니라 **실제 충전 금액**을 말한다(350P 모자라면 1,000원). */
+export function checkoutChargeLabel(plan: ChargePlan): string {
+  return `${won(plan.amount)}원 충전하고 주문 확정`
+}
+
+/** 충전 창 단추 — 한도에 걸리면 먼저 충전만 한다. */
+export function dialogChargeLabel(plan: ChargePlan): string {
+  return plan.capped ? `${won(plan.amount)}원 먼저 충전` : `${won(plan.amount)}원 충전하고 주문 완료`
+}
+
+/** 최소 충전 금액으로 올렸을 때 충전 창·결제 화면이 분명히 하는 한 줄. 올리지 않았으면 null. */
+export function minimumChargeNote(plan: ChargePlan): string | null {
+  if (!plan.raisedToMinimum) return null
+  return `모자란 포인트 ${won(plan.shortage)}P · 최소 충전 금액 ${won(plan.amount)}원을 충전합니다`
+}
+
+/** 결제 화면(포인트 칸)의 안내 — 확정을 누르면 무엇이 일어나는지 먼저 말한다. */
+export function checkoutChargeNote(plan: ChargePlan): string {
+  const minimum = minimumChargeNote(plan)
+  if (minimum) return `주문을 확정하면 저장 카드로 충전하는 창이 이 화면 위에 열립니다. ${minimum}.`
+  if (plan.capped) {
+    return `주문을 확정하면 저장 카드로 충전하는 창이 이 화면 위에 열립니다. 한 번에 ${won(POINT_CHARGE_MAX)}원까지 충전되어 나누어 충전합니다.`
+  }
+  return `주문을 확정하면 모자란 ${won(plan.amount)}원을 저장 카드로 충전하는 창이 이 화면 위에 열립니다.`
+}
+
 /**
  * 이 실패 뒤에 **같은 충전 키**를 들고 있어야 하나. 409(같은 충전이 진행 중·승인 결과 모름)·503(세모가 답을 못 받음)·
  * 그 밖의 5xx·연결 끊김(0)은 카드가 이미 승인됐을 수 있다 — 새 키로 보내면 카드가 두 번 승인된다.

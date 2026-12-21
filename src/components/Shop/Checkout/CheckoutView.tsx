@@ -46,7 +46,7 @@ import {
   subscribeShipTo,
   toOrderLine,
 } from '@/lib/place-order'
-import { chargeAmountFor } from '@/lib/point-charge'
+import { chargePlan, checkoutChargeLabel, checkoutChargeNote } from '@/lib/point-charge'
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { SHIP_TO_FIELDS, shipToFieldProblems, type ShipToField } from '@/lib/ship-to'
 import { useShop } from '@/app/providers/ShopProvider'
@@ -230,8 +230,9 @@ export default function CheckoutView({
     paymentMethod !== 'CARD' ||
     (selectedCard !== null && (!selectedCard.requiresPassword || /^\d{6}$/.test(cardPassword)))
   const pointShortage = points ? Math.max(0, amounts.total - points.balance) : 0
-  // 기업은 모자라면 주문 확정 단추가 충전 창을 연다 — 단추 글도 «충전하고 주문» 으로 미리 말한다.
+  // 기업은 모자라면 주문 확정 단추가 충전 창을 연다 — 단추 글도 «충전하고 주문» 으로 미리 말한다(실제 충전 금액으로).
   const chargesFirst = isCompany && paymentMethod === 'POINT' && pointShortage > 0
+  const charge = points ? chargePlan(amounts.total, points.balance) : null
 
   // 배송지 — 떠난 칸, 또는 확정을 한 번 누른 뒤에는 모든 칸의 문제를 그 칸 밑에 보인다. 고치는 대로 문구가 사라진다.
   // 규칙은 주문 API 와 같은 한 벌(`shipToFieldProblems`)이고, 화면은 연락처만 더 꼭 받는다.
@@ -458,8 +459,8 @@ export default function CheckoutView({
       ? `공급사 ${n}곳에 발주 확정`
       : paymentMethod === 'CARD'
         ? '카드로 결제하고 주문 확정'
-        : chargesFirst
-          ? `${won(chargeAmountFor(pointShortage))}원 충전하고 주문 확정`
+        : chargesFirst && charge
+          ? checkoutChargeLabel(charge)
           : paymentMethod === 'POINT'
             ? '포인트로 결제하고 주문 확정'
             : '안전결제(후불)로 주문 확정'
@@ -776,10 +777,9 @@ export default function CheckoutView({
                     <p className="text-muted mt-3 text-sm leading-5">
                       보너스 → 충전 → 판매대금 순으로 차감됩니다. 취소하면 같은 순서로 돌아옵니다.
                     </p>
-                    {chargesFirst && (
+                    {chargesFirst && charge && (
                       <p className="bg-blue-tint text-muted-strong mt-3 rounded-xl px-4 py-3 text-sm leading-6">
-                        주문을 확정하면 모자란 {won(chargeAmountFor(pointShortage))}원을 저장 카드로 충전하는 창이 이
-                        화면 위에 열립니다. 충전한 금액이 {TENANT.orgName}에 예치되면 바로 주문이 접수됩니다.
+                        {checkoutChargeNote(charge)} 충전한 금액이 {TENANT.orgName}에 예치되면 바로 주문이 접수됩니다.
                       </p>
                     )}
                   </div>

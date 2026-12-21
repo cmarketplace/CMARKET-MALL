@@ -7,11 +7,12 @@ import { TENANT } from '@/config/tenant'
 import type { PaymentOptions } from '@/lib/order-types'
 import { chargePoints, LoginRequiredError, PointChargeError } from '@/lib/place-order'
 import {
-  chargeAmountFor,
+  chargePlan,
+  dialogChargeLabel,
   keepsChargeKey,
+  minimumChargeNote,
   newChargeKey,
   POINT_CHARGE_MAX,
-  pointShortage,
   type PointChargeReceipt,
 } from '@/lib/point-charge'
 
@@ -83,9 +84,10 @@ export default function PointChargeDialog({
   const [error, setError] = useState<string | null>(null)
 
   const busy = phase !== 'idle'
-  const shortage = pointShortage(orderTotal, points.balance)
-  const amount = chargeAmountFor(shortage)
-  const completesOrder = points.balance + amount >= orderTotal
+  const plan = chargePlan(orderTotal, points.balance)
+  const { shortage, amount } = plan
+  // 모자란 만큼이 1,000원보다 적으면 최소 금액으로 올린다 — 올렸다는 것을 금액 칸 바로 밑에 말한다(대표 12-21).
+  const minimumNote = minimumChargeNote(plan)
   const card = cards.find(row => row.id === cardId) ?? null
   const ready = card !== null && (!card.requiresPassword || /^\d{6}$/.test(password))
   const owner = paysWithAffiliate ? '소속 회원의' : '우리 회사'
@@ -208,9 +210,7 @@ export default function PointChargeDialog({
       ? '카드로 충전하는 중…'
       : phase === 'ordering'
         ? '충전했습니다. 주문을 접수하는 중…'
-        : completesOrder
-          ? `${won(amount)}원 충전하고 주문 완료`
-          : `${won(amount)}원 먼저 충전`
+        : dialogChargeLabel(plan)
 
   const secondaryButton =
     'text-muted-strong hover:bg-bg mt-1 min-h-11 w-full cursor-pointer rounded-full px-6 py-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
@@ -245,10 +245,15 @@ export default function PointChargeDialog({
           {amount !== shortage && (
             <>
               <dt className="text-muted">이번 충전</dt>
-              <dd className="text-right tabular-nums">{won(amount)}원</dd>
+              <dd className="text-right font-semibold tabular-nums">{won(amount)}원</dd>
             </>
           )}
         </dl>
+        {minimumNote && (
+          <p data-charge-note className="text-muted-strong mt-2 text-sm leading-6">
+            {minimumNote}. 남는 {won(amount - shortage)}P는 다음 주문에 쓸 수 있습니다.
+          </p>
+        )}
 
         <fieldset className="mt-5" disabled={busy}>
           <legend className="text-sm font-semibold">충전할 카드</legend>
@@ -386,8 +391,7 @@ export default function PointChargeDialog({
         </button>
 
         <ul className="text-muted mt-3 list-disc space-y-1 pl-4 text-xs leading-5">
-          {amount > shortage && <li>충전은 1,000원부터 됩니다. 주문하고 남는 포인트는 다음 주문에 쓸 수 있습니다.</li>}
-          {!completesOrder && (
+          {plan.capped && (
             <li>한 번에 {won(POINT_CHARGE_MAX)}원까지 충전됩니다. 충전한 뒤 남은 금액을 이어서 충전해 주세요.</li>
           )}
           <li>카드로 충전한 포인트는 주문에만 쓰고, 계좌로 출금할 수 없습니다.</li>

@@ -23,6 +23,11 @@ const {
   POINT_CHARGE_MAX,
   cardRegisterUrlFrom,
   chargeAmountFor,
+  chargePlan,
+  checkoutChargeLabel,
+  checkoutChargeNote,
+  dialogChargeLabel,
+  minimumChargeNote,
   keepsChargeKey,
   newChargeKey,
   parsePointCharge,
@@ -49,6 +54,37 @@ test("충전 금액은 부족분 그대로 — 씨마켓 1회 한도(1,000원~1,
   assert.equal(chargeAmountFor(0), 1_000);
   assert.equal(chargeAmountFor(999.2), 1_000);
   assert.equal(chargeAmountFor(25_000_000), POINT_CHARGE_MAX);
+});
+
+test("350P 모자라면 최소 충전 금액 1,000원으로 올리고, 결제 화면·충전 창이 그 금액과 사정을 말한다(대표 12-21)", () => {
+  const plan = chargePlan(144_980, 144_630);
+  assert.deepEqual(plan, { shortage: 350, amount: 1_000, raisedToMinimum: true, capped: false });
+  assert.equal(checkoutChargeLabel(plan), "1,000원 충전하고 주문 확정");
+  assert.equal(dialogChargeLabel(plan), "1,000원 충전하고 주문 완료");
+  assert.equal(minimumChargeNote(plan), "모자란 포인트 350P · 최소 충전 금액 1,000원을 충전합니다");
+  assert.match(checkoutChargeNote(plan), /모자란 포인트 350P · 최소 충전 금액 1,000원을 충전합니다\.$/);
+  // 단추가 모자란 금액(350원)을 말하지 않는다
+  assert.doesNotMatch(checkoutChargeLabel(plan), /350/);
+});
+
+test("모자란 만큼이 1,000원 이상이면 그대로 — 최소 금액 안내는 없다", () => {
+  const plan = chargePlan(144_980, 105_000);
+  assert.deepEqual(plan, { shortage: 39_980, amount: 39_980, raisedToMinimum: false, capped: false });
+  assert.equal(checkoutChargeLabel(plan), "39,980원 충전하고 주문 확정");
+  assert.equal(dialogChargeLabel(plan), "39,980원 충전하고 주문 완료");
+  assert.equal(minimumChargeNote(plan), null);
+  assert.equal(checkoutChargeNote(plan), "주문을 확정하면 모자란 39,980원을 저장 카드로 충전하는 창이 이 화면 위에 열립니다.");
+  // 딱 1,000원 모자라면 올리지 않는다
+  assert.equal(chargePlan(11_000, 10_000).raisedToMinimum, false);
+  assert.equal(minimumChargeNote(chargePlan(10_999, 10_000)), "모자란 포인트 999P · 최소 충전 금액 1,000원을 충전합니다");
+});
+
+test("1회 한도(1,000만 원)를 넘게 모자라면 먼저 한도만큼 — 단추는 «먼저 충전»", () => {
+  const plan = chargePlan(25_000_000, 0);
+  assert.deepEqual(plan, { shortage: 25_000_000, amount: POINT_CHARGE_MAX, raisedToMinimum: false, capped: true });
+  assert.equal(dialogChargeLabel(plan), "10,000,000원 먼저 충전");
+  assert.equal(checkoutChargeLabel(plan), "10,000,000원 충전하고 주문 확정");
+  assert.match(checkoutChargeNote(plan), /한 번에 10,000,000원까지/);
 });
 
 test("결과를 모르는 실패(409·5xx·연결 끊김)만 같은 키를 들고 있는다 — 새 키로 보내면 카드가 두 번 승인될 수 있다", () => {
