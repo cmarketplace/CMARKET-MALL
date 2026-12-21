@@ -222,3 +222,10 @@ test("분류 이름은 가운뎃점·빗금·빈칸·영문 대소문자가 달�
   assert.equal(of("PC주변기기", "디지털/가전"), mock("keyboard"));
   assert.equal(of(null, "잉크·토너·드럼"), mock("toner"));
 });
+
+test("유성펜(모나미 153 같은 유성 볼펜)은 볼펜 그림 — 마커는 네임펜·유성마카·보드마카만", () => {
+  assert.equal(productImage({ imageUrl: null, categoryName: "유성펜", rootCategoryName: "필기구" }), mock("pen"));
+  for (const leaf of ["네임펜", "유성마카", "보드마카"]) {
+    assert.equal(productImage({ imageUrl: null, categoryName: leaf, rootCategoryName: "필기구" }), mock("marker"), leaf);
+  }
+});
