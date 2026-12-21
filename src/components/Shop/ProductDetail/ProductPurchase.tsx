@@ -96,7 +96,8 @@ export default function ProductPurchase({
 
   const facts = chosen && !restricted ? offerFacts(chosen, product) : [];
   const shipping = chosen && !restricted ? shippingNote(chosen, product) : null;
-  const showTrustNote = !restricted && offers.some(offer => offer.trustScore !== null);
+  const showTrustNote = !restricted && offers.some(offer => trustScoreText(offer) !== null);
+  const chosenTrust = chosen ? trustScoreText(chosen) : null;
   const minimumText = minimumReason(minimum);
 
   /*
@@ -224,9 +225,9 @@ export default function ProductPurchase({
               <>
                 <p className="text-text mt-1 flex flex-wrap items-center gap-2 text-lg leading-snug font-semibold break-keep wrap-anywhere">
                   {supplierLabel(chosen)}
-                  {chosen.trustScore !== null && (
+                  {chosenTrust && (
                     <span className="bg-highlight-soft text-highlight-strong rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                      {trustScoreText(chosen.trustScore)}
+                      {chosenTrust}
                     </span>
                   )}
                   {canChooseSupplier && (

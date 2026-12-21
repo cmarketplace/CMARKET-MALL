@@ -90,7 +90,7 @@ npm run dev
 | 공급사 실명·id | 표·직접 구매·업체 최소화 | `offers[].supplierId/supplierName` |
 | 수량 구간 단가 | 슬라이더에 따라 1위 업체가 바뀜 | `offers[].tiers[{minQuantity,price}]` |
 | 6개월 추이 | 스파크라인 | `offers[].trend[]` |
-| 신뢰·낙찰 건수·리드타임·직접구매 가능·배송비 | 대표 오퍼 근거·경로 판정·배송비 | `offers[].trustScore/recentAwards/leadDays/directPurchase/shippingFee/freeShippingOver` |
+| 신뢰·낙찰 건수·리드타임·직접구매 가능·배송비 | 대표 오퍼 근거·경로 판정·배송비 | `offers[].trustPercentile/recentAwards/leadDays/directPurchase/shippingFee/freeShippingOver`(신뢰는 «상위 N%» 만 보이고 점수 `trustScore` 는 안 보인다) |
 | 낙찰가 중앙값 | 밴드 기준선·등급 A/B/C | `items[].benchmark{medianPrice,sampleCount,windowDays,asOf}` |
 | MD 순위·주문 수 | 큐레이션 탭 | `items[].mdRank/popularity` |
 

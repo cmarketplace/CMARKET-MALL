@@ -29,7 +29,7 @@ const COLLAPSED_COUNT = 5
 
 /**
  * 공급사별 값 — 싼 순서의 카드 목록. 이름 · 단가 · N개 합계 · 최저 대비 차이 · 수량 구간 · 추이 ·
- * 배송비 · 납품까지 N영업일 · 최소 주문 · 신뢰 점수.
+ * 배송비 · 납품까지 N영업일 · 최소 주문 · 신뢰 상위 %.
  *
  * 여덟 칸짜리 표였을 때는 구매 칸(약 580px)보다 넓어 마지막 칸이 잘렸고, 휴대폰에서는 표가 화면 전체를
  * 밀어냈다. 카드는 **공급사 이름을 자르지 않고** 줄을 바꾼다 — 누구에게 사는지가 이 목록의 첫 번째 정보다.
@@ -72,7 +72,7 @@ export default function OfferTable({ offers, quantity, bestOfferId, institution 
           const badges = offerBadges(offer.programs)
           const facts = [
             ...offerFactTexts(offer, product),
-            offer.trustScore !== null ? trustScoreText(offer.trustScore) : null,
+            trustScoreText(offer),
             institution ? (offer.directPurchase ? '안전결제 · 직접 구매' : '안전결제만') : null,
           ].filter((fact): fact is string => fact !== null)
 

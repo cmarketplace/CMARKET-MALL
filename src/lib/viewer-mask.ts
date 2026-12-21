@@ -102,6 +102,7 @@ function collapseOffers(offers: CatalogOffer[]): CatalogOffer {
     tiers,
     trend: [],
     trustScore: null,
+    trustPercentile: null,
     recentAwards: null,
     directPurchase: false,
     // 진짜 업체를 숨기면 업체 단위 배송비도 계산할 수 없다 — 확정 시 세모가 잡는다.

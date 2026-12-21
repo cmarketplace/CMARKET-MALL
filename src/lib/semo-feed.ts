@@ -105,6 +105,8 @@ interface StorefrontOfferRow {
   tiers?: Array<{ minQuantity: number; price: number; grossPrice?: number | null }> | null;
   trend?: number[] | null;
   trustScore?: number | null;
+  /** 2026-12-21 세모 #2217 — 없으면 신뢰 표시를 안 띄운다 */
+  trustPercentile?: number | null;
   recentAwards?: number | null;
   directPurchase?: boolean | null;
   shippingFee?: number | null;
@@ -178,6 +180,7 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
       .sort((a, b) => a.minQuantity - b.minQuantity),
     trend: (row.trend ?? []).filter((value): value is number => num(value) !== null),
     trustScore: num(row.trustScore),
+    trustPercentile: num(row.trustPercentile),
     recentAwards: num(row.recentAwards),
     // 값이 안 내려오면 «직접 구매 가능» 으로 본다 — 세모 직거래 모델이 기본이기 때문이다.
     directPurchase: row.directPurchase !== false,

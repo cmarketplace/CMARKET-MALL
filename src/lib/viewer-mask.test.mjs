@@ -31,6 +31,7 @@ function offer(fields) {
     tiers: [],
     trend: [100, 90],
     trustScore: 80,
+    trustPercentile: 10,
     recentAwards: 4,
     directPurchase: true,
     shippingFee: 3000,
@@ -210,6 +211,7 @@ test("가림 — 새로 실리는 것은 금액과 과세 구분뿐(업체 실�
   assert.equal(o.supplierId, null);
   assert.equal(o.supplierName, null);
   assert.equal(o.trustScore, null);
+  assert.equal(o.trustPercentile, null);
   assert.equal(o.leadDays, null);
   assert.equal(o.recentAwards, null);
   assert.deepEqual(o.trend, []);
