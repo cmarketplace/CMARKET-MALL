@@ -175,6 +175,14 @@ const mockupByRoot = new Map(
   Object.entries(MOCKUP_BY_ROOT).map(([name, mockup]) => [normalizeCategory(name), mockup] as const),
 );
 
+/**
+ * 세분류 이름 하나의 목업 키(`public/images/mockup/<키>.svg`) — 이름이 통째로 같을 때만, 없으면 `null`.
+ * 분류 칩 아이콘(`category-icon.ts`)도 이 표를 같이 쓴다.
+ */
+export function mockupForCategory(categoryName: string | null | undefined): string | null {
+  return mockupByCategory.get(normalizeCategory(categoryName)) ?? null;
+}
+
 /** 피드 한 줄의 이미지 — 피드가 준 실제 사진이 언제나 먼저다. */
 export function productImage(row: {
   imageUrl?: string | null;
@@ -192,6 +200,6 @@ export function productImage(row: {
   // 선장품은 세분류가 무엇이든 선물상자 하나 — 품명·세분류(치약·세제·휴지…)로 흩어지지 않게.
   if (root === SEONJANG || category === SEONJANG) return SEONJANG_GIFT;
 
-  const mockup = mockupByCategory.get(category) ?? mockupByRoot.get(root);
+  const mockup = mockupForCategory(row.categoryName) ?? mockupByRoot.get(root);
   return mockup ? `/images/mockup/${mockup}.svg` : NO_IMAGE;
 }

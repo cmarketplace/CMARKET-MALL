@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { iconForCategory, type CategoryIconVariant } from "@/lib/category-icon";
+
 import type { MajorCategory } from "./Shop";
 
 interface ShopCategoryFilterProps {
@@ -14,8 +16,6 @@ interface ShopCategoryFilterProps {
   activeMajorCategory: MajorCategory;
   onMajorCategoryChange: (category: MajorCategory) => void;
 }
-
-type CategoryIconVariant = "grid" | "tag" | "mail" | "pencil" | "eraser" | "book" | "pen" | "magnet" | "ruler" | "clip" | "scissors" | "palette" | "lab" | "shield" | "box";
 
 /**
  * 아이콘 칸 색 — 랜딩 상품 띠(`Landing/CategoryStrip.tsx`)의 파스텔 판(노랑·하늘·연두·살구·분홍)과 같은 면에
@@ -29,61 +29,6 @@ const iconPalettes = [
   { tile: "#fff0df", icon: "#d2712c" },
   { tile: "#f9e8ed", icon: "#c4486f" },
 ];
-
-/**
- * 세모 대분류 20개 → 아이콘. 목록이 DB 에서 고정되어 있으므로 추측하지 않고 못박는다.
- * (세모 items_v2_categories 의 최상위 계층. 2026-08-18 기준)
- *
- * 여기 없는 이름이 오면 아래 정규식으로 넘어간다 — 말단 카테고리 칩과, 대분류가
- * 새로 생겼는데 이 표를 아직 못 고친 경우를 함께 받아 준다.
- */
-const MAJOR_CATEGORY_ICONS: Record<string, CategoryIconVariant> = {
-  "실험/연구실": "lab",
-  "사무용품": "tag",
-  "필기구": "pen",
-  "사무기기": "book",
-  "복사용지&지류용품": "mail",
-  "화일/바인더": "book",
-  "잉크/토너/드럼": "pen",
-  "디자인문구/학용품": "pencil",
-  "미술/화방용품": "palette",
-  "도장/상패": "clip",
-  "금고/사무용가구": "box",
-  "산업/MRO자재": "shield",
-  "디지털/가전": "box",
-  "생활/주방": "scissors",
-  "식품/건강": "box",
-  "패션/뷰티": "palette",
-  "취미/레저/계절": "palette",
-  "모바일쿠폰": "mail",
-  "선장품": "box",
-  "의무구매": "shield",
-  "기타": "box",
-};
-
-function iconForCategory(category: string): CategoryIconVariant {
-  if (category === "전체") return "grid";
-  // 의무구매 칩(제도 이름)
-  if (/장애인|생산품|표준사업장|여성기업|사회적기업|창업기업|중소기업|기술개발제품|녹색제품|혁신제품/.test(category)) return "shield";
-
-  const major = MAJOR_CATEGORY_ICONS[category];
-  if (major) return major;
-
-  if (/봉투|서식|장부/.test(category)) return "mail";
-  if (/샤프|연필/.test(category)) return "pencil";
-  if (/수정펜|지우개/.test(category)) return "eraser";
-  if (/제본/.test(category)) return "book";
-  if (/유성펜|수성펜|볼펜|마커/.test(category)) return "pen";
-  if (/자석/.test(category)) return "magnet";
-  if (/제도|자\/각도기/.test(category)) return "ruler";
-  if (/집게|클립|크립|핀|책철/.test(category)) return "clip";
-  if (/칼|가위/.test(category)) return "scissors";
-  if (/미술|학용/.test(category)) return "palette";
-  if (/시약|용액|화학|산|알코올|초자|유리|비커|플라스크/.test(category)) return "lab";
-  if (/사무|문구|명찰|용지/.test(category)) return "tag";
-  if (/위생|보호|장갑|마스크/.test(category)) return "shield";
-  return "box";
-}
 
 function FilledCategoryIcon({ variant, palette }: { variant: CategoryIconVariant; palette: (typeof iconPalettes)[number] }) {
   const main = "fill-[var(--icon-main)]";
@@ -290,7 +235,8 @@ export default function ShopCategoryFilter({
         >
           {["전체", ...categories].map((category, index) => {
             const isActive = activeCategory === category;
-            const iconVariant = iconForCategory(category);
+            // 이름이 통째로 같을 때만 고른다(`lib/category-icon.ts`) — 의무구매 탭 아래 칩은 제도 이름이라 방패
+            const iconVariant = iconForCategory(category, activeMajorCategory);
             const palette = iconPalettes[index % iconPalettes.length];
 
             return (

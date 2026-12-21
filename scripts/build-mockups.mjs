@@ -1,10 +1,12 @@
 // 사진 없는 상품에 넣는 목업 그림을 만든다(직접 그린 그림 — 남의 사진·그림 없음).
-// 고치면: node scripts/build-mockups.mjs public/images/mockup
+// 고치면: node scripts/build-mockups.mjs public/images
+//   → mockup/<키>.svg · seonjang-gift.svg(선장품 선물상자) · landing/toner-set-generic.svg(랜딩 토너 바꿔 끼울 그림)
 //
 // FITI-MRO 의 같은 파일(PR #21, 72c1912)을 그대로 가져왔다 — 위 50개는 FITI 몰과 같은 그림이다.
 // 세모네모만 파는 «실험/연구실» 그림 6개(flask·reagent·pipette·syringe·vial·cylinder)를 아래에 더했다.
 import fs from 'node:fs'
 const OUT=process.argv[2]
+fs.mkdirSync(`${OUT}/mockup`,{recursive:true});fs.mkdirSync(`${OUT}/landing`,{recursive:true})
 let defs,n
 const G=(a,b,d='v',m)=>{const i='g'+n++;const [x2,y2]=d==='h'?[1,0]:d==='d'?[1,1]:[0,1];defs+=`<linearGradient id="${i}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/>${m?`<stop offset=".5" stop-color="${m}"/>`:''}<stop offset="1" stop-color="${b}"/></linearGradient>`;return `url(#${i})`}
 const R=(a,b)=>{const i='g'+n++;defs+=`<radialGradient id="${i}" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;return `url(#${i})`}
@@ -18,6 +20,10 @@ const lite=(x,y,w,h,o=.35,rx=4)=>r(x,y,w,h,'#fff',rx,`opacity="${o}"`)
 // 펜 한 자루(세로) — 몸통 색 a→b, 길이 L, 두께 W
 const pen=(a,b,L=250,W=26,tip='#59616d')=>p(`M${-W/2} ${L/2-46}H${W/2}L5 ${L/2-8}H-5Z`,G('#dfe4ea','#8d97a5','h','#f7f9fb'))+p(`M-4 ${L/2-9}H4L1.5 ${L/2+3}H-1.5Z`,tip)+r(-W/2,-L/2+22,W,L-66,G(b,b,'h',a),3)+r(-W/2-1,-L/2+70,W+2,7,G('#8d97a5','#8d97a5','h','#eef2f6'),2)+r(-W/2+2,-L/2,W-4,26,G(b,b,'h',a),5)+r(W/2-3,-L/2+20,7,86,G('#aeb7c3','#7d8794'),3)+lite(-W/2+5,-L/2+30,4,L-90,.5,2)
 const marker=(a,b,L=230,W=46,tip)=>p(`M-9 ${L/2-26}H9L6 ${L/2+2}L-7 ${L/2-6}Z`,tip||b)+p(`M${-W/2+4} ${L/2-60}H${W/2-4}L12 ${L/2-22}H-12Z`,G('#c8cfd8','#c8cfd8','h','#fff'))+r(-W/2,-L/2,W,L-58,G('#d5dbe3','#c5ccd6','h','#ffffff'),7)+r(-W/2,-L/2+42,W,74,G(b,b,'h',a))+r(-W/2,-L/2,W,24,G(b,b,'h',a),7)+lite(-W/2+7,-L/2+6,6,L-74,.45,3)
+// 선물상자 — 선장품 대표 그림(아래)과 «기프트세트» 목업이 같이 쓴다. 우체국 무늬 없이 보통 상자(대표 12-22).
+const GIFT=()=>{const rb=G('#ffffff','#f3dcd6','h','#ffffff'),st='stroke="#e8b9b0" stroke-width="3"';return r(132,200,216,132,G('#b52a25','#b52a25','h','#ef6a62'),10)+r(132,204,216,14,'#7a1814',0,'opacity=".16"')+r(116,160,248,48,G('#d9483f','#d9483f','h','#f58a80'),10)+lite(128,166,224,6,.35,3)+r(222,160,36,172,rb)+s('M222 208V332M258 208V332','#e8b9b0',2,'opacity=".8"')+p('M240 162C214 120 166 118 172 148C177 170 214 170 240 162Z',rb,st)+p('M240 162C266 120 314 118 308 148C303 170 266 170 240 162Z',rb,st)+p('M232 170L214 204H228L240 178Z',rb,st)+p('M248 170L266 204H252L240 178Z',rb,st)+c(240,162,14,rb,st)}
+// 랜딩 «프린터 토너 4색 세트» 자리에 바꿔 끼울 그림(대표 12-22) — 상표·글자 없는 토너 네 개, 배경 없음. 지금은 아무도 안 쓴다.
+const TONER=()=>{const cart=(y,col,chip)=>p(`M80 ${y}L150 ${y-50}H560L490 ${y}Z`,G('#5f6b80','#4b535f'))+r(80,y,410,72,G('#3a424e','#1e232b'),8)+p(`M490 ${y}L560 ${y-50}V${y+22}L490 ${y+72}Z`,'#15191f')+p(`M108 ${y-4}Q118 ${y-36} 178 ${y-44}H536Q516 ${y-12} 478 ${y-4}Z`,G('#7d8794','#4b535f'))+p(`M118 ${y-8}L134 ${y-22}H250L234 ${y-8}Z`,col)+r(104,y+18,92,34,'#2a3038',5)+r(436,y+12,40,48,'#2a3038',8)+s(`M446 ${y+24}H466M446 ${y+36}H466M446 ${y+48}H466`,'#5f6b80',3)+r(114,y+27,40,16,chip??col,3)+[0,1,2,3,4,5].map(i=>s(`M${320+i*16} ${y+16}V${y+56}`,'#11151a',3)).join('')+lite(92,y+6,386,4,.18,2)+s(`M150 ${y-50}H560`,'#8d97a5',2,'opacity=".6"');return cart(170,'#29b6e8')+cart(275,'#e0398f')+cart(380,'#f5c518')+cart(485,'#8d97a5','#11151a')}
 const A={
  tape:()=>e(262,214,104,104,G('#e9c27a','#b98332','d'))+e(240,206,104,104,G('#f8dfa8','#dba951','d'))+e(240,206,62,62,G('#c99a55','#a8773a','d'))+e(247,210,56,58,'#f3f5f8')+e(240,206,104,104,'none','stroke="#fff" stroke-opacity=".5" stroke-width="3"')+p('M318 268L386 300L372 330L296 292Z',G('#f3d28d','#dba951','h'),'opacity=".92"')+s('M170 150A90 90 0 0 1 226 120','#fff',9,'opacity=".6"'),
 
@@ -81,12 +87,29 @@ const A={
 
 const TONE={sticky:'#fff8e3',paint:'#f8f1fb',flower:'#fdf1f4',tea:'#f1f7ec',coffee:'#f8f2ec',box:'#f8f3ec',brush:'#f8f1fb',envelope:'#f8f3ec',stamp:'#f8f3ee',toolbox:'#fbf1ee'}
 for(const [k,f] of Object.entries(A)){defs='';n=0;const body=f();const bg=TONE[k]??'#eef4fb'
- fs.writeFileSync(`${OUT}/${k}.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480" role="img" aria-label="대표 이미지(실제 상품 사진 아님)">
+ fs.writeFileSync(`${OUT}/mockup/${k}.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480" role="img" aria-label="대표 이미지(실제 상품 사진 아님)">
 <defs><radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${bg}"/></radialGradient><radialGradient id="sh"><stop offset="0" stop-color="#1b2a41" stop-opacity=".3"/><stop offset="1" stop-color="#1b2a41" stop-opacity="0"/></radialGradient>${defs}</defs>
 <rect width="480" height="480" fill="url(#bg)"/>
 <ellipse cx="244" cy="362" rx="156" ry="19" fill="url(#sh)"/>
 <g transform="translate(0 22)">${body}</g>
 <text x="240" y="438" text-anchor="middle" font-family="Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif" font-size="20" fill="#7a8698">대표 이미지</text>
+</svg>
+`)}
+const FONT="Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif"
+// 선장품 대표 그림 — 예전(09-07) 그림과 같은 800 판·같은 글자
+{defs='';n=0;const body=GIFT()
+fs.writeFileSync(`${OUT}/seonjang-gift.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="선장품 선물 상자 대표 이미지(실제 상품 사진 아님)">
+<defs><radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fdf0ee"/></radialGradient><radialGradient id="sh"><stop offset="0" stop-color="#1b2a41" stop-opacity=".3"/><stop offset="1" stop-color="#1b2a41" stop-opacity="0"/></radialGradient>${defs}</defs>
+<rect width="800" height="800" fill="url(#bg)"/>
+<g transform="scale(1.6667)"><ellipse cx="244" cy="362" rx="156" ry="19" fill="url(#sh)"/><g transform="translate(0 22)">${body}</g></g>
+<text x="400" y="718" text-anchor="middle" font-family="${FONT}" font-size="30" font-weight="600" fill="#5f6b80">우체국 선장품</text>
+<text x="400" y="752" text-anchor="middle" font-family="${FONT}" font-size="20" fill="#7a8698">대표 이미지 · 실제 상품 사진 준비 중</text>
+</svg>
+`)}
+{defs='';n=0;const body=TONER()
+fs.writeFileSync(`${OUT}/landing/toner-set-generic.svg`,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="프린터 토너 네 가지 색 그림">
+<defs>${defs}</defs>
+<g transform="translate(-20 0)">${body}</g>
 </svg>
 `)}
 console.log(Object.keys(A).length)

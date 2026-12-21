@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { NO_IMAGE, SEONJANG_GIFT, normalizeCategory, productImage } = await import("./product-image.ts");
+const { NO_IMAGE, SEONJANG_GIFT, mockupForCategory, normalizeCategory, productImage } = await import("./product-image.ts");
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const PUBLIC = join(ROOT, "public");
@@ -125,17 +125,41 @@ test("목업 폴더의 그림은 모두 표에서 쓰이고, 모두 «대표 이
   }
 });
 
-test("목업 그림은 scripts/build-mockups.mjs 가 만든 것과 한 글자도 다르지 않다", () => {
+test("목업·선장품 선물상자·토너 그림은 scripts/build-mockups.mjs 가 만든 것과 한 글자도 다르지 않다", () => {
   const out = mkdtempSync(join(tmpdir(), "mockup-"));
   try {
     execFileSync(process.execPath, [join(ROOT, "scripts/build-mockups.mjs"), out]);
     for (const file of readdirSync(MOCKUP_DIR)) {
-      assert.equal(readFileSync(join(out, file), "utf8"), readFileSync(join(MOCKUP_DIR, file), "utf8"), file);
+      assert.equal(readFileSync(join(out, "mockup", file), "utf8"), readFileSync(join(MOCKUP_DIR, file), "utf8"), file);
     }
-    assert.equal(readdirSync(out).length, readdirSync(MOCKUP_DIR).length);
+    assert.equal(readdirSync(join(out, "mockup")).length, readdirSync(MOCKUP_DIR).length);
+    for (const file of ["seonjang-gift.svg", "landing/toner-set-generic.svg"]) {
+      assert.equal(readFileSync(join(out, file), "utf8"), readFileSync(join(PUBLIC, "images", file), "utf8"), file);
+    }
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test("선장품 선물상자는 우체국 무늬 없는 보통 상자, 토너 그림에는 글자·상표가 없다(대표 12-22)", () => {
+  const gift = readFileSync(join(PUBLIC, SEONJANG_GIFT), "utf8");
+  assert.match(gift, /viewBox="0 0 800 800"/);
+  assert.doesNotMatch(gift, /제비|상징|<image|data:/);
+  const toner = readFileSync(join(PUBLIC, "images/landing/toner-set-generic.svg"), "utf8");
+  assert.doesNotMatch(toner, /<text|<image|data:|\b(samsung|hp|canon|xerox|brother)\b/i);
+});
+
+test("아무도 안 쓰는 그림은 지웠다 — 예전 대분류 그림 19장, 랜딩 견적서 사진", () => {
+  assert.ok(!existsSync(join(PUBLIC, "images/category")));
+  assert.ok(!existsSync(join(PUBLIC, "images/landing/quote-comparison.webp")));
+});
+
+test("mockupForCategory — 세분류 이름이 통째로 같을 때만 목업 키", () => {
+  assert.equal(mockupForCategory("형광펜"), "highlighter");
+  assert.equal(mockupForCategory(" 형광펜 "), "highlighter");
+  assert.equal(mockupForCategory("형광"), null);
+  assert.equal(mockupForCategory(null), null);
+  assert.equal(mockupForCategory(""), null);
 });
 
 test("분류를 모르면 «사진 준비 중» 판이다", () => {
