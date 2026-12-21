@@ -11,6 +11,7 @@ import {
 } from '@/lib/shop-member'
 import {
   allowedPaymentMethods,
+  companyPaymentProblem,
   type CustomerType,
   type OrderPaymentInput,
   type OrderRoute,
@@ -38,8 +39,9 @@ export const maxDuration = 60
  *   3) **금액** — 스텁 단계에서는 화면 스냅샷 단가·배송비를 받아 서버가 합산하고,
  *      세모 연동 후에는 단가 자체를 받지 않는다(카탈로그·견적서가 재확정).
  *   4) **경로·결제수단** — 세모 규칙(`order-types.ts` `allowedPaymentMethods`)을 여기서
- *      먼저 거른다. 공급기업은 안전결제 + 카드·포인트 선불만, 직접 구매는 후불만. 서버(세모)가
- *      최종 판정이지만, 여기서 같은 문구로 400 을 내면 «화면은 막았는데 API 는 통과» 가 없다.
+ *      먼저 거른다. 공급기업은 안전결제 + 포인트 선불만(새 주문의 카드는 거절 — 대금 예치 뒤 접수, 2026-12-16),
+ *      직접 구매는 후불만. 서버(세모)가 최종 판정이지만, 여기서 같은 문구로 400 을 내면 «화면은 막았는데
+ *      API 는 통과» 가 없다.
  *   5) **카드 결제 입력** — 결제창에서 고른 씨마켓 저장카드 id(+잠금 카드면 비밀번호 6자리).
  *      몰은 저장·로그하지 않고 세모로 넘긴다.
  *   6) **견적서** — 견적번호가 오면 내 견적서인지·유효기간 안인지 확인한다. 세모가 그
@@ -161,10 +163,10 @@ function resolveTerms(
     if (requestedRoute !== 'SAFE') {
       return '공급기업·씨마켓 직원 주문은 씨마켓 구매대행(안전결제)으로만 받습니다 — 직접구매는 발주기관만 고를 수 있습니다.'
     }
-    if (requested !== 'CARD' && requested !== 'POINT') {
-      return '공급기업·씨마켓 직원 주문은 카드 또는 포인트 선불로만 결제할 수 있습니다(후불 불가).'
-    }
-    return { route: 'SAFE', paymentMethod: requested }
+    // 기업끼리의 거래는 대금이 씨마켓에 예치된 뒤 접수된다 — 카드는 포인트 충전(`/api/shop/point-charges`)에만 쓴다.
+    const problem = companyPaymentProblem(requested)
+    if (problem) return problem
+    return { route: 'SAFE', paymentMethod: 'POINT' }
   }
 
   if (requestedRoute === 'DIRECT') {

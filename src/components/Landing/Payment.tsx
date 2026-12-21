@@ -7,7 +7,8 @@ import { RevealCard, RevealSection } from "./SectionReveal";
  * 결제 — 기관과 기업이 서로 다르게 낸다.
  *
  * 지금 운영에서 되는 것만 적는다(`CheckoutView.tsx`): 발주기관은 세금계산서 후불을 고를 수 있고, 기업은
- * 카드·포인트로 먼저 낸다. 포인트를 카드로 충전하는 팝업(몰 #27)은 아직 운영에 없어 적지 않는다.
+ * 씨마켓에 포인트를 먼저 맡기고 주문한다(대표 2026-12-16 — 카드로 바로 결제하지 않는다). 포인트가 모자라면
+ * 주문 화면 위의 충전 창에서 저장 카드로 모자란 만큼 충전한다(몰 #63).
  *
  * 짜임은 «같은 물건인데» 섹션과 같은 리틀리 타일이다 — 옅은 회색 큰 칸에 그림 하나, 그 아래 굵은 제목과 옅은 설명.
  * 그림은 코드로 그린다. 카드사·결제사 로고는 넣지 않는다(쓸 수 있는지 확인하지 않았다).
@@ -26,16 +27,16 @@ const BUYERS = [
   {
     key: "biz",
     label: "기업",
-    headline: "카드·포인트로 바로 결제",
+    headline: "포인트를 먼저 맡기고 주문",
     points: [
-      "견적을 기다리지 않고 바로 주문합니다",
+      "씨마켓 포인트가 모자라면 주문 화면에서 저장 카드로 충전합니다",
       "여러 업체 중 가장 낮은 가격이 적용됩니다",
     ],
     Art: CardsArt,
   },
 ];
 
-/** 기업 — 카드 두 장. 뒤는 옅은 회색으로 기울이고, 앞은 파란 카드. */
+/** 기업 — 카드 두 장(포인트를 채우는 저장 카드)과 «포인트로 결제» 표. 뒤는 옅은 회색으로 기울이고, 앞은 파란 카드. */
 function CardsArt() {
   return (
     <div
@@ -70,6 +71,10 @@ function CardsArt() {
           <span className="block h-4 w-[48%] rounded-full bg-white/20" />
         </span>
       </div>
+      <span className="absolute -right-[2%] -bottom-[8%] flex items-center gap-2 rounded-[16px] bg-[#191f28] px-4 py-3 text-sm font-semibold whitespace-nowrap text-white shadow-[0_12px_28px_rgba(25,31,40,0.2)] sm:px-5 sm:py-3.5 sm:text-lg">
+        <Check className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={3} />
+        포인트로 결제
+      </span>
     </div>
   );
 }
@@ -127,8 +132,7 @@ export default function Payment() {
             <>
               기관은 <span className="keyword-gradient-glow">후불</span>로,
               <br />
-              기업은 <span className="keyword-gradient-glow">카드·포인트</span>
-              로
+              기업은 <span className="keyword-gradient-glow">포인트</span>로
             </>
           }
         />
