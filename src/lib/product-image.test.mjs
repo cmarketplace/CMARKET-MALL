@@ -62,8 +62,8 @@ test("세분류 목업이 먼저, 모르는 세분류면 대분류 목업, 섞�
 
 test("«종이컵» — 품명에 «컵» 이 있어도 비커·그릇 사진이 아니다", () => {
   const name = "종이컵 6.5oz 1,000개";
-  // 운영 세모 분류: 생활/주방 > 일회용품/용기 → 맞는 그림이 없어 상자
-  assert.equal(of("일회용품/용기", "생활/주방", name), mock("box"));
+  // 운영 세모 분류: 생활/주방 > 일회용품/용기 → 종이컵·일회용 용기 그림(12-22)
+  assert.equal(of("일회용품/용기", "생활/주방", name), mock("disposable"));
   // 예시 카탈로그 분류(세모 이름이 아님) → 모르는 분류라 «사진 준비 중»
   assert.equal(of("일회용품", "위생·청소", name), NO_IMAGE);
   // 분류 없이 품명만 오는 줄(링크 상품)
@@ -97,6 +97,43 @@ test("실험/연구실(세모네모만) — 시약·초자류는 그 그림, 나
   for (const leaf of ["시험기기", "시편", "실험동물"]) assert.equal(of(leaf, "실험/연구실"), mock("box"), leaf);
 });
 
+test("생활/주방 세분류 12가지(대표 12-22) — 이름 그대로 그 그림", () => {
+  const cases = {
+    "냄비/솥": "pot",
+    "후라이팬/궁중팬/그릴팬": "pan",
+    "밀폐/보관용기": "container",
+    "위생백/롤백/위생장갑": "gloves",
+    고무장갑: "gloves",
+    "식기/접시": "dishes",
+    수저: "dishes",
+    "마스크/방역용품": "mask",
+    주방세제: "detergent",
+    기프트세트: "gift",
+    "캐릭터/선물세트": "gift",
+    구강위생용품: "toothbrush",
+    바디케어: "pump",
+    헤어케어: "pump",
+    샴푸: "pump",
+    "핸드/풋케어": "pump",
+    "일반/호텔타올": "towel",
+    "이불/담요": "towel",
+    "베개/쿠션/베개커버": "towel",
+    "일회용품/용기": "disposable",
+    위생용품: "tissue",
+    밴드: "firstaid",
+    "파티용품/포장용품": "box",
+  };
+  for (const [leaf, mockup] of Object.entries(cases)) {
+    assert.equal(of(leaf, "생활/주방"), mock(mockup), leaf);
+    assert.ok(existsSync(join(MOCKUP_DIR, `${mockup}.svg`)), mockup);
+  }
+  // 이름이 조금만 달라도 대분류 상자 — «장갑»(산업/MRO자재·패션/뷰티)은 고무장갑 그림이 아니다
+  assert.equal(of("장갑", "패션/뷰티"), mock("box"));
+  assert.equal(of("마스크", "생활/주방"), mock("box"));
+  // 선장품 아래 같은 이름은 여전히 선물상자 하나
+  assert.equal(of("냄비/솥", "선장품"), SEONJANG_GIFT);
+});
+
 test("선장품은 세분류가 무엇이든 선물상자 하나", () => {
   assert.equal(of(null, "선장품"), SEONJANG_GIFT);
   assert.equal(of("화장지", "선장품", "치약 120g"), SEONJANG_GIFT);
@@ -116,7 +153,7 @@ test("목업 폴더의 그림은 모두 표에서 쓰이고, 모두 «대표 이
   const source = readFileSync(new URL("./product-image.ts", import.meta.url), "utf8");
   const used = new Set([...source.matchAll(/^ {2}(\w+): \[/gm), ...source.matchAll(/: "(\w+)",$/gm)].map((m) => m[1]));
   const files = readdirSync(MOCKUP_DIR).map((file) => file.replace(/\.svg$/, ""));
-  assert.equal(files.length, 56);
+  assert.equal(files.length, 68);
   assert.deepEqual([...used].sort(), [...files].sort());
   for (const file of readdirSync(MOCKUP_DIR)) {
     const svg = readFileSync(join(MOCKUP_DIR, file), "utf8");

@@ -85,6 +85,7 @@ const MOCKUP_ICONS: Readonly<Record<string, CategoryIconVariant>> = {
   envelope: "mail",
   paper: "mail",
   firstaid: "shield",
+  mask: "shield",
   highlighter: "pen",
   marker: "pen",
   pen: "pen",

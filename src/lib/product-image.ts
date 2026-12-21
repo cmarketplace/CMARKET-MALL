@@ -76,7 +76,7 @@ const MOCKUP_BY_CATEGORY: Record<string, readonly string[]> = {
   binder: ["바인더", "상장용품/방명록", "화일케이스", "특수화일/포트폴리오/도면화일", "명함철"],
   blocks: ["교육완구", "학습교구"],
   bottle: ["기능성음료", "쥬스/과즙음료", "탄산/청량음료", "생수/탄산수"],
-  box: ["포장재", "파티용품/포장용품", "밀폐/보관용기"],
+  box: ["포장재", "파티용품/포장용품"],
   brush: ["붓", "서예용품"],
   cabinet: ["캐비닛/락커장", "금고", "사물함/서류함"],
   chair: ["사무용 의자", "다용도 의자"],
@@ -86,7 +86,7 @@ const MOCKUP_BY_CATEGORY: Record<string, readonly string[]> = {
   coffee: ["커피", "와인/커피/기타"],
   disc: ["CD/DVD/케이스/보관함"],
   envelope: ["봉투/서식/장부"],
-  firstaid: ["의약외품", "안전용품"],
+  firstaid: ["의약외품", "안전용품", "밴드"],
   flower: ["꽃배달", "화분/꽃배달/액자"],
   golf: ["골프용품", "골프공/세트"],
   highlighter: ["형광펜"],
@@ -114,7 +114,7 @@ const MOCKUP_BY_CATEGORY: Record<string, readonly string[]> = {
   table: ["회의용 테이블/강의용 책상", "데스크/서랍"],
   tape: ["풀/접착제/테이프/컷터기"],
   tea: ["차/전통음료"],
-  tissue: ["화장지", "물티슈"],
+  tissue: ["화장지", "물티슈", "위생용품"],
   toner: ["잉크/토너/드럼"],
   toolbox: ["수공구", "공구세트", "철물/DIY 보수", "줄자"],
   tray: ["서류받침/책꽂이/서류꽂이", "독서대/케이스", "모니터클립/북스탠드", "수납정리용품"],
@@ -129,6 +129,21 @@ const MOCKUP_BY_CATEGORY: Record<string, readonly string[]> = {
   reagent: ["시약/물질"],
   syringe: ["주사기", "실린지"],
   vial: ["바이알"],
+
+  // ── 세모네모만: 생활/주방(대표 12-22). 운영 c-point 에서 사진 없이 상자로 떨어지던 6,019개 가운데 많은 세분류부터.
+  //    FITI 표와 다른 곳: «밀폐/보관용기» 는 상자 → 밀폐용기, «밴드» 는 구급함(firstaid), «위생용품» 은 휴지(tissue).
+  container: ["밀폐/보관용기"],
+  detergent: ["주방세제"],
+  dishes: ["식기/접시", "수저"],
+  disposable: ["일회용품/용기"],
+  gift: ["기프트세트", "캐릭터/선물세트"],
+  gloves: ["위생백/롤백/위생장갑", "고무장갑"],
+  mask: ["마스크/방역용품"],
+  pan: ["후라이팬/궁중팬/그릴팬"],
+  pot: ["냄비/솥"],
+  pump: ["바디케어", "헤어케어", "샴푸", "핸드/풋케어"],
+  toothbrush: ["구강위생용품"],
+  towel: ["일반/호텔타올", "이불/담요", "베개/쿠션/베개커버"],
 };
 
 /**
