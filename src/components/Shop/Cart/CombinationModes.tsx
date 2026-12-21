@@ -2,10 +2,12 @@
 
 import {
   COMBINATION_LABEL,
-  combinationAmounts,
   type CombinationMode,
   type CombinationResult,
 } from '@/lib/cart-combination'
+// 이 칸은 발주기관에게만 보인다 — 카드의 금액은 발주기관이 실제로 내는 «업체별 계약 금액의 합» 이다(대표 2026-12-21).
+// 요약의 «총 결제 금액»(`CartSummary`)과 같은 값이라 카드와 요약이 1원도 어긋나지 않는다.
+import { directOrderAmounts as combinationAmounts } from '@/lib/direct-contracts'
 
 interface CombinationModesProps {
   mode: CombinationMode

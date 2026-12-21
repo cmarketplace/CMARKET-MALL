@@ -11,6 +11,7 @@ import {
   SemoFeedError,
   type StorefrontCategoryGroup,
 } from "@/lib/catalog";
+import { forViewerList } from "@/lib/direct-offers";
 import type { MandatoryProgramIndex } from "@/lib/mandatory";
 import { attachSocialProof } from "@/lib/reactions-server";
 import { getShopMember } from "@/lib/shop-member";
@@ -40,7 +41,11 @@ export default async function ShopPage() {
     categories = index;
     mandatory = programs;
     // 반응 스위치가 꺼져 있으면 받은 그대로 돌려준다(배지 없음).
-    initialItems = await attachSocialProof(maskProducts(page.items, member?.tier ?? null), member);
+    // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewerList`) — 기업은 그대로
+    initialItems = await attachSocialProof(
+      forViewerList(maskProducts(page.items, member?.tier ?? null), member?.customerType),
+      member,
+    );
     initialTotal = page.total;
   } catch (error) {
     // 피드가 죽은 것과 «상품이 없는 쇼핑몰» 은 손님에게 다르게 보여야 한다.

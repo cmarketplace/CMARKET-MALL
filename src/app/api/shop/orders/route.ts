@@ -10,7 +10,7 @@ import {
   semoPayerMemberId,
 } from '@/lib/shop-member'
 import {
-  allowedPaymentMethods,
+  institutionOrderTerms,
   type CustomerType,
   type OrderPaymentInput,
   type OrderRoute,
@@ -148,6 +148,10 @@ function parsePayment(raw: unknown): OrderPaymentInput | null | string {
 /**
  * 세모 `resolveOpenMallOrderTerms` 와 같은 표로 경로·결제수단을 확정한다.
  * 규칙 밖의 조합은 세모가 내는 것과 같은 문구로 400 — 화면이 오래된 탭이어도 말이 같다.
+ *
+ * 발주기관은 공급사 직접 구매 + 세금계산서 후불만이다(대표 2026-12-16, `institutionOrderTerms`). 발주기관 세션이
+ * 안전결제·카드·포인트를 보내면(12-16 전에 열어 둔 화면) 여기서 400 이다 — 세모보다 몰이 먼저 좁히고, 세모는 뒤따라
+ * 같은 판정을 한다.
  */
 function resolveTerms(
   customerType: CustomerType,
@@ -167,19 +171,8 @@ function resolveTerms(
     return { route: 'SAFE', paymentMethod: requested }
   }
 
-  if (requestedRoute === 'DIRECT') {
-    if (requested && requested !== 'TAX_INVOICE') {
-      return '직접구매는 공급사별 세금계산서 후불입니다 — 카드·포인트 결제는 안전결제에서 고르세요.'
-    }
-    return { route: 'DIRECT', paymentMethod: 'TAX_INVOICE' }
-  }
-
-  // 발주기관이 결제수단을 안 보내면 후불 — 기관 구매의 기본값이자 화면의 기본 선택.
-  const paymentMethod = requested ?? 'TAX_INVOICE'
-  if (!allowedPaymentMethods(customerType, 'SAFE').includes(paymentMethod)) {
-    return '고를 수 없는 결제수단입니다.'
-  }
-  return { route: 'SAFE', paymentMethod }
+  // 발주기관 — 공급사와 직접 계약·공급사별 후불만(대표 2026-12-16). 안전결제·카드·포인트(12-16 전에 열어 둔 화면)는 400.
+  return institutionOrderTerms(rawRoute, rawMethod)
 }
 
 export async function POST(request: Request) {

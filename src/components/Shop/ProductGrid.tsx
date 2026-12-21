@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Heart, Search } from "lucide-react";
 
 import { useShop } from "@/app/providers/ShopProvider";
-import { productCustomerPrice } from "@/lib/offer-pricing";
+import { comparePriceForViewer } from "@/lib/direct-offers";
 import type { Product } from "./product.data";
 import ProductCard from "./ProductCard";
 import ProductCardSkeleton from "./ProductCardSkeleton";
@@ -192,8 +192,8 @@ export default function ProductGrid({
     serverMode || sortOrder === "recommended" || sortOrder === "reorder"
       ? filteredProducts
       : [...filteredProducts].sort((a, b) => {
-          if (sortOrder === "price_asc") return productCustomerPrice(a) - productCustomerPrice(b);
-          if (sortOrder === "price_desc") return productCustomerPrice(b) - productCustomerPrice(a);
+          // 발주기관에게 «직접 계약 업체 없음» 상품은 어느 가격순이든 맨 뒤(대표 2026-12-22) — 기업 목록엔 그런 상품이 없다
+          if (sortOrder === "price_asc" || sortOrder === "price_desc") return comparePriceForViewer(a, b, sortOrder);
 
           return a.name.localeCompare(b.name, "ko");
         });

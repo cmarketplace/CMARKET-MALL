@@ -152,6 +152,11 @@ const CATALOG: StubProductSpec[] = [
       { supplier: 'S3', price: 6_800, trend: 'flat' },
       { supplier: 'S1', price: 7_200, trend: 'flat' },
     ], benchmark: { median: 7_000, samples: 9 } },
+  // 직접 계약을 받지 않는 업체(서울MRO)만 파는 예시 — 발주기관 화면의 «직접 계약 업체 없음» 을 눌러 보는 용도(2026-12-22)
+  { id: 'st-stirbar-set', name: '마그네틱 교반 바 10종 세트 (PTFE)', root: '실험·연구실', leaf: '초자', manufacturer: '대한과학', unit: '세트', spec1: '7~50mm · 10종', img: PRODUCT_IMAGES.glass, popularity: 31,
+    offers: [
+      { supplier: 'S3', price: 15_400, trend: 'flat' },
+    ], benchmark: null },
   { id: 'st-ethanol-95', name: '에탄올 95% 시약급 4L', root: '실험·연구실', leaf: '시약', manufacturer: '대정화금', unit: '병', spec1: '95% · 4L', spec2: '64-17-5', img: PRODUCT_IMAGES.reagent, popularity: 152,
     offers: [
       { supplier: 'S3', price: 18_500, trend: 'down' },
@@ -225,6 +230,9 @@ const CAS_RE = /^\d{2,7}-\d{2}-\d$/
 function toProduct(spec: StubProductSpec, withOffers: boolean): Product {
   const offers = buildOffers(spec)
   const prices = offers.map(offer => offer.price)
+  // 세모에 요청해 둔 «직접 계약 기준 값»(`semo-feed.ts` directOfferCount…)을 예시 카탈로그가 자기 오퍼로 채운다 —
+  // 목록 줄에는 오퍼가 없어 발주기관 값(`forDirectViewer`)을 셀 근거가 이것뿐이다.
+  const directPrices = offers.filter(offer => offer.directPurchase !== false).map(offer => offer.price)
   const isCas = Boolean(spec.spec2 && CAS_RE.test(spec.spec2))
   const specLine = [spec.spec1, spec.spec2, spec.spec3].filter(Boolean).join(' · ')
 
@@ -251,6 +259,10 @@ function toProduct(spec: StubProductSpec, withOffers: boolean): Product {
     benchmark: buildBenchmark(spec),
     mdRank: spec.mdRank ?? null,
     popularity: spec.popularity,
+    directOfferCount: directPrices.length,
+    directPrice: directPrices.length > 0 ? Math.min(...directPrices) : null,
+    directGrossPrice: null,
+    directMaxPrice: directPrices.length > 0 ? Math.max(...directPrices) : null,
     ...(withOffers ? { offers } : {}),
   }
 }

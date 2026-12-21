@@ -17,12 +17,13 @@ import {
   SemoFeedError,
   type Curation,
 } from '@/lib/catalog'
+import { forViewerList } from '@/lib/direct-offers'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
 import { loadSection } from '@/lib/section-load'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
 import { getShopMember, payerMissing, semoPayerMemberId, type ShopMember } from '@/lib/shop-member'
-import type { SubscriptionPlan } from '@/lib/subscription-types'
+import { subscriptionBillingFor, type SubscriptionPlan } from '@/lib/subscription-types'
 
 // «누가 보는가»(재주문 판)와 D-day 가 요청마다 다르다.
 export const dynamic = 'force-dynamic'
@@ -113,7 +114,20 @@ function loadFeed(member: ShopMember | null): Promise<Feed> {
               popular: maskProducts(loaded.popular, tier),
             }
       const categoryCount = (categories ?? []).reduce((sum, group) => sum + group.itemCount, 0)
-      return { curation, categoryCount }
+      // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewerList`) — 기업은 그대로
+      const customerType = member?.customerType
+      return {
+        curation: {
+          ...curation,
+          featuredSeason: curation.featuredSeason
+            ? { ...curation.featuredSeason, products: forViewerList(curation.featuredSeason.products, customerType) }
+            : null,
+          mdPicks: forViewerList(curation.mdPicks, customerType),
+          byBenchmark: forViewerList(curation.byBenchmark, customerType),
+          popular: forViewerList(curation.popular, customerType),
+        },
+        categoryCount,
+      }
     },
     null,
     error => {
@@ -134,7 +148,7 @@ function loadShelves(member: ShopMember | null): Promise<Shelves> {
     async () =>
       (await fetchBuyerShelves(member.memberId)).map(shelf => ({
         ...shelf,
-        items: maskProducts(shelf.items, member.tier),
+        items: forViewerList(maskProducts(shelf.items, member.tier), member.customerType),
       })),
     [],
     error => {
@@ -158,7 +172,8 @@ function loadOrders(member: ShopMember | null): Promise<StorefrontOrder[]> {
   )
 }
 
-// 정기구독 상품(세모) + 포인트 잔액 힌트. 실패해도 히어로는 예상 산식으로 뜬다 — 섹션 단위 흡수.
+// 정기구독 상품(세모) + 포인트 잔액 힌트(포인트로 내는 기업·직원만 — 발주기관 구독은 후불이다, 12-16).
+// 실패해도 히어로는 예상 산식으로 뜬다 — 섹션 단위 흡수.
 type Subscription = { plans: SubscriptionPlan[]; pointBalance: number | null }
 
 function loadSubscription(member: ShopMember | null): Promise<Subscription> {
@@ -167,7 +182,7 @@ function loadSubscription(member: ShopMember | null): Promise<Subscription> {
       const [plans, pointBalance] = await Promise.all([
         semoListSubscriptionPlans(),
         // 직원은 소속 회원의 잔액 — 소속이 없으면 읽을 잔액이 없다(힌트를 접는다).
-        member && !payerMissing(member)
+        member?.customerType === 'COMPANY' && !payerMissing(member)
           ? semoPointBalance(member.memberKey, semoPayerMemberId(member))
           : Promise.resolve(null),
       ])
@@ -204,7 +219,12 @@ async function TopSections({
         </div>
       )}
 
-      <SubscriptionHero loggedIn={Boolean(member)} plans={plans} pointBalance={pointBalance} />
+      <SubscriptionHero
+        loggedIn={Boolean(member)}
+        billing={member ? subscriptionBillingFor(member.customerType) : null}
+        plans={plans}
+        pointBalance={pointBalance}
+      />
     </>
   )
 }
