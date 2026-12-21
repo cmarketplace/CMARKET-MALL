@@ -96,7 +96,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
             {!isEmpty && (
               <p className="text-muted mt-2 text-sm">
                 {hasChoices
-                  ? "판매 업체는 따로 고르지 않습니다. 품목마다 가장 싼 곳(최저가 조합) 또는 한 업체(업체 최소화)로 정해집니다."
+                  ? "업체는 품목마다 가장 싼 곳(최저가 조합) 또는 한 업체(업체 최소화)로 정해집니다. 줄마다 직접 고를 수도 있고, 고른 줄은 방식이 바꾸지 않습니다."
                   : isCompany && !anonymous
                     ? "업체는 수량 기준 최저가로 자동 배정됩니다(씨마켓 구매대행). 주문은 씨마켓 안전결제로 진행됩니다."
                     : isCompany
@@ -144,7 +144,13 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
           <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_360px]">
             <section className="space-y-3">
               {hasChoices && (
-                <CombinationModes mode={plan.mode} byMode={byMode} canSingle={canSingle} onChange={setMode} />
+                <CombinationModes
+                  mode={plan.mode}
+                  byMode={byMode}
+                  canSingle={canSingle}
+                  onChange={setMode}
+                  pinnedCount={result.lines.filter(line => line.pinned).length}
+                />
               )}
 
               {/* 전체선택 줄 — 상태가 아니라 도구 줄이라 민트 대신 랜딩 연회색 면 */}
@@ -189,6 +195,7 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
                       selected={isSelected}
                       onToggleSelect={toggleSelect}
                       onRemove={productId => removeWithUndo([productId])}
+                      canChoose={!isCompany}
                     />
                     {!isCompany && <DirectContractNote product={item.product} />}
                   </div>

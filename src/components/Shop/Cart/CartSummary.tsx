@@ -89,7 +89,12 @@ export default function CartSummary({
         kind: 'CART',
         route: null,
         mode,
-        items: inputs.map(input => ({ itemId: input.product.id, quantity: input.quantity })),
+        // 발주기관이 고른 업체는 줄에 실어 보낸다(공급기업은 `useCartCombination` 이 이미 비웠다)
+        items: inputs.map(input => ({
+          itemId: input.product.id,
+          quantity: input.quantity,
+          offerId: input.offerId ?? null,
+        })),
       })
       setActiveQuote(quote)
     } catch (error) {

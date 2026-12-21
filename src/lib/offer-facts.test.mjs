@@ -276,15 +276,16 @@ test("조합 방식 — «최저가 조합 / 업체 최소화» 둘뿐(직접 �
   ]);
 });
 
-test("조합 방식 — 옛 탭이 «manual» 을 보내도 최저가 조합으로 계산하고, 줄에 남은 옛 지정 업체는 쓰지 않는다", () => {
+test("조합 방식 — 옛 탭이 «manual» 을 보내면 최저가 조합으로 계산하고, 줄에 고른 업체(발주기관)는 그대로 쓴다", () => {
   const p = product("p", [
     offer({ offerId: "p:A", price: 100, supplierId: "A", supplierName: "가" }),
     offer({ offerId: "p:B", price: 150, supplierId: "B", supplierName: "나", priceRank: 2 }),
   ]);
-  // 예전 장바구니 줄처럼 offerId 가 실려 와도(타입 밖 값) 계산은 최저가다
+  // 12-20 대표 «업체 고르도록 둬» — 줄의 offerId 는 발주기관이 고른 업체다(공급기업은 부르는 쪽이 비운다)
   const result = combine([{ product: p, quantity: 1, offerId: "p:B" }], "manual");
   assert.equal(result.mode, "best");
-  assert.equal(result.lines[0].offer.offerId, "p:A");
+  assert.equal(result.lines[0].offer.offerId, "p:B");
+  assert.equal(result.lines[0].pinned, true);
 });
 
 test("장바구니 계획 — 브라우저에 남은 옛 «직접 고르기»(manual)는 읽을 때 최저가 조합으로, 뺀 줄은 그대로", async () => {
