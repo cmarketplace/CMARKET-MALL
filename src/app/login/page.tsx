@@ -51,7 +51,7 @@ export default async function LoginPage({
       </p>
       {/* 기업 회원이 «몰에 따로 가입해야 하나» 를 묻지 않게 — 로그인은 씨마켓 SSO 하나뿐이다(auth.ts) */}
       <p className="text-muted mt-2 text-sm leading-6 break-keep">
-        발주기관도 공급사(기업 회원)도 씨마켓에서 쓰는 아이디 그대로 로그인합니다. 이 몰에 따로 가입하지
+        발주기관도 기업 회원도 씨마켓에서 쓰는 아이디 그대로 로그인합니다. 이 몰에 따로 가입하지
         않습니다.
       </p>
 
