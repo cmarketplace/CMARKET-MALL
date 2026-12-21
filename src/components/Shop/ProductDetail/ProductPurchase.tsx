@@ -12,8 +12,10 @@ import GradeBadge from "@/components/Shop/GradeBadge";
 import PriceBand from "@/components/Shop/PriceBand";
 import {
   TRUST_SCORE_NOTE,
+  acceptsQuantity,
   minimumReason,
   offerFacts,
+  offerMinQuantity,
   orderMinimum,
   shippingNote,
   trustScoreText,
@@ -23,6 +25,7 @@ import {
   customerMedianPrice,
   customerUnitPriceAt,
   extraOverLowest,
+  findOffer,
   nextThresholdHint,
   priceGrade,
   productCustomerPrice,
@@ -43,9 +46,9 @@ interface ProductPurchaseProps {
   /** 제한 고객(공급사) — 서버가 오퍼를 «몰 판매가» 하나로 접어 보냈다. 문구만 그에 맞춘다. */
   restricted: boolean;
   /**
-   * 발주기관인가(고객 유형, 보기 등급과 별개). 업체를 고르게 하지는 않는다 — 판매 업체는 수량 기준 최저가로
-   * 이미 정해진다(대표 규칙, «직접 고르기» 없음). 발주기관에게만 보이는 줄(공급사별 거래 방식)을 가른다.
-   * 이름은 «직접 고르기» 가 있던 때 것을 그대로 둔다(같은 값을 쓰는 다른 변경과 맞물려 있다).
+   * 업체를 골라 담을 수 있는가 — 발주기관만(고객 유형, 보기 등급과 별개. 대표 2026-12-20 «업체 고르도록 둬»).
+   * 공급기업(직원 포함)은 실명·표가 보여도 고르지 못한다: 세모가 최저가 공급사로 확정하므로, 고른 업체로 담기면
+   * 장바구니가 거짓말을 한다.
    */
   canChooseSupplier: boolean;
 }
@@ -57,7 +60,9 @@ const SLIDER_MAX = 100;
  * 상세의 구매 칸 — 가격 밴드 · 수량 · 대표 오퍼 · 공급사별 카드 · 담기.
  *
  * 축은 «수량» 하나다. 수량이 바뀌면 밴드의 점이 움직이고, 1위 업체가 바뀌고, 합계가
- * 바뀐다. 업체는 손님이 고르지 않는다 — 수량 기준 최저가(장바구니에서는 «업체 최소화» 도)로 정해진다.
+ * 바뀐다. 발주기관은 공급사 카드나 밴드의 점을 눌러 업체를 고를 수 있고, 그 선택은 장바구니 줄(`offerId`)에
+ * 실려 결제까지 간다 — 장바구니의 «최저가 조합 / 업체 최소화» 도 고른 줄은 바꾸지 않는다. 고르지 않으면 수량 기준
+ * 최저가다. 공급기업은 고르지 않는다(늘 최저가).
  * 공급사가 최소 주문 수량을 정했으면 수량은 그 아래로 내려가지 않고, 이유를 수량 칸에 적는다.
  * 대표 오퍼 칸에는 배송비·무료배송 기준·납품까지 N영업일을 값이 있는 것만 나란히 둔다(`offer-facts.ts`).
  *
@@ -73,12 +78,19 @@ export default function ProductPurchase({
   // 공급사가 정한 최소 주문 수량(없으면 1). 수량 칸·슬라이더의 하한이고, 처음 수량이다.
   const minimum = orderMinimum(offers);
   const [quantity, setQuantity] = useState(minimum);
-  const { cartItems, addToCart, updateQuantity } = useShop();
+  const { cartItems, addToCart, updateQuantity, chooseOffer } = useShop();
+  // 발주기관이 고른 업체. 이미 담긴 줄에 고른 업체가 있으면 그것에서 시작한다(null = 최저가 자동).
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(() =>
+    canChooseSupplier ? (cartItems.find(item => item.product.id === product.id)?.offerId ?? null) : null,
+  );
 
   const benchmark = product.benchmark ?? null;
   const auto = bestOffer(offers, quantity);
-  // 담기는 업체 — 수량 기준 최저가 하나뿐이다(손님이 고르는 업체는 없다).
-  const chosen = auto;
+  // 고른 업체 — 그 상품에 아직 있고 지금 수량을 받을 때만 쓴다(최소 주문 수량). 아니면 최저가로 담긴다.
+  const pickedOffer = canChooseSupplier ? findOffer(offers, selectedOfferId) : null;
+  const picked = pickedOffer && acceptsQuantity(pickedOffer, quantity) ? pickedOffer : null;
+  // 담기는 업체 — 고른 곳, 없으면 수량 기준 최저가.
+  const chosen = picked ?? auto;
   // 고객에게 보이는 단가는 부가세 포함가다(`customerUnitPriceAt`). 낙찰가 중앙값(공급가액)도 같은 축으로 올려 견준다.
   const priceOf = (offer: (typeof offers)[number]) => customerUnitPriceAt(offer, quantity, product);
   const unitPrice = chosen ? priceOf(chosen) : productCustomerPrice(product);
@@ -107,20 +119,34 @@ export default function ProductPurchase({
    */
   const toCart = { label: "장바구니 보기", href: "/shop/cart" };
 
+  // 장바구니 줄에 실을 업체 — 발주기관이 고른 것(null = 최저가 자동). 공급기업은 늘 null.
+  const pickedOfferId = canChooseSupplier ? selectedOfferId : null;
+
   const handleAddToCart = () => {
-    // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine).
+    // 이미 담긴 줄이면 수량이 더해진다(`cart.ts` addLine). 발주기관은 고른 업체(또는 자동)로 줄의 업체를 맞춘다.
     const total = (inCartLine?.quantity ?? 0) + quantity;
-    addToCart(product, quantity);
+    addToCart(product, quantity, pickedOfferId);
+    if (canChooseSupplier && inCartLine) chooseOffer(product.id, pickedOfferId);
     showToast(addedMessage(product.name, quantity, total), toCart);
   };
 
   const handleSetQuantity = () => {
     updateQuantity(product.id, quantity);
+    if (canChooseSupplier) chooseOffer(product.id, pickedOfferId);
     showToast(quantitySetMessage(product.name, quantity), toCart);
   };
 
-  // 담긴 수량 그대로면 «바꾸기» 할 것이 없다.
-  const sameAsCart = inCartLine !== null && inCartLine.quantity === quantity;
+  // 담긴 수량·업체 그대로면 «바꾸기» 할 것이 없다.
+  const sameQuantity = inCartLine !== null && inCartLine.quantity === quantity;
+  const sameOffer = !canChooseSupplier || (inCartLine?.offerId ?? null) === pickedOfferId;
+  const sameAsCart = sameQuantity && sameOffer;
+  const setLabel = sameAsCart
+    ? "담긴 수량과 같습니다"
+    : sameOffer
+      ? `수량을 ${quantity}개로 바꾸기`
+      : pickedOfferId
+        ? `${quantity}개 · 고른 업체로 바꾸기`
+        : `${quantity}개 · 최저가 업체로 바꾸기`;
 
   return (
     <div className="mt-6">
@@ -145,7 +171,8 @@ export default function ProductPurchase({
               quantity={quantity}
               benchmark={benchmark}
               bestOfferId={auto?.offerId ?? null}
-              selectedOfferId={null}
+              selectedOfferId={picked?.offerId ?? null}
+              onSelect={canChooseSupplier ? offerId => setSelectedOfferId(offerId) : undefined}
               product={product}
             />
           </div>
@@ -212,9 +239,11 @@ export default function ProductPurchase({
             <p className="text-primary text-xs font-semibold">
               {restricted || !chosen
                 ? TENANT.priceLabel
-                : canChooseSupplier
-                  ? "최저가 공급사"
-                  : "최저가 공급사 · 씨마켓 구매대행"}
+                : picked
+                  ? "직접 고른 공급사"
+                  : canChooseSupplier
+                    ? "최저가 공급사"
+                    : "최저가 공급사 · 씨마켓 구매대행"}
             </p>
             {restricted && (
               <p className="text-muted mt-1 text-xs leading-5">
@@ -303,13 +332,22 @@ export default function ProductPurchase({
             offers={offers}
             quantity={quantity}
             bestOfferId={auto?.offerId ?? null}
+            selectedOfferId={picked?.offerId ?? null}
+            onSelect={canChooseSupplier ? setSelectedOfferId : undefined}
             institution={canChooseSupplier}
             product={product}
           />
+          {/* 고른 업체가 지금 수량을 받지 않으면(최소 주문 수량) 말한다 — 말없이 최저가로 담기지 않게 */}
+          {pickedOffer && !picked && (
+            <p className="mt-2 rounded-lg bg-[#FDECEC] px-3 py-2 text-xs leading-5 text-[#B3261E]">
+              고른 업체({supplierLabel(pickedOffer)})는 {won(offerMinQuantity(pickedOffer))}개부터 받습니다. 지금 수량으로
+              담으면 최저가 업체로 담깁니다.
+            </p>
+          )}
           <p className="text-muted mt-2 text-[11px] leading-relaxed">
             {offers.some(offer => offer.trend.length >= 2) && "추이는 공급사가 몰에 등록한 단가의 월별 변동입니다. "}
             {canChooseSupplier
-              ? "판매 업체는 수량 기준 최저가로 정해집니다 — 세모 자동매칭과 같은 업체입니다. 업체 수를 줄이려면 장바구니에서 «업체 최소화» 를 고르세요."
+              ? "업체를 고르지 않으면 수량 기준 최저가로 담기고, 세모 자동매칭과 같은 업체가 잡힙니다. 고른 업체는 장바구니에서 «최저가 조합»·«업체 최소화» 를 골라도 바뀌지 않습니다."
               : "이 계정의 주문은 업체를 고르지 않습니다 — 수량 기준 최저가 공급사로 씨마켓이 대신 구매합니다."}
           </p>
         </div>
@@ -337,7 +375,7 @@ export default function ProductPurchase({
               disabled={sameAsCart}
               className="text-text hover:bg-bg flex h-14 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3 text-sm font-semibold transition-colors disabled:cursor-default disabled:text-muted disabled:hover:bg-white"
             >
-              {sameAsCart ? "담긴 수량과 같습니다" : `수량을 ${quantity}개로 바꾸기`}
+              {setLabel}
             </button>
           </div>
         </div>
@@ -348,7 +386,7 @@ export default function ProductPurchase({
           className="bg-primary hover:bg-primary-dark mt-5 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold text-white transition-colors"
         >
           <ShoppingCart size={18} strokeWidth={1.2} fill="currentColor" aria-hidden="true" />
-          장바구니 담기
+          {picked ? "고른 업체로 장바구니 담기" : "장바구니 담기"}
         </button>
       )}
 
