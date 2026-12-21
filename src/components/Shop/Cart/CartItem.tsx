@@ -7,8 +7,8 @@ import { useShop } from "@/app/providers/ShopProvider";
 import type { AssignedLine } from "@/lib/cart-combination";
 import { readAtLabel } from "@/lib/link-items-types";
 import { customerPriceNote } from "@/lib/cart-amounts";
-import { orderMinimum } from "@/lib/offer-facts";
-import { effectiveOffers, supplierLabel } from "@/lib/offer-pricing";
+import { acceptsQuantity, orderMinimum } from "@/lib/offer-facts";
+import { customerUnitPriceAt, effectiveOffers, rankOffers, supplierLabel } from "@/lib/offer-pricing";
 import QuantityStepper from "../QuantityStepper";
 
 interface CartItemProps {
@@ -17,6 +17,8 @@ interface CartItemProps {
   onToggleSelect: (productId: string) => void;
   /** 줄 빼기(«−»·×). 장바구니 화면은 «되돌리기» 알림과 함께 뺀다. 없으면 그냥 뺀다. */
   onRemove?: (productId: string) => void;
+  /** 줄마다 업체를 고를 수 있는가 — 발주기관만. 공급기업은 최저가로 정해진다(칩만). */
+  canChoose?: boolean;
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -24,15 +26,16 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 /**
  * 장바구니 한 줄 — 상품 · 수량 · **업체** · 금액.
  *
- * 업체 칸은 조합 방식(최저가 조합 / 업체 최소화)이 정하고 칩으로만 보인다 — 손님이 줄마다 업체를
- * 고르지 않는다(판매 업체는 이미 정해짐). 최저가가 아닌 업체로 잡혔으면 «최저 대비 +N원» 을
- * 같이 보여 준다 — 업체 최소화가 무엇을 대가로 치르는지 줄 단위로 보인다.
+ * 업체 칸은 조합 방식(최저가 조합 / 업체 최소화)이 정한다. 발주기관은 줄마다 업체를 직접 고를 수 있고(셀렉트),
+ * 고른 줄은 방식이 바꾸지 않는다(대표 2026-12-20 «업체 고르도록 둬»). 공급기업은 칩만 보인다(늘 최저가).
+ * 최저가가 아닌 업체로 잡혔으면 «최저 대비 +N원» 을 같이 보여 준다 — 업체 최소화·직접 고른 업체가 무엇을
+ * 대가로 치르는지 줄 단위로 보인다.
  *
  * 공급사가 최소 주문 수량을 정했으면 수량은 그 아래로 내려가지 않는다(상세와 같은 `orderMinimum`).
  * 그 값이 생기기 전에 담긴 줄은 이유와 «N개로 맞추기» 를 보인다 — 말없이 수량을 바꾸지 않는다.
  */
-export default function CartItem({ line, selected, onToggleSelect, onRemove }: CartItemProps) {
-  const { updateQuantity, removeFromCart } = useShop();
+export default function CartItem({ line, selected, onToggleSelect, onRemove, canChoose = false }: CartItemProps) {
+  const { updateQuantity, removeFromCart, chooseOffer } = useShop();
   // 고객에게는 부가세 포함 단가와 «단가 × 수량» 을 보인다. 공급가액·부가세·합계는 요약(`CartSummary`)이 정한다.
   const { product, quantity, offer, customerUnitPrice, cheapestCustomerUnitPrice } = line;
 
@@ -47,6 +50,8 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
     .filter(Boolean)
     .join(" · ");
   const remove = () => (onRemove ?? removeFromCart)(product.id);
+  // 발주기관이 고를 수 있는 줄 — 실명 업체가 둘 이상(링크 구매 줄은 업체가 정해져 있다)
+  const choosable = canChoose && !offer.link && offers.filter(candidate => candidate.supplierName).length > 1;
 
   return (
     <article className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-2xl bg-light-soft px-5 py-4 sm:grid-cols-[auto_auto_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] sm:px-6">
@@ -76,9 +81,31 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
         )}
       </div>
 
-      {/* 업체 — 조합 방식이 잡은 곳 */}
+      {/* 업체 — 발주기관은 셀렉트(자동 = 조합 방식대로), 나머지는 조합 방식이 잡은 곳 칩 */}
       <div className="col-span-3 min-w-0 sm:col-span-1">
-        {offers.length <= 1 && !offer.supplierName ? (
+        {choosable ? (
+          <div className="flex flex-col gap-1">
+            <select
+              value={line.pinned ? offer.offerId : ""}
+              onChange={event => chooseOffer(product.id, event.target.value || null)}
+              aria-label={`${product.name} 공급사`}
+              className="text-text w-full min-w-0 rounded-lg border border-border bg-white px-2.5 py-2 text-xs"
+            >
+              {/* 칸이 좁아 고른 값은 업체 이름이 먼저 보이게 — 값은 펼친 목록과 옆 금액 칸이 말한다 */}
+              <option value="">{line.pinned ? "자동으로 정하기" : `${supplierLabel(offer)} · 자동`}</option>
+              {rankOffers(offers, quantity).map(candidate => (
+                <option key={candidate.offerId} value={candidate.offerId} disabled={!acceptsQuantity(candidate, quantity)}>
+                  {supplierLabel(candidate)} · {won(customerUnitPriceAt(candidate, quantity, product))}원
+                  {acceptsQuantity(candidate, quantity) ? "" : " (수량 미달)"}
+                </option>
+              ))}
+            </select>
+            <span className="flex flex-wrap items-center gap-x-2 text-xs">
+              {line.pinned && <span className="text-primary font-semibold">직접 고름</span>}
+              {extra > 0 && <span className="text-muted">최저 대비 +{won(extra)}원</span>}
+            </span>
+          </div>
+        ) : offers.length <= 1 && !offer.supplierName ? (
           <span className="text-muted text-xs">{offer.link ? "씨마켓 구매대행" : "세모네모 판매가"}</span>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -119,6 +146,13 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove }: C
       >
         <X size={16} strokeWidth={2} />
       </button>
+
+      {/* 고른 업체를 쓰지 못한 줄 — 말없이 다른 업체로 바뀌지 않게 이유를 적는다 */}
+      {canChoose && line.pinMissed && (
+        <p className="col-span-full rounded-lg bg-[#FDECEC] px-3 py-2 text-xs leading-5 break-keep text-[#B3261E]">
+          고른 업체가 이 품목을 더 팔지 않거나 지금 수량을 받지 않아, 조합 방식대로 {supplierLabel(offer)}로 정했습니다.
+        </p>
+      )}
 
       {minimum > 1 &&
         (belowMinimum ? (

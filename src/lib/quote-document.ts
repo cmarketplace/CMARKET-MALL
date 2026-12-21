@@ -115,8 +115,8 @@ function orderKeyOf(line: AssignedLine): { itemId: string; quantity: number; off
 
 /**
  * 견적서의 업체가 그대로 나오는 조합을 찾는 순서 — 손님이 덜 놀라는 것부터(최저가 → 업체 최소화).
- * 줄마다 업체를 고르는 «직접 고르기» 는 없다(판매 업체는 이미 정해짐) — 예전에 그렇게 발급한 견적서는
- * 두 방식 어느 쪽으로도 같은 업체가 나오지 않으면 «바뀜» 이고, 다시 발급은 최저가 조합이다.
+ * 두 방식 어느 쪽으로도 같은 업체가 나오지 않으면, 발주기관이 줄마다 업체를 **직접 고른** 견적서다 —
+ * 그 업체들을 줄에 고정해(`CombinationInput.offerId`) 다시 세운다. 그래도 안 되면(업체가 판매를 접는 등) «바뀜».
  */
 const MODE_ORDER: readonly CombinationMode[] = ['best', 'single']
 
@@ -137,16 +137,30 @@ export function planQuoteCart(
   const missing = quote.lines.filter(line => !byId.has(line.itemId)).map(line => line.name)
   if (missing.length > 0) return { ok: false, reason: 'MISSING', missing }
 
+  // 먼저 업체를 고정하지 않고 방식만으로 — 장바구니에 «고른 업체» 를 남기지 않는 편이 손님이 덜 놀란다.
   const lines: QuoteCartLine[] = quote.lines.map(line => ({
     product: byId.get(line.itemId)!,
     quantity: line.quantity,
-    offerId: lowestOnly ? null : line.offerId,
+    offerId: null,
   }))
 
   for (const mode of lowestOnly ? (['best'] as const) : MODE_ORDER) {
     const result = combine(lines, mode)
     if (quoteMatchesLines(quote, result.lines.map(orderKeyOf), { ignoreOffers: lowestOnly })) {
       return { ok: true, lines, mode }
+    }
+  }
+
+  // 발주기관이 직접 고른 업체로 발급한 견적서 — 견적서의 업체를 줄마다 고정한다. 공급기업은 업체를 고르지 않는다.
+  if (!lowestOnly) {
+    const pinned: QuoteCartLine[] = quote.lines.map(line => ({
+      product: byId.get(line.itemId)!,
+      quantity: line.quantity,
+      offerId: line.offerId,
+    }))
+    const result = combine(pinned, 'best')
+    if (quoteMatchesLines(quote, result.lines.map(orderKeyOf), { ignoreOffers: false })) {
+      return { ok: true, lines: pinned, mode: 'best' }
     }
   }
   return { ok: false, reason: 'CHANGED' }
