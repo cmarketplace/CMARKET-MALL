@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 
 import type { Product } from '@/components/Shop/product.data'
 import { fetchStorefrontPage, maskForViewer, SemoFeedError } from '@/lib/catalog'
+import { forViewer } from '@/lib/direct-offers'
 import { fetchLinkPreview } from '@/lib/link-preview'
 import { shopOf } from '@/lib/link-shops'
 import { matchScore, nameTokens } from '@/lib/purchase-paste'
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
         matches = page.items
           .filter(item => matchScore(item.name, preview.title as string) >= 0.5)
           .slice(0, 3)
-          .map(item => maskForViewer(item, member.tier))
+          .map(item => forViewer(maskForViewer(item, member.tier), member.customerType))
       } catch (error) {
         if (!(error instanceof SemoFeedError)) throw error
         console.error('[shop/api link-preview feed]', error.message)

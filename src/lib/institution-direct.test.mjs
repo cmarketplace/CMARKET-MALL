@@ -297,3 +297,83 @@ test("장바구니 요약·조합 카드의 발주기관 금액 = 결제 화면�
   assert.equal(directOrderAmounts(result).total, sumContractAmounts(contractsOfCombination(result)).total);
   assert.equal(directOrderAmounts(result).total, contractsOf(result).reduce((total, c) => total + c.amounts.total, 0));
 });
+
+/* ── 값을 보이는 모든 자리 — 발주기관에게는 직접 계약을 받는 업체의 값만(대표 12-22) ─────────── */
+
+const { forDirectViewer, forViewer, forViewerList, sortByViewerPrice, comparePriceForViewer } = await import("./direct-offers.ts");
+const { productCustomerPrice } = await import("./offer-pricing.ts");
+const { stubPage, stubProduct } = await import("./catalog-stub.ts");
+
+test("오퍼가 있는 상품 — 값·최고가·«N곳» 을 받는 업체만으로, 오퍼는 그대로", () => {
+  const beaker = product("beaker", [offer({ offerId: "b3", price: 6_800, ...seoul }), offer({ offerId: "b1", price: 7_200, priceRank: 2, ...hanbitOffer })]);
+  const shown = forDirectViewer({ ...beaker, offerCount: 2, maxPrice: 7_200 });
+  assert.equal(shown.basePrice, 7_200);
+  assert.equal(productCustomerPrice(shown), 7_920);
+  assert.equal(shown.offerCount, 1);
+  assert.equal(shown.offers.length, 2); // 상세 공급사 카드는 받지 않는 업체도 «고를 수 없음» 으로 보인다
+  assert.equal(shown.directUnavailable, undefined);
+  // 받는 업체만 있으면 그대로(같은 객체)
+  const plain = product("plain", [offer({ offerId: "p1", price: 1_000, ...hanbitOffer })]);
+  assert.equal(forDirectViewer(plain), plain);
+});
+
+test("오퍼가 있는 상품 — 포함가 업체면 그 포함가가 카드 값", () => {
+  const item = product("gross", [
+    offer({ offerId: "g3", price: 4_000, ...seoul }),
+    offer({ offerId: "g1", price: 5_455, grossPrice: 6_000, priceRank: 2, ...hanbitOffer }),
+  ]);
+  const shown = forDirectViewer(item);
+  assert.deepEqual([shown.basePrice, shown.grossPrice, productCustomerPrice(shown)], [5_455, 6_000, 6_000]);
+});
+
+test("파는 업체가 모두 받지 않으면 값 대신 «직접 계약 업체 없음»(directUnavailable) — 상품은 숨기지 않는다", () => {
+  const only = product("only", [offer({ offerId: "o3", price: 15_400, ...seoul })]);
+  const shown = forDirectViewer(only);
+  assert.equal(shown.directUnavailable, true);
+  assert.equal(shown.id, "only");
+});
+
+test("오퍼가 없는 목록 줄 — 세모가 실어 준 direct* 값으로, 없으면 그대로(지금 세모는 직접 구매 원천이 없어 price 가 곧 그 값)", () => {
+  const row = { id: "row", name: "줄", basePrice: 6_800, grossPrice: null, maxPrice: 7_200, offerCount: 2 };
+  assert.equal(forDirectViewer(row), row);
+  const withSemo = forDirectViewer({ ...row, directOfferCount: 1, directPrice: 7_200, directGrossPrice: null, directMaxPrice: 7_200 });
+  assert.deepEqual([withSemo.basePrice, withSemo.offerCount, withSemo.maxPrice], [7_200, 1, 7_200]);
+  assert.equal(forDirectViewer({ ...row, directOfferCount: 0, directPrice: null }).directUnavailable, true);
+});
+
+test("기업(공급기업·직원)은 그대로 — 받지 않는 업체 값도 지금처럼", () => {
+  const beaker = product("beaker", [offer({ offerId: "b3", price: 6_800, ...seoul }), offer({ offerId: "b1", price: 7_200, priceRank: 2, ...hanbitOffer })]);
+  assert.equal(forViewer(beaker, "COMPANY"), beaker);
+  assert.equal(forViewer(beaker, null), beaker);
+  assert.equal(forViewer(beaker, "INSTITUTION").basePrice, 7_200);
+});
+
+test("가격순 — 발주기관 값으로 세우고 «직접 계약 업체 없음» 은 오름·내림 모두 맨 뒤", () => {
+  const items = [
+    { id: "a", basePrice: 3_000, offerCount: 1 },
+    { id: "none", basePrice: 100, offerCount: 1, directUnavailable: true },
+    { id: "b", basePrice: 1_000, offerCount: 1 },
+    { id: "c", basePrice: 2_000, offerCount: 1 },
+  ];
+  assert.deepEqual(sortByViewerPrice(items, "price_asc").map(p => p.id), ["b", "c", "a", "none"]);
+  assert.deepEqual(sortByViewerPrice(items, "price_desc").map(p => p.id), ["a", "c", "b", "none"]);
+  assert.deepEqual(sortByViewerPrice(items, "recommended").map(p => p.id), ["a", "none", "b", "c"]); // 가격순이 아니면 손대지 않는다
+  assert.ok(comparePriceForViewer(items[1], items[0], "price_asc") > 0);
+});
+
+test("예시 카탈로그 목록 줄(오퍼 없음)도 발주기관 값 — 비커 7,920원(서울MRO 7,480원이 아니다), 교반 바 세트는 «직접 계약 업체 없음»", () => {
+  const { items } = stubPage({ limit: 200 });
+  const beakerRow = items.find(p => p.id === "st-beaker-500");
+  assert.equal(beakerRow.offers, undefined);
+  assert.equal(productCustomerPrice(beakerRow), 7_480); // 기업이 보는 값(모든 업체 최저)
+  assert.equal(productCustomerPrice(forViewer(beakerRow, "INSTITUTION")), 7_920);
+  const stir = forViewer(items.find(p => p.id === "st-stirbar-set"), "INSTITUTION");
+  assert.equal(stir.directUnavailable, true);
+  // 상세(오퍼 있음)도 같은 값
+  assert.equal(productCustomerPrice(forViewer(stubProduct("st-beaker-500", true), "INSTITUTION")), 7_920);
+  // 발주기관 가격순 — 교반 바 세트는 맨 뒤
+  const sorted = sortByViewerPrice(forViewerList(items, "INSTITUTION"), "price_asc");
+  assert.equal(sorted.at(-1).id, "st-stirbar-set");
+  const prices = sorted.slice(0, -1).map(productCustomerPrice);
+  assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+});

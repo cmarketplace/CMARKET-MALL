@@ -47,7 +47,12 @@ export default function RecommendedProducts({
                 {product.name}
               </h3>
 
-              <Price price={productCustomerPrice(product)} note={productPriceNote(product)} className="mt-2" />
+              {/* 발주기관에게 직접 계약 업체가 없는 상품은 값 대신 그 말(대표 2026-12-22) */}
+              {product.directUnavailable ? (
+                <p className="text-muted-strong mt-2 text-sm font-semibold">직접 계약 업체 없음</p>
+              ) : (
+                <Price price={productCustomerPrice(product)} note={productPriceNote(product)} className="mt-2" />
+              )}
             </div>
           </Link>
         ))}

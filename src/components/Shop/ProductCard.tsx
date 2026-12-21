@@ -153,17 +153,22 @@ export default function ProductCard({ product }: ProductCardProps) {
           </p>
         )}
 
-        <Price price={price} note={productPriceNote(product)} className="mt-2.5" />
+        {/* 발주기관에게 파는 업체가 모두 직접 계약을 받지 않는 상품 — 살 수 없는 값은 보이지 않는다(대표 2026-12-22, `forDirectViewer`) */}
+        {product.directUnavailable ? (
+          <p className="text-muted-strong mt-2.5 text-sm font-semibold">직접 계약 업체 없음</p>
+        ) : (
+          <Price price={price} note={productPriceNote(product)} className="mt-2.5" />
+        )}
 
         {/*
           여러 곳이 대는 상품이면 지금 값이 «그중 최저가» 라는 사실을 목록에서 알린다.
           한 곳뿐이면 아무 표시도 하지 않는다 — 모든 카드에 붙는 배지는 정보가 아니다.
         */}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {product.offerCount > 1 && (
+          {product.offerCount > 1 && !product.directUnavailable && (
             <p className="text-sm font-medium text-muted">공급사 {product.offerCount}곳 중 최저가</p>
           )}
-          <GradeBadge grade={grade} />
+          {!product.directUnavailable && <GradeBadge grade={grade} />}
         </div>
 
         {/* «대학 5곳이 최근 30일 재구매» — 반응 스위치가 켜졌고 실제 기관 2곳 이상일 때만 서버가 붙인다 */}

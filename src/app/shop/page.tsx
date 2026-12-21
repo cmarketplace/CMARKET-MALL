@@ -17,6 +17,7 @@ import {
   SemoFeedError,
   type Curation,
 } from '@/lib/catalog'
+import { forViewerList } from '@/lib/direct-offers'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
 import { loadSection } from '@/lib/section-load'
@@ -113,7 +114,20 @@ function loadFeed(member: ShopMember | null): Promise<Feed> {
               popular: maskProducts(loaded.popular, tier),
             }
       const categoryCount = (categories ?? []).reduce((sum, group) => sum + group.itemCount, 0)
-      return { curation, categoryCount }
+      // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewerList`) — 기업은 그대로
+      const customerType = member?.customerType
+      return {
+        curation: {
+          ...curation,
+          featuredSeason: curation.featuredSeason
+            ? { ...curation.featuredSeason, products: forViewerList(curation.featuredSeason.products, customerType) }
+            : null,
+          mdPicks: forViewerList(curation.mdPicks, customerType),
+          byBenchmark: forViewerList(curation.byBenchmark, customerType),
+          popular: forViewerList(curation.popular, customerType),
+        },
+        categoryCount,
+      }
     },
     null,
     error => {
@@ -134,7 +148,7 @@ function loadShelves(member: ShopMember | null): Promise<Shelves> {
     async () =>
       (await fetchBuyerShelves(member.memberId)).map(shelf => ({
         ...shelf,
-        items: maskProducts(shelf.items, member.tier),
+        items: forViewerList(maskProducts(shelf.items, member.tier), member.customerType),
       })),
     [],
     error => {

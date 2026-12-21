@@ -23,6 +23,7 @@ import {
   maskProducts,
   SemoFeedError,
 } from "@/lib/catalog";
+import { forViewer, forViewerList } from "@/lib/direct-offers";
 import { attachSocialProof } from "@/lib/reactions-server";
 import { semoRecordView } from "@/lib/semo-reactions";
 import { getShopMember } from "@/lib/shop-member";
@@ -60,7 +61,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   const tier = member?.tier ?? null;
   // 반응 스위치(SHOP_REACTIONS)가 꺼져 있으면 아래 셋은 아무것도 하지 않는다 — 화면이 지금과 같다.
   const reactions = reactionsEnabled();
-  const [product] = await attachSocialProof([maskForViewer(loaded, tier)], member ?? null);
+  // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewer`) — 오퍼는 그대로라 공급사 카드는 받지 않는 업체도 보인다
+  const [product] = await attachSocialProof([forViewer(maskForViewer(loaded, tier), member?.customerType)], member ?? null);
   if (reactions && member) {
     // 열람 기록(판매자 카드 «기관 N곳이 다시 봤어요» 의 원천) — 응답을 보낸 뒤에 남긴다.
     after(() => semoRecordView(member.memberKey, loaded.id));
@@ -71,7 +73,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     console.error("[shop/detail related]", error.message);
     return [];
   });
-  const products = maskProducts(related, tier).filter(item => item.id !== product.id);
+  const products = forViewerList(maskProducts(related, tier), member?.customerType).filter(item => item.id !== product.id);
 
   const detailSpecs = [
     ["제조사", product.manufacturer],
