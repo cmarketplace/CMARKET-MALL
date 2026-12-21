@@ -137,7 +137,7 @@ function SortingList() {
       <div className="mb-7 flex items-center gap-4">
         <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[16px] bg-white sm:h-[72px] sm:w-[72px]">
           <Image
-            src="/images/landing/toner-set.webp"
+            src="/images/landing/toner-set-generic.svg"
             alt=""
             fill
             sizes="72px"

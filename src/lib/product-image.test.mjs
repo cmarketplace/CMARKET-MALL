@@ -186,9 +186,16 @@ test("선장품 선물상자는 우체국 무늬 없는 보통 상자, 토너 �
   assert.doesNotMatch(toner, /<text|<image|data:|\b(samsung|hp|canon|xerox|brother)\b/i);
 });
 
-test("아무도 안 쓰는 그림은 지웠다 — 예전 대분류 그림 19장, 랜딩 견적서 사진", () => {
+test("아무도 안 쓰는 그림은 지웠다 — 예전 대분류 그림 19장, 랜딩 견적서 사진, 상표가 보이던 토너 사진", () => {
   assert.ok(!existsSync(join(PUBLIC, "images/category")));
   assert.ok(!existsSync(join(PUBLIC, "images/landing/quote-comparison.webp")));
+  assert.ok(!existsSync(join(PUBLIC, "images/landing/toner-set.webp")));
+});
+
+test("랜딩 가격 비교는 상표 없는 토너 그림을 쓴다(대표 12-22)", () => {
+  const landing = readFileSync(join(ROOT, "src/components/Landing/PriceCompare.tsx"), "utf8");
+  assert.match(landing, /\/images\/landing\/toner-set-generic\.svg/);
+  assert.doesNotMatch(landing, /toner-set\.webp/);
 });
 
 test("mockupForCategory — 세분류 이름이 통째로 같을 때만 목업 키", () => {
