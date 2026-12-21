@@ -201,6 +201,15 @@ export interface StorefrontOrder {
   canceledAt: string | null;
   createdAt: string;
   items: OrderItem[];
+  /**
+   * 업체 몫마다 한 줄(세모 data-47). **없으면(옛 세모) 몫 없는 한 주문 화면으로 그린다** — `order-parts.ts`.
+   * 거절·취소된 몫도 들어 있다(그 품목은 `items` 에 이미 없다 — `declinedParts` 가 품목을 싣는다).
+   */
+  supplierParts?: SupplierPart[] | null;
+  /** 송장 — 주문 한 건 조회에만 실린다(목록에는 없다). 없으면 undefined. */
+  shipments?: OrderShipment[] | null;
+  /** 업체가 거절해 빠진 몫(세모 #2224) — 돌려준 금액·환불 상태·그 품목. */
+  declinedParts?: DeclinedPart[] | null;
 }
 
 export interface OrderListPage {
@@ -272,4 +281,95 @@ export function routeSummary(
     shipping: `공급사 ${n}곳 개별 발송 · 개별 추적`,
     support: "해당 공급사와 직접 처리",
   };
+}
+
+/* ── 업체 몫(세모 data-47) — 한 주문을 업체마다 나눈 줄 ─────────────────── */
+
+/** 업체 몫의 상태. PENDING 대기 · ACCEPTED 수락 · DECLINED 거절 · CANCELED 취소. 모르는 값은 원문 그대로 둔다. */
+export type SupplierPartStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELED";
+
+/**
+ * 공급사 직접 구매의 대금 — 구매확정 전(NOT_DUE) → 보낼 차례(DUE) → 기관이 보냈다고 알림(SENT) → 업체가 입금 확인(RECEIVED).
+ * 화면은 **이 값만** 보고 판단한다(날짜로 따로 판단하지 않는다).
+ */
+export type PartPaymentState = "NOT_DUE" | "DUE" | "SENT" | "RECEIVED";
+
+/** 업체가 등록한 받는 계좌 — 주문 한 건 조회에만, 그 업체에 주문한 기관에게, 업체가 수락한 뒤에만 실린다. */
+export interface SupplierAccount {
+  bankName: string;
+  accountNumber: string;
+  /** 예금주 — 비어 올 수 있다(그때는 은행·계좌번호만 보인다). */
+  holder: string | null;
+}
+
+export interface PartPayment {
+  state: PartPaymentState | string;
+  /** 기관이 보낼 금액(부가세·배송비 포함, 반품이 끝난 품목은 뺀 값) — 몫 금액과 다를 수 있다. 없으면(옛 응답) 몫 금액 */
+  amount?: number;
+  sentAt: string | null;
+  payerName: string | null;
+  receivedAt: string | null;
+  /** null = 업체가 계좌를 아직 등록하지 않음 · undefined = 목록 조회라 싣지 않음. 몰은 계좌를 지어내지 않는다. */
+  account?: SupplierAccount | null;
+}
+
+/** 그 몫의 씨마켓 계약 — 직접 구매 + 업체 수락 + 계약이 섰을 때만. 수락 직후 잠깐 null 일 수 있다(1분 뒤 다시 만든다). */
+export interface PartContract {
+  id: string;
+  contractNumber: string;
+  quoteRequestNumber: string;
+}
+
+export interface SupplierPart {
+  unitId: string;
+  unitNo: number | null;
+  /** «주문번호_순번». 업체가 하나면 주문번호 그대로. */
+  supplierOrderNo: string;
+  /** 업체 이름. 기업 고객(씨마켓 구매대행) 주문에서는 몰 서버가 비운다 — 실제 공급사는 그 손님에게 가리는 정보다. */
+  supplierName: string | null;
+  status: SupplierPartStatus | string;
+  /** 이 몫의 주문 품목 `OrderItem.seq` */
+  itemSeqs: number[];
+  /** 이 몫의 금액 — 부가세·배송비 포함, 세모가 준 값 그대로 */
+  amount: number;
+  deliveredAt: string | null;
+  /** 구매확정이 끝났나 — 확정 판단은 이 값으로(세모 #2229). 없으면(옛 응답) `confirmedAt` 으로 본다. */
+  confirmed?: boolean;
+  /** 확정 시각 — 확정했어도 null 일 수 있다(시각이 남지 않은 옛 주문). 날짜는 있을 때만 보인다. */
+  confirmedAt: string | null;
+  contract: PartContract | null;
+  /** 공급사 직접 구매만. 안전결제·포인트·보낼 돈이 없는 몫(거절·취소·전부 반품)은 null — 이미 오간 기록(SENT·RECEIVED)은 남는다. */
+  payment: PartPayment | null;
+}
+
+/** 송장 한 줄. `unitId` 는 `SupplierPart.unitId` 와 같은 값 — 몫 없는 주문(KCL 등)은 null. 한 업체가 나눠 보내면 같은 unitId 로 여러 줄. */
+export interface OrderShipment {
+  id: string;
+  unitId: string | null;
+  courierCode: string | null;
+  courierName: string | null;
+  trackingNo: string | null;
+  /** READY · SHIPPED · IN_TRANSIT · DELIVERED · CANCELED(잘못 등록한 송장을 무름) */
+  status: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+}
+
+export interface DeclinedItem {
+  name: string;
+  spec: string | null;
+  unit: string | null;
+  quantity: number;
+}
+
+/** 업체 하나가 거절해 주문에서 빠진 몫(세모 `StorefrontDeclinedPartDto`). 품목·합계에는 이미 없다. */
+export interface DeclinedPart {
+  supplierOrderNo: string;
+  reason: string | null;
+  declinedAt: string;
+  /** 돌려준(돌려줄) 금액 — 부가세·배송비 포함 */
+  amount: number;
+  /** REFUNDED 돌려줌 · PENDING 돌려주는 중 · NOT_CHARGED 받은 돈이 없어 돌려줄 것도 없음(직접 구매·후불) */
+  refundStatus: "REFUNDED" | "PENDING" | "NOT_CHARGED" | string;
+  items: DeclinedItem[];
 }

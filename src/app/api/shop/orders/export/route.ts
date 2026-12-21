@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 
 import { toErrorResponse } from '@/lib/api-errors'
 import { supplyFromGross } from '@/lib/cart-amounts'
-import { ORDER_ROUTE_LABEL, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/order-types'
+import { orderDisplay } from '@/lib/order-parts'
+import { ORDER_ROUTE_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/order-types'
 import { listOrders } from '@/lib/orders'
 import { getShopMember } from '@/lib/shop-member'
 
@@ -40,7 +41,8 @@ export async function GET() {
           [
             order.orderNo,
             formatDateTime(order.createdAt),
-            ORDER_STATUS_LABEL[order.status] ?? order.status,
+            // 목록·상세와 같은 글자 — 직접 구매는 업체가 모두 입금을 확인해야 «거래 완료»
+            orderDisplay(order).label,
             ORDER_ROUTE_LABEL[order.route],
             order.paymentMethod ? PAYMENT_METHOD_LABEL[order.paymentMethod] : '',
             order.quoteNo,

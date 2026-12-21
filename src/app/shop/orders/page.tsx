@@ -3,13 +3,13 @@ import { ChevronRight } from 'lucide-react'
 
 import ShopNav from '@/components/Shop/ShopNav'
 import CancelOrderButton from '@/components/Shop/Orders/CancelOrderButton'
+import PartsSummary from '@/components/Shop/Orders/PartsSummary'
+import { orderDisplay, ORDER_TONE_CHIP } from '@/lib/order-parts'
 import {
   CANCELABLE_STATUSES,
   DEAL_TYPE_LABEL,
   isPrepaid,
   ORDER_ROUTE_LABEL,
-  ORDER_STATUS_HINT,
-  orderStatusLabel,
   PAYMENT_METHOD_LABEL,
   type StorefrontOrder,
 } from '@/lib/order-types'
@@ -95,7 +95,9 @@ export default async function ShopOrdersPage() {
             <ol className="mt-6 space-y-4">
               {orders.map(order => {
                 const isCanceled = order.status === 'CANCELED'
-                const hint = ORDER_STATUS_HINT[order.status]
+                // 상태 글자는 상세·내려받기와 같은 곳에서 — 직접 구매는 업체가 모두 입금을 확인해야 «거래 완료»
+                const display = orderDisplay(order)
+                const hint = display.hint
                 const prepaid = isPrepaid(order.paymentMethod)
                 const detailHref = `/shop/orders/${encodeURIComponent(order.orderNo)}`
                 const meta = [
@@ -120,14 +122,8 @@ export default async function ShopOrdersPage() {
                         <p className="text-muted mt-0.5 text-sm">{meta.join(' · ')}</p>
                       </div>
 
-                      <span
-                        className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                          isCanceled
-                            ? 'text-muted bg-bg'
-                            : 'bg-highlight-soft text-highlight-strong'
-                        }`}
-                      >
-                        {orderStatusLabel(order.status)}
+                      <span className={`rounded-full px-3 py-1 text-sm font-semibold ${ORDER_TONE_CHIP[display.tone]}`}>
+                        {display.label}
                       </span>
                     </div>
 
@@ -147,6 +143,9 @@ export default async function ShopOrdersPage() {
                         <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
                       </span>
                     </Link>
+
+                    {/* 업체 몫마다 한 줄 — 세모가 몫을 싣지 않은 주문은 그리지 않는다 */}
+                    <PartsSummary order={order} />
 
                     {hint && !isCanceled && (
                       <p className="text-muted mt-1 text-xs leading-5">{hint}</p>

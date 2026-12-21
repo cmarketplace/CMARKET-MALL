@@ -4,19 +4,19 @@ import Link from 'next/link'
 import { Check } from 'lucide-react'
 
 import { amountRows, onlyTaxFree, type AmountRowKey } from '@/lib/cart-amounts'
+import { hasSupplierParts, orderDisplay, ORDER_TONE_CHIP } from '@/lib/order-parts'
 import { ORDER_PROGRESS_STEPS, orderProgressStep } from '@/lib/order-progress'
 import {
   CANCELABLE_STATUSES,
   DEAL_TYPE_LABEL,
   isPrepaid,
   ORDER_ROUTE_LABEL,
-  ORDER_STATUS_HINT,
-  orderStatusLabel,
   PAYMENT_METHOD_LABEL,
   routeSummary,
   type StorefrontOrder,
 } from '@/lib/order-types'
 import CancelOrderButton from '../Orders/CancelOrderButton'
+import SupplierParts, { DeclinedPartsList, ShipmentList } from '../Orders/SupplierParts'
 import ShopNav from '../ShopNav'
 
 const AMOUNT_ROW_LABEL: Record<AmountRowKey, string> = { supply: '공급가액', vat: '부가세', shipping: '배송비' }
@@ -45,8 +45,12 @@ interface OrderCompleteProps {
 export default function OrderComplete({ orderedAt, order, variant = 'complete' }: OrderCompleteProps) {
   const isDetail = variant === 'detail'
   const isCanceled = order.status === 'CANCELED'
-  const statusLabel = orderStatusLabel(order.status)
-  const statusHint = ORDER_STATUS_HINT[order.status]
+  // 목록과 같은 글자 — 직접 구매는 업체가 모두 입금을 확인해야 «거래 완료»(`order-parts.ts`)
+  const display = orderDisplay(order)
+  const statusLabel = display.label
+  const statusHint = display.hint
+  // 세모가 업체 몫을 실었으면 품목을 업체마다 묶어 그린다. 없으면(옛 세모) 오늘의 품목 목록 그대로
+  const parts = hasSupplierParts(order)
   const summary = routeSummary(order.route, order.supplierCount, order.paymentMethod)
   const prepaid = isPrepaid(order.paymentMethod)
   const agency = order.dealType === 'CMARKET_AGENCY'
@@ -86,11 +90,7 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
                 <p className="text-muted text-xs font-medium">주문번호</p>
                 <p className="text-text mt-0.5 font-mono text-lg font-semibold">{order.orderNo}</p>
               </div>
-              <span
-                className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                  isCanceled ? 'text-muted bg-bg' : 'bg-highlight-soft text-highlight-strong'
-                }`}
-              >
+              <span className={`rounded-full px-3 py-1 text-sm font-semibold ${ORDER_TONE_CHIP[display.tone]}`}>
                 {statusLabel}
               </span>
             </div>
@@ -160,31 +160,37 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
             </dl>
           </div>
 
-          {/* 품목 — 서버가 확정한 줄이다 */}
-          <div className="mt-6 rounded-2xl bg-white">
-            <h2 className="text-text text-base font-semibold">주문 품목</h2>
-            <ol className="divide-bg mt-2 divide-y divide-dashed">
-              {order.items.map(item => (
-                <li
-                  key={item.seq}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-3 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="text-text truncate font-medium">{item.name}</p>
-                    <p className="text-muted mt-0.5">
-                      {[item.supplierName, item.spec, item.unit].filter(Boolean).join(' · ')}
-                      {item.supplierName || item.spec || item.unit ? ' · ' : ''}
-                      {item.unitPrice.toLocaleString()}원
-                      {item.taxFree ? '(면세)' : item.priceIncludesVat ? '(부가세 포함)' : '(부가세 별도)'} × {item.quantity}개
-                    </p>
-                  </div>
-                  <strong className="text-text self-end font-semibold">
-                    {(item.unitPrice * item.quantity).toLocaleString()}원
-                  </strong>
-                </li>
-              ))}
-            </ol>
-          </div>
+          {/* 업체별 주문 — 몫마다 품목·배송·구매확정·대금·계약. 몫이 없으면 그리지 않는다 */}
+          <SupplierParts order={order} actionable={isDetail} />
+
+          {/* 품목 — 서버가 확정한 줄이다(업체 몫이 있으면 위 칸이 업체마다 보인다) */}
+          {!parts && (
+            <div className="mt-6 rounded-2xl bg-white">
+              <h2 className="text-text text-base font-semibold">주문 품목</h2>
+              <ol className="divide-bg mt-2 divide-y divide-dashed">
+                {order.items.map(item => (
+                  <li
+                    key={item.seq}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-text truncate font-medium">{item.name}</p>
+                      <p className="text-muted mt-0.5">
+                        {[item.supplierName, item.spec, item.unit].filter(Boolean).join(' · ')}
+                        {item.supplierName || item.spec || item.unit ? ' · ' : ''}
+                        {item.unitPrice.toLocaleString()}원
+                        {item.taxFree ? '(면세)' : item.priceIncludesVat ? '(부가세 포함)' : '(부가세 별도)'} × {item.quantity}개
+                      </p>
+                    </div>
+                    <strong className="text-text self-end font-semibold">
+                      {(item.unitPrice * item.quantity).toLocaleString()}원
+                    </strong>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {!parts && order.declinedParts && <DeclinedPartsList parts={order.declinedParts} />}
 
           {/* 금액 — 선불은 «결제된 금액», 후불은 «청구 예정». 그 구분이 흐려지면
             * 손님은 결제가 됐다고 읽거나, 반대로 이중청구를 걱정한다. */}
@@ -244,6 +250,13 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
             <p className="text-muted mt-2 text-xs leading-5">
               공급사별로 발송되어 따로 도착할 수 있습니다.
             </p>
+            {/* 업체 몫이 없는 주문도 세모가 송장을 실으면 보인다(업체별 송장은 위 «업체별 주문» 에) */}
+            {!parts && order.shipments && order.shipments.length > 0 && (
+              <div className="bg-bg mt-3 rounded-xl px-3.5 py-3">
+                <p className="text-muted text-xs font-medium">송장</p>
+                <ShipmentList shipments={order.shipments.filter(shipment => shipment.status !== 'CANCELED')} />
+              </div>
+            )}
           </div>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
