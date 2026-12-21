@@ -1,6 +1,7 @@
 import OrderComplete from '@/components/Shop/Complete/OrderComplete'
 import OrderUnavailable from '@/components/Shop/Complete/OrderUnavailable'
 import type { StorefrontOrder } from '@/lib/order-types'
+import { formatKOrderedAt } from '@/lib/kdate'
 import { getOrder, OrderError } from '@/lib/orders'
 import { getShopMember } from '@/lib/shop-member'
 
@@ -50,11 +51,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     return <OrderUnavailable orderNo={orderNo} kind={problem} placed={false} message={message} />
   }
 
-  const orderedAt = new Intl.DateTimeFormat('ko-KR', {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    timeZone: 'Asia/Seoul',
-  }).format(new Date(order.createdAt))
+  // «2026년 12월 12일 오전 11:05» — 서버 ICU 에 따라 «AM» 으로 나오던 Intl 대신(`kdate.ts`)
+  const orderedAt = formatKOrderedAt(order.createdAt)
 
   return <OrderComplete variant="detail" orderedAt={orderedAt} order={order} />
 }

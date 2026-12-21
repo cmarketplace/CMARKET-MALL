@@ -233,9 +233,10 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
                   : '결제된 금액은 없습니다.'
                 : prepaid
                   ? `${PAYMENT_METHOD_LABEL[order.paymentMethod!]} 결제가 완료되었습니다. 세금계산서는 씨마켓이 발행합니다.`
-                  : `지금 결제된 금액은 없습니다. 납품 검수가 끝나면 ${
-                      order.route === 'SAFE' ? '씨마켓이 청구서를 보내고' : `공급사 ${order.supplierCount}곳이 각각 청구하고`
-                    }, 세금계산서는 결제 후 이메일로 발송됩니다.`}
+                  : order.route === 'DIRECT'
+                    ? // 직접 구매는 업체마다 세금계산서를 발행해 기관에 보낸다 — 결제 화면과 같은 말(대표 12-21)
+                      '지금 결제된 금액은 없습니다. 세금계산서는 업체마다 따로 발행해 보냅니다. 받은 뒤 그 업체 계좌로 대금을 보내 주세요.'
+                    : '지금 결제된 금액은 없습니다. 납품 검수가 끝나면 씨마켓이 청구서를 보내고, 세금계산서는 결제 후 이메일로 발송됩니다.'}
             </p>
           </div>
 

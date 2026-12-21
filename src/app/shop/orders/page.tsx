@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import ShopNav from '@/components/Shop/ShopNav'
 import CancelOrderButton from '@/components/Shop/Orders/CancelOrderButton'
 import PartsSummary from '@/components/Shop/Orders/PartsSummary'
+import { formatKOrderedAt } from '@/lib/kdate'
 import { orderDisplay, ORDER_TONE_CHIP } from '@/lib/order-parts'
 import {
   CANCELABLE_STATUSES,
@@ -45,12 +46,8 @@ export default async function ShopOrdersPage() {
     }
   }
 
-  const formatOrderedAt = (iso: string) =>
-    new Intl.DateTimeFormat('ko-KR', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Seoul',
-    }).format(new Date(iso))
+  // «2026. 12. 18. 오후 3:44» — Intl 은 서버 ICU 에 따라 «PM» 으로 나와 숫자로 세운다(`kdate.ts`)
+  const formatOrderedAt = (iso: string) => formatKOrderedAt(iso, 'medium')
 
   return (
     <main className="bg-white">

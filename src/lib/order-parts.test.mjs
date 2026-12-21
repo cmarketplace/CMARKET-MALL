@@ -501,3 +501,15 @@ test("데모 예시 주문은 계약 모양 그대로 — 합계 = 살아 있는
   const labels = demoOrdersFor("BUYER::demo-buyer", "INSTITUTION").map(o => orderDisplay(o).label);
   assert.deepEqual(labels, ["배송중", "배송완료", "계산서·대금 남음", "거래 완료"]);
 });
+
+/* ── 주문 일시(12-21 밤 고침) ─────────────────────────────────────────── */
+
+test("주문 일시는 한국어 오전·오후 — 서버 ICU 와 상관없이(«AM 11:05» 가 나오지 않게)", async () => {
+  const { formatKOrderedAt } = await import("./kdate.ts");
+  assert.equal(formatKOrderedAt("2026-12-12T02:05:00.000Z"), "2026년 12월 12일 오전 11:05");
+  assert.equal(formatKOrderedAt("2026-12-18T06:44:00.000Z", "medium"), "2026. 12. 18. 오후 3:44");
+  // 자정·정오 — KST 0시는 «오전 12:00», 12시는 «오후 12:00», 날짜는 KST 로 넘어간다
+  assert.equal(formatKOrderedAt("2026-12-20T15:00:00.000Z"), "2026년 12월 21일 오전 12:00");
+  assert.equal(formatKOrderedAt("2026-12-21T03:00:00.000Z"), "2026년 12월 21일 오후 12:00");
+  assert.equal(formatKOrderedAt("not-a-date"), "not-a-date");
+});
