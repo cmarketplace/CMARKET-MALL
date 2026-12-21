@@ -135,9 +135,9 @@ function ItemRequestCard({ request }: { request: ItemRequest }) {
 
 /**
  * 등록된 물품 한 줄 — 사진·이름·«구매하러 가기». 가격은 싣지 않는다: 세모가 주는 값은 공급가액이고 상품 화면은
- * 부가세 포함가라 두 값이 다르게 읽힌다. 가격은 상품 화면에서 본다.
+ * 부가세 포함가라 두 값이 다르게 읽힌다. 가격은 상품 화면에서 본다. 몰 홈 등록 알림 띠(`RegisteredItemsNotice`)도 쓴다.
  */
-function RegisteredItemRow({ item }: { item: RegisteredMallItem }) {
+export function RegisteredItemRow({ item }: { item: RegisteredMallItem }) {
   const detail = [item.manufacturer, item.unit].filter(Boolean).join(' · ')
   return (
     <div className="bg-highlight-soft mt-3 flex flex-col gap-3 rounded-xl p-3 sm:flex-row sm:items-center">

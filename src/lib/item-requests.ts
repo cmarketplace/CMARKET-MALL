@@ -41,11 +41,14 @@ export async function createItemRequest(ownerKey: string, input: CreateItemReque
   })
 }
 
-/** 최근 100건. 세모에 이 경로가 아직 없으면 남긴 요청도 있을 수 없다 — 빈 목록이다. */
-export async function listItemRequests(ownerKey: string): Promise<ItemRequest[]> {
+/**
+ * 최근 100건. 세모에 이 경로가 아직 없으면 남긴 요청도 있을 수 없다 — 빈 목록이다.
+ * 몰 홈(등록 알림 띠)은 `timeoutMs` 를 짧게 준다 — 세모가 느려도 첫 화면이 기다리지 않게.
+ */
+export async function listItemRequests(ownerKey: string, timeoutMs?: number): Promise<ItemRequest[]> {
   if (isRequestStub()) return stubRows().filter(row => row.ownerKey === ownerKey).map(publicView)
   try {
-    const page = await semoRequestFetch<ItemRequestList>(`/item-requests?ownerKey=${encodeURIComponent(ownerKey)}`)
+    const page = await semoRequestFetch<ItemRequestList>(`/item-requests?ownerKey=${encodeURIComponent(ownerKey)}`, undefined, timeoutMs)
     return page.items
   } catch (error) {
     if (error instanceof RequestLedgerMissingError) return []
