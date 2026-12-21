@@ -152,7 +152,7 @@ test("업체 최소화 견적서 → «업체 최소화» 로 (최저가로 세�
   assert.equal(plan.mode, "single");
 });
 
-test("예전 «직접 고르기» 로 두 방식에 없는 업체를 지정한 견적서 → «바뀜», 다시 발급은 최저가 조합", () => {
+test("발주기관이 두 방식에 없는 업체를 직접 고른 견적서 → 그 업체를 줄에 고정해 그대로 다시 세운다", () => {
   const inputs = [
     { product: A4, quantity: 2, offerId: null },
     { product: TONER, quantity: 1, offerId: null },
@@ -163,6 +163,33 @@ test("예전 «직접 고르기» 로 두 방식에 없는 업체를 지정한 �
   const other = A4.offers.find(offer => !picked.has(offer.offerId));
   assert.ok(other, "전제: 두 방식이 고르지 않는 A4 업체가 있다");
   quote.lines[0].offerId = other.offerId;
+  const plan = planQuoteCart(quote, [A4, TONER], { lowestOnly: false });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.mode, "best");
+  assert.deepEqual(plan.lines.map(line => line.offerId), quote.lines.map(line => line.offerId));
+  // 장바구니에 다시 담으면(고른 업체 고정) 견적서의 업체가 그대로 나온다
+  assert.deepEqual(
+    combine(plan.lines, plan.mode).lines.map(line => line.offer.offerId),
+    quote.lines.map(line => line.offerId),
+  );
+  // 다시 발급도 고른 업체를 싣는다
+  assert.deepEqual(
+    reissueCombination(quote, plan).items.map(item => item.offerId),
+    quote.lines.map(line => line.offerId),
+  );
+  // 공급기업은 업체를 고르지 않는다 — 같은 견적서여도 품목·수량만 맞추고 최저가
+  const company = planQuoteCart(quote, [A4, TONER], { lowestOnly: true });
+  assert.equal(company.ok, true);
+  assert.ok(company.lines.every(line => line.offerId === null));
+});
+
+test("발주기관이 고른 업체가 판매를 접은 견적서 → «바뀜», 다시 발급은 최저가 조합", () => {
+  const inputs = [
+    { product: A4, quantity: 2, offerId: null },
+    { product: TONER, quantity: 1, offerId: null },
+  ];
+  const quote = quoteOf(inputs, "best");
+  quote.lines[0].offerId = "더-팔지-않는-오퍼";
   const plan = planQuoteCart(quote, [A4, TONER], { lowestOnly: false });
   assert.deepEqual(plan, { ok: false, reason: "CHANGED" });
   assert.equal(reissueCombination(quote, plan).mode, "best");
@@ -194,10 +221,17 @@ test("다시 발급은 견적서와 같은 업체가 나오는 조합으로 — 
   const quote = quoteOf(inputs, "single");
   const again = reissueCombination(quote, planQuoteCart(quote, [A4, PEN], { lowestOnly: false }));
   assert.equal(again.mode, "single");
+  // 방식만으로 같은 업체가 나오는 견적서는 업체를 줄에 고정하지 않는다(장바구니에 «고른 업체» 를 남기지 않게)
   assert.deepEqual(
     again.items.map(item => [item.itemId, item.quantity, item.offerId]),
-    quote.lines.map(line => [line.itemId, line.quantity, line.offerId]),
+    quote.lines.map(line => [line.itemId, line.quantity, null]),
   );
+  // 그 방식으로 다시 세우면 견적서의 업체가 그대로 나온다
+  const replay = combine(
+    again.items.map(item => ({ product: item.itemId === A4.id ? A4 : PEN, quantity: item.quantity, offerId: item.offerId })),
+    again.mode,
+  );
+  assert.deepEqual(replay.lines.map(line => line.offer.offerId), quote.lines.map(line => line.offerId));
 });
 
 test("공급기업은 업체를 고르지 않는다 — 품목·수량만 맞추고 최저가, 업체 지정은 비운다", () => {

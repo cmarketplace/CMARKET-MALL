@@ -4,6 +4,7 @@ import {
   bestOffer,
   customerUnitPriceAt,
   effectiveOffers,
+  findOffer,
   grossUnitPriceAt,
   isTaxFree,
   supplierKey,
@@ -23,9 +24,14 @@ import { groupShipping, shippingPartsOf } from '@/lib/shipping-policy'
  *   best   최저가 조합 — 줄마다 가장 싼 오퍼(세모 자동매칭과 같은 결과)
  *   single 업체 최소화 — 모든 줄을 댈 수 있는 업체 중 합계가 가장 싼 한 곳
  *
- * 줄마다 손님이 업체를 고르는 «직접 고르기» 는 없다(대표 규칙: 판매 업체는 이미 정해짐). 업체는 언제나 이
- * 두 방식 중 하나로 정해지고, 장바구니 줄에 남은 옛 지정(`CartLine.offerId`)은 계산에 쓰지 않는다.
- * 줄의 수량이 그 업체의 최소 주문 수량보다 적으면 그 업체는 그 줄을 받지 못한다(`acceptsQuantity`).
+ * **발주기관이 직접 고른 업체**(`CombinationInput.offerId`, 대표 2026-12-20 «업체 고르도록 둬»)는 어느 방식에서도
+ * 그 줄을 그 업체로 고정한다 — 방식은 고르지 않은 줄에만 쓴다. «업체 최소화» 도 고른 줄을 덮지 않고, 고르지 않은
+ * 줄을 모을 업체를 고를 때 고른 줄의 업체·배송비까지 함께 견준다. 공급기업은 고르지 않는다 — 부르는 쪽이 `offerId`
+ * 를 비워 넘긴다(세모도 공급기업 주문의 오퍼 지정은 버리고 최저가로 확정한다).
+ * (12-18 #49 에서 «직접 고르기» 를 모두 뺐다가, 발주기관에만 되살렸다 — 랜딩 «발주기관은 직접 골라요».)
+ *
+ * 줄의 수량이 그 업체의 최소 주문 수량보다 적으면 그 업체는 그 줄을 받지 못한다(`acceptsQuantity`) — 고른 업체도
+ * 마찬가지라, 그때는 고른 것을 쓰지 않고 방식대로 정한다(장바구니 줄이 그 사실을 말한다 — `AssignedLine.pinMissed`).
  */
 
 export type CombinationMode = 'best' | 'single'
@@ -38,12 +44,18 @@ export const COMBINATION_LABEL: Record<CombinationMode, string> = {
 export interface CombinationInput {
   product: Product
   quantity: number
+  /** 발주기관이 직접 고른 오퍼. 있으면 어느 방식이든 이 줄은 이 업체로 간다. 없거나 공급기업이면 null(방식대로). */
+  offerId?: string | null
 }
 
 export interface AssignedLine {
   product: Product
   quantity: number
   offer: CatalogOffer
+  /** 손님이 직접 고른 업체로 잡힌 줄(방식과 상관없이 고정) */
+  pinned: boolean
+  /** 고른 업체가 있었지만 쓰지 못한 줄 — 그 업체가 판매를 접었거나 지금 수량을 받지 않는다(최소 주문 수량) */
+  pinMissed: boolean
   unitPrice: number
   /** 부가세 포함 단가(세모 `grossPrice`). 있으면 합계를 이 값으로 계산한다(`cart-amounts.ts`). */
   unitGrossPrice: number | null
@@ -109,7 +121,16 @@ export interface CombinationResult {
   shipmentCount: number
 }
 
-function assignLine(input: CombinationInput, offer: CatalogOffer): AssignedLine {
+/**
+ * 이 줄에 고정할 오퍼 — 손님이 고른 오퍼가 그 상품에 아직 있고 지금 수량을 받을 때만. 아니면 null(방식대로 정한다).
+ */
+export function pinnedOffer(input: CombinationInput): CatalogOffer | null {
+  if (!input.offerId) return null
+  const offer = findOffer(effectiveOffers(input.product), input.offerId)
+  return offer && acceptsQuantity(offer, input.quantity) ? offer : null
+}
+
+function assignLine(input: CombinationInput, offer: CatalogOffer, pinned = false): AssignedLine {
   const offers = effectiveOffers(input.product)
   const cheapest = bestOffer(offers, input.quantity) ?? offer
   const unitPrice = unitPriceAt(offer, input.quantity)
@@ -119,6 +140,8 @@ function assignLine(input: CombinationInput, offer: CatalogOffer): AssignedLine 
     product: input.product,
     quantity: input.quantity,
     offer,
+    pinned,
+    pinMissed: !pinned && Boolean(input.offerId),
     unitPrice,
     unitGrossPrice,
     taxFree,
@@ -193,13 +216,15 @@ export function combinationAmounts(
 }
 
 /**
- * 모든 줄을 댈 수 있는 업체들. **실명(supplierId)이 있는 오퍼만** 센다 —
- * 익명 오퍼는 상품끼리 같은 업체인지 알 수 없어 «한 곳» 으로 묶을 근거가 없다.
+ * **고르지 않은 줄**을 모두 댈 수 있는 업체들(고른 줄은 이미 업체가 정해져 있다). 실명(supplierId)이 있는 오퍼만
+ * 센다 — 익명 오퍼는 상품끼리 같은 업체인지 알 수 없어 «한 곳» 으로 묶을 근거가 없다.
  * 그 줄의 수량이 업체의 최소 주문 수량보다 적으면 그 업체는 그 줄을 댈 수 없다.
+ * 모든 줄을 골랐으면 모을 줄이 없어 빈 목록이다(업체 최소화가 최저가 조합과 같다).
  */
 export function singleSupplierCandidates(inputs: readonly CombinationInput[]): string[] {
-  if (inputs.length === 0) return []
-  const perLine = inputs.map(
+  const open = inputs.filter(input => !pinnedOffer(input))
+  if (open.length === 0) return []
+  const perLine = open.map(
     input =>
       new Set(
         effectiveOffers(input.product)
@@ -211,11 +236,16 @@ export function singleSupplierCandidates(inputs: readonly CombinationInput[]): s
 }
 
 export function combine(inputs: readonly CombinationInput[], mode: CombinationMode): CombinationResult {
+  // 고른 줄은 먼저 고정한다 — 아래 두 방식은 고르지 않은 줄만 정한다.
+  const pins = inputs.map(pinnedOffer)
+
   if (mode === 'single') {
     const candidates = singleSupplierCandidates(inputs)
     if (candidates.length > 0) {
       const scored = candidates.map(supplierId => {
-        const lines = inputs.map(input => {
+        const lines = inputs.map((input, index) => {
+          const pinned = pins[index]
+          if (pinned) return assignLine(input, pinned, true)
           const offer = effectiveOffers(input.product).find(
             item => item.supplierId === supplierId && acceptsQuantity(item, input.quantity),
           )!
@@ -230,7 +260,9 @@ export function combine(inputs: readonly CombinationInput[], mode: CombinationMo
     // 그 모드를 아예 감추므로 여기 오는 일은 드물다.
   }
 
-  const lines = inputs.map(input => {
+  const lines = inputs.map((input, index) => {
+    const pinned = pins[index]
+    if (pinned) return assignLine(input, pinned, true)
     const offers = effectiveOffers(input.product)
     return assignLine(input, bestOffer(offers, input.quantity) ?? offers[0])
   })
