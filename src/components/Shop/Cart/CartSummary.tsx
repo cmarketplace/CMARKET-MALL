@@ -4,19 +4,17 @@ import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
+import { useShop } from '@/app/providers/ShopProvider'
 import { amountRows } from '@/lib/cart-amounts'
 import { combinationAmounts, type CombinationInput, type CombinationMode, type CombinationResult } from '@/lib/cart-combination'
 import { directOrderAmounts } from '@/lib/direct-contracts'
 import { acceptsDirectContract } from '@/lib/direct-offers'
 import {
   LoginRequiredError,
-  getActiveQuoteServerSnapshot,
-  getActiveQuoteSnapshot,
   requestQuote,
-  setActiveQuote,
-  subscribeActiveQuote,
 } from '@/lib/place-order'
 import { isQuoteValid } from '@/lib/quote-types'
+import { activeQuoteStoreFor } from '@/lib/remembered'
 
 interface CartSummaryProps {
   result: CombinationResult
@@ -51,11 +49,9 @@ export default function CartSummary({
   anonymous = false,
   safeOnly = false,
 }: CartSummaryProps) {
-  const activeQuote = useSyncExternalStore(
-    subscribeActiveQuote,
-    getActiveQuoteSnapshot,
-    getActiveQuoteServerSnapshot,
-  )
+  const { cartOwner } = useShop()
+  const quoteStore = activeQuoteStoreFor(cartOwner)
+  const activeQuote = useSyncExternalStore(quoteStore.subscribe, quoteStore.getSnapshot, quoteStore.getServerSnapshot)
   const [isQuoting, setIsQuoting] = useState(false)
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [needsLogin, setNeedsLogin] = useState(false)
@@ -100,7 +96,7 @@ export default function CartSummary({
           offerId: input.offerId ?? null,
         })),
       })
-      setActiveQuote(quote)
+      quoteStore.set(quote)
     } catch (error) {
       if (error instanceof LoginRequiredError) setNeedsLogin(true)
       else setQuoteError(error instanceof Error ? error.message : '견적서를 발급하지 못했습니다.')

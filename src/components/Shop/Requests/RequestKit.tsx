@@ -5,17 +5,15 @@ import Link from 'next/link'
 import { SessionContext } from 'next-auth/react'
 import { CheckCircle2 } from 'lucide-react'
 
+import { useShop } from '@/app/providers/ShopProvider'
 import { LoginRequiredError } from '@/lib/place-order'
 import { contactFromSession, mergeContact, sessionFilledLabels } from '@/lib/request-contact'
 import type { CreateMallRequestInput, MallRequest, MallRequestContact } from '@/lib/request-types'
 import {
-  getContactServerSnapshot,
-  getContactSnapshot,
   newRequestKey,
-  rememberContact,
   sendMallRequest,
-  subscribeContact,
 } from '@/lib/send-request'
+import { contactStoreFor } from '@/lib/remembered'
 
 /**
  * 요청 폼의 공용 부품 — 서비스 견적·공동구매·연간 계약·구해드림·꾸러미가 같은 칸, 같은 리듬으로
@@ -67,7 +65,9 @@ export function useSessionContact(): MallRequestContact {
  * 초기값으로 복사해 두면 서버 스냅샷(빈 값)이 박제된다.
  */
 export function useContactDraft() {
-  const remembered = useSyncExternalStore(subscribeContact, getContactSnapshot, getContactServerSnapshot)
+  const { cartOwner } = useShop()
+  const contactStore = contactStoreFor(cartOwner)
+  const remembered = useSyncExternalStore(contactStore.subscribe, contactStore.getSnapshot, contactStore.getServerSnapshot)
   const fromSession = useSessionContact()
   const prefilled = useMemo(() => mergeContact(remembered, fromSession), [remembered, fromSession])
   const [draft, setDraft] = useState<MallRequestContact | null>(null)
@@ -129,6 +129,7 @@ export function ContactFieldset({
  * 여러 건(공동구매 품목별)을 한 번에 보낼 때는 품목마다 키 뒤에 refKey 를 붙인다.
  */
 export function useRequestSubmit() {
+  const { cartOwner } = useShop()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [needsLogin, setNeedsLogin] = useState(false)
@@ -151,7 +152,7 @@ export function useRequestSubmit() {
         const suffix = build.length > 1 ? `-${input.refKey ?? done.length}` : ''
         done.push(await sendMallRequest({ ...input, contact, clientRequestKey: `${keyRef.current}${suffix}` }))
       }
-      rememberContact(contact)
+      contactStoreFor(cartOwner).set(contact)
       keyRef.current = null
       setCreated(done)
       return true

@@ -289,7 +289,7 @@ test("조합 방식 — 옛 탭이 «manual» 을 보내면 최저가 조합으�
 });
 
 test("장바구니 계획 — 브라우저에 남은 옛 «직접 고르기»(manual)는 읽을 때 최저가 조합으로, 뺀 줄은 그대로", async () => {
-  const store = new Map([["cpoint.cartPlan", JSON.stringify({ mode: "manual", deselectedIds: ["x", 3] })]]);
+  const store = new Map([["cpoint.cartPlan:T", JSON.stringify({ mode: "manual", deselectedIds: ["x", 3] })]]);
   globalThis.window = {
     localStorage: {
       getItem: key => (store.has(key) ? store.get(key) : null),
@@ -299,11 +299,11 @@ test("장바구니 계획 — 브라우저에 남은 옛 «직접 고르기»(ma
   };
   try {
     const plan = await import("./cart-plan.ts?legacy-manual");
-    assert.deepEqual(plan.getCartPlanSnapshot(), { mode: "best", deselectedIds: ["x"] });
+    assert.deepEqual(plan.cartPlanStoreFor("T").getSnapshot(), { mode: "best", deselectedIds: ["x"] });
 
-    store.set("cpoint.cartPlan", JSON.stringify({ mode: "single", deselectedIds: [] }));
+    store.set("cpoint.cartPlan:T", JSON.stringify({ mode: "single", deselectedIds: [] }));
     const fresh = await import("./cart-plan.ts?single");
-    assert.equal(fresh.getCartPlanSnapshot().mode, "single");
+    assert.equal(fresh.cartPlanStoreFor("T").getSnapshot().mode, "single");
   } finally {
     delete globalThis.window;
   }

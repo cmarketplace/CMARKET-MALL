@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Link2, Loader2 } from 'lucide-react'
 
+import { useShop } from '@/app/providers/ShopProvider'
 import type { Product } from '@/components/Shop/product.data'
 import type { ItemRequest, ItemRequestDraft } from '@/lib/item-request-types'
 import {
@@ -18,7 +19,8 @@ import type { LinkPreview } from '@/lib/link-preview'
 import { LINK_SHOPS, shopOf } from '@/lib/link-shops'
 import { LoginRequiredError } from '@/lib/place-order'
 import { sessionFilledLabels } from '@/lib/request-contact'
-import { newRequestKey, rememberContact, sendItemRequest } from '@/lib/send-request'
+import { newRequestKey, sendItemRequest } from '@/lib/send-request'
+import { contactStoreFor } from '@/lib/remembered'
 
 import { SubmitError, useContactDraft, useSessionContact } from '../../Requests/RequestKit'
 
@@ -54,6 +56,7 @@ export default function LinkForm({
   initialQuantity: string
   stub: boolean
 }) {
+  const { cartOwner } = useShop()
   const { contact, set: setContact } = useContactDraft()
   const filledFromSession = sessionFilledLabels(contact, useSessionContact())
   const [link, setLink] = useState(initialLink)
@@ -170,7 +173,7 @@ export default function LinkForm({
     setNeedsLogin(false)
     try {
       const request = await sendItemRequest(draft, lastSend.current.key)
-      rememberContact(contact)
+      contactStoreFor(cartOwner).set(contact)
       setCreated(request)
     } catch (caught) {
       if (caught instanceof LoginRequiredError) {

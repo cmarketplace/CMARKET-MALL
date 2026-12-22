@@ -10,14 +10,7 @@ import {
   type CombinationMode,
   type CombinationResult,
 } from '@/lib/cart-combination'
-import {
-  getCartPlanServerSnapshot,
-  getCartPlanSnapshot,
-  setCartMode,
-  setDeselectedIds,
-  subscribeCartPlan,
-  type CartPlan,
-} from '@/lib/cart-plan'
+import { cartPlanStoreFor, type CartPlan } from '@/lib/cart-plan'
 import type { CartLine } from '@/lib/cart'
 import { forDirectContract } from '@/lib/direct-offers'
 
@@ -50,8 +43,10 @@ export interface CartCombination {
  * 저장된 조합 방식과 줄에 남은 고른 업체를 **무시하고** 최저가 조합 하나로 계산한다. 저장값은 지우지 않는다.
  */
 export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolean } = {}): CartCombination {
-  const { cartItems } = useShop()
-  const plan = useSyncExternalStore(subscribeCartPlan, getCartPlanSnapshot, getCartPlanServerSnapshot)
+  const { cartItems, cartOwner } = useShop()
+  // 계획(모드·뺀 줄)도 장바구니와 같은 사람의 것을 본다.
+  const planStore = cartPlanStoreFor(cartOwner)
+  const plan = useSyncExternalStore(planStore.subscribe, planStore.getSnapshot, planStore.getServerSnapshot)
 
   // 공급기업이 아니면 발주기관이다 — 직접 계약을 받지 않는 업체의 오퍼를 빼고 조합한다(대표 2026-12-21, `direct-offers.ts`).
   // 그래서 최저가 조합·업체 최소화가 그 업체로 떨어지지 않는다. 저장된 장바구니 줄은 그대로다.
@@ -99,14 +94,14 @@ export function useCartCombination({ lowestOnly = false }: { lowestOnly?: boolea
     result,
     byMode,
     canSingle,
-    setMode: setCartMode,
+    setMode: planStore.setMode,
     toggleSelect: productId =>
-      setDeselectedIds(
+      planStore.setDeselectedIds(
         plan.deselectedIds.includes(productId)
           ? plan.deselectedIds.filter(id => id !== productId)
           : [...plan.deselectedIds, productId],
       ),
     setAllSelected: all =>
-      setDeselectedIds(all ? [] : cartItems.map(line => line.product.id)),
+      planStore.setDeselectedIds(all ? [] : cartItems.map(line => line.product.id)),
   }
 }

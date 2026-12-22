@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { Info, X } from "lucide-react";
 
-import { syncPrices } from "@/lib/cart";
-
 import ShopNav from "@/components/Shop/ShopNav";
 import CartItem from "@/components/Shop/Cart/CartItem";
 import CartSummary from "@/components/Shop/Cart/CartSummary";
@@ -33,7 +31,7 @@ interface CartViewProps {
 }
 
 export default function CartView({ products, isStub, customerType }: CartViewProps) {
-  const { removeFromCart } = useShop();
+  const { removeFromCart, refreshCart } = useShop();
   const isCompany = customerType === "COMPANY";
   const {
     cartItems,
@@ -58,12 +56,12 @@ export default function CartView({ products, isStub, customerType }: CartViewPro
    * **공급사별 값도 이때 붙는다** — 목록에서 담은 상품은 오퍼가 비어 있어 조합을 계산할 수 없다.
    */
   useEffect(() => {
-    void syncPrices().then(diff => {
+    void refreshCart().then(diff => {
       // 맞추면서 줄을 빼거나 값을 바꿨으면 말한다 — 말없이 바뀌면 손님은 담은 게 사라졌다고 읽는다.
       // 가격 잣대는 목록·상세가 보이는 고객 단가(부가세 포함 · 면세 그대로)다 — 공급가액으로 말하면 화면 값과 10% 어긋난다.
       if (diff) setSyncChanges(describeCartSync(diff.before, diff.after, productCustomerPrice));
     });
-  }, []);
+  }, [refreshCart]);
 
   // 줄 빼기(«−»·×·선택삭제)는 «되돌리기» 와 함께 — 실수로 뺀 줄을 다시 찾아 담지 않게(문제 36).
   const removeWithUndo = (productIds: string[]) => {
