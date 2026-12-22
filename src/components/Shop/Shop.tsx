@@ -5,7 +5,18 @@ import { useSearchParams } from "next/navigation";
 
 import { useShop } from "@/app/providers/ShopProvider";
 import { getSnapshot as readBookmarkIds } from "@/lib/bookmarks";
-import { readListQuery, withListQuery, type ListQuery } from "@/lib/list-query";
+import {
+  LIST_ALL,
+  LIST_MANDATORY,
+  LIST_PAGE_SIZE,
+  listPageQuery,
+  listSelection,
+  readListQuery,
+  rootNameOf,
+  withListQuery,
+  type ListQuery,
+  type ListSelection,
+} from "@/lib/list-query";
 import { ANY_PROGRAM, type MandatoryProgramIndex } from "@/lib/mandatory";
 import type { StorefrontCategoryGroup } from "@/lib/semo-feed";
 import { getWishSnapshot } from "@/lib/wishes";
@@ -34,6 +45,11 @@ interface ShopProps {
   /** 서버가 미리 그려 준 첫 쪽 */
   initialItems?: Product[];
   initialTotal?: number;
+  /**
+   * 서버가 그린 첫 쪽의 목록 API 질의(`list-query.ts` `listPageQuery`). 화면의 첫 조회가 이것과 같으면 다시 부르지 않는다 —
+   * 서버는 주소의 조건으로 첫 쪽을 그린다(`app/shop/products/page.tsx`). 없으면(찜만 보기 등) 화면이 부른다.
+   */
+  servedQuery?: string | null;
   /** 피드를 못 불러왔다. «상품 0건» 과는 다른 안내를 띄운다. */
   loadFailed?: boolean;
   /** 법적 구매 칩(제도별 상품 수). 세모에 아직 없거나 0건이면 탭을 감춘다 */
@@ -41,16 +57,16 @@ interface ShopProps {
 }
 
 /** 한 번에 받는 상품 수 */
-const PAGE_SIZE = 120;
-const ALL = "전체";
-const OTHER = "기타";
+const PAGE_SIZE = LIST_PAGE_SIZE;
+const ALL = LIST_ALL;
 /** 대분류 탭 하나 — 세모 분류가 아니라 의무구매 제도로 거른다. 이름은 «의무구매» 하나로 쓴다(메뉴·요청 탭과 같게) */
-const MANDATORY = "의무구매";
+const MANDATORY = LIST_MANDATORY;
 
 export default function Shop({
   categories,
   initialItems = [],
   initialTotal = 0,
+  servedQuery = null,
   loadFailed = false,
   mandatory = null,
 }: ShopProps) {
@@ -62,7 +78,6 @@ export default function Shop({
    */
   const searchParams = useSearchParams();
   const [fromAddress] = useState(() => readListQuery(searchParams));
-  const initialQuery = fromAddress.q;
 
   /** 법적 구매 칩 — 상품이 있는 제도만. 이름 → 코드 */
   const programChips = useMemo(
@@ -70,42 +85,28 @@ export default function Shop({
     [mandatory],
   );
   const hasMandatory = programChips.length > 0;
-  /** `?program=women`(또는 any) 로 열면 그 칩으로 바로 들어간다 — 메뉴 «의무구매 상품» 링크 */
-  const initialProgram = searchParams.get("program")?.trim() ?? "";
-  const initialProgramLabel =
-    programChips.find(program => program.code === initialProgram)?.label ?? ALL;
-  const opensMandatory = hasMandatory && Boolean(initialProgram);
 
   const groups = useMemo(() => categories ?? [], [categories]);
 
   // 반응 스위치가 켜지면 찜은 세모에 있다(`wishes.ts`), 꺼져 있으면 예전처럼 이 브라우저에 둔다.
   const { reactionsEnabled, bookmarkedIds } = useShop();
 
-  /** «기관 재구매순» 은 반응 스위치가 켜졌을 때만 있다 — 꺼진 몰에서 그 주소로 열면 추천순이다. */
-  const sortFrom = (query: ListQuery): SortOrder =>
-    query.sort && (query.sort !== "reorder" || reactionsEnabled) ? (query.sort as SortOrder) : "recommended";
   /**
-   * 주소의 분류는 이름이다. 지금 세모 분류에 없는 이름(바뀌었거나 잘못 적힌 주소)이면 «전체» 로 연다.
-   * 메뉴의 `?program=` 이 있으면 그쪽(의무구매 칸)이 먼저다(아래 `opensMandatory`·`applyAddress`).
+   * 주소 → 칸·정렬. 규칙은 `list-query.ts` `listSelection` 하나다(서버 첫 쪽도 같은 것을 쓴다): `?program=` 이 있으면
+   * 의무구매 칸이 먼저(메뉴 «의무구매 상품» 링크), 지금 세모 분류에 없는 이름이면 «전체», «기관 재구매순» 은 반응 스위치가
+   * 켜졌을 때만.
    */
-  const categoryFrom = (query: ListQuery): { root: MajorCategory; leaf: string } => {
-    const group = groups.find(item => (item.rootCategoryName?.trim() || OTHER) === query.cat);
-    if (!group) return { root: ALL, leaf: ALL };
-    const hasLeaf = group.children.some(child => child.categoryName?.trim() === query.sub);
-    return { root: query.cat, leaf: hasLeaf ? query.sub : ALL };
-  };
+  const index = useMemo(() => ({ groups, programChips, reactionsEnabled }), [groups, programChips, reactionsEnabled]);
+  const sortOf = (selection: ListSelection): SortOrder => (selection.sort || "recommended") as SortOrder;
+  const [opened] = useState(() => listSelection(fromAddress, index));
 
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [sortOrder, setSortOrder] = useState<SortOrder>(() => sortFrom(fromAddress));
+  const [searchQuery, setSearchQuery] = useState(fromAddress.q);
+  const [sortOrder, setSortOrder] = useState<SortOrder>(() => sortOf(opened));
   const [bookmarksOnly, setBookmarksOnly] = useState(fromAddress.wish);
   /** 뎁스1 — 세모 최상단 분류. `전체` 면 필터를 걸지 않는다 */
-  const [activeRoot, setActiveRoot] = useState<MajorCategory>(() =>
-    opensMandatory ? MANDATORY : categoryFrom(fromAddress).root,
-  );
+  const [activeRoot, setActiveRoot] = useState<MajorCategory>(opened.root);
   /** 뎁스2 — 고른 대분류의 소분류. 대분류가 `전체` 일 때는 칩이 곧 대분류다 */
-  const [activeLeaf, setActiveLeaf] = useState(() =>
-    opensMandatory ? initialProgramLabel : categoryFrom(fromAddress).leaf,
-  );
+  const [activeLeaf, setActiveLeaf] = useState(opened.leaf);
 
   /**
    * 바깥에서 주소가 바뀌면 조건을 주소에 맞춘다 — 이 화면에 있는 채로 메뉴 «전체 상품»·«법적 구매» 를
@@ -125,28 +126,21 @@ export default function Shop({
   }
 
   function applyAddress(query: ListQuery) {
-    const program = hasMandatory && query.program ? query.program : "";
-    const category = categoryFrom(query);
+    const selection = listSelection(query, index);
     setSearchQuery(query.q);
-    setSortOrder(sortFrom(query));
+    setSortOrder(sortOf(selection));
     setBookmarksOnly(query.wish);
-    setActiveRoot(program ? MANDATORY : category.root);
-    setActiveLeaf(program ? (programChips.find(chip => chip.code === program)?.label ?? ALL) : category.leaf);
+    setActiveRoot(selection.root);
+    setActiveLeaf(selection.leaf);
   }
 
-  const rootNames = useMemo(
-    () => groups.map(group => group.rootCategoryName?.trim() || OTHER),
-    [groups],
-  );
+  const rootNames = useMemo(() => groups.map(rootNameOf), [groups]);
   const majorCategories = useMemo(
     () => [ALL, ...(hasMandatory ? [MANDATORY] : []), ...rootNames],
     [rootNames, hasMandatory],
   );
 
-  const activeGroup = useMemo(
-    () => groups.find(group => (group.rootCategoryName?.trim() || OTHER) === activeRoot),
-    [groups, activeRoot],
-  );
+  const activeGroup = useMemo(() => groups.find(group => rootNameOf(group) === activeRoot), [groups, activeRoot]);
 
   /**
    * 칩 줄은 언제나 «지금 칸의 한 단계 아래» 다.
@@ -163,10 +157,15 @@ export default function Shop({
   }, [activeRoot, rootNames, activeGroup, programChips]);
 
   /**
-   * 서버가 그려 준 첫 쪽(조건 없는 «전체», 추천순)과 같은 조건인가. 주소에 조건이 실려 열렸으면 아니다 —
-   * 그때 서버 첫 쪽을 잠깐이라도 보여 주면 «복사용지» 칸에 다른 상품이 깔린다.
+   * 서버가 그려 준 첫 쪽이 이 화면의 첫 조건과 같은가 — 첫 조회의 목록 API 질의를 서버가 그린 질의(`servedQuery`)와 견준다.
+   * 다르면(찜만 보기·서버가 다른 조건으로 그림) 서버 첫 쪽을 잠깐이라도 보이지 않는다 — «복사용지» 칸에 다른 상품이 깔린다.
    */
-  const unfiltered = !searchQuery.trim() && activeRoot === ALL && !bookmarksOnly && sortOrder === "recommended";
+  const [servedFirst] = useState(
+    () =>
+      !fromAddress.wish &&
+      servedQuery !== null &&
+      listPageQuery({ q: fromAddress.q, ...opened }, index, 0, PAGE_SIZE) === servedQuery,
+  );
   /**
    * 마지막 요청이 「더 보기」였나. 그것이 실패하면 받아 둔 목록은 맞는 목록이라 지우지 않고, 목록 아래에서
    * «다시 시도» 하게 한다 — 조건을 바꾼 뒤의 실패(목록 전체가 틀림)와 다르게 보인다.
@@ -182,7 +181,7 @@ export default function Shop({
    * 「더 보기」로 이어받는 중(`isLoading`)과 구분한다 — 그때는 이미 있는 목록을 지우면
    * 안 되지만, 분류를 바꾼 직후에는 **직전 분류의 상품이 남아 있는 것 자체가 틀린 화면**이다.
    */
-  const [isReloading, setIsReloading] = useState(!unfiltered);
+  const [isReloading, setIsReloading] = useState(!servedFirst);
   const [failed, setFailed] = useState(loadFailed);
   /**
    * 목록 API 가 401 — 로그인이 끝났다. 그때 보던 주소(다시 로그인한 뒤 돌아올 곳)를 담는다.
@@ -215,31 +214,13 @@ export default function Shop({
             return;
           }
           params.set("ids", ids.join(","));
-        } else {
-          if (searchQuery.trim()) params.set("q", searchQuery.trim());
-          if (sortOrder !== "recommended") params.set("sort", sortOrder);
-
-          // 소분류가 정해졌으면 그것이 가장 좁은 축이다. 아니면 대분류로 거른다.
-          const leaf =
-            activeRoot !== ALL && activeLeaf !== ALL
-              ? activeGroup?.children.find(
-                  child => (child.categoryName?.trim() || "") === activeLeaf,
-                )
-              : undefined;
-
-          if (activeRoot === MANDATORY) {
-            // 칩을 안 골랐으면 «제도 하나라도 해당» 전체
-            const program = programChips.find(chip => chip.label === activeLeaf);
-            params.set("program", program?.code ?? ANY_PROGRAM);
-          } else if (leaf?.categoryId) params.set("categoryId", leaf.categoryId);
-          else if (activeGroup?.rootCategoryId)
-            params.set("rootCategoryId", activeGroup.rootCategoryId);
-
-          params.set("limit", String(PAGE_SIZE));
-          params.set("offset", String(offset));
         }
 
-        const res = await fetch(`/api/shop/items?${params.toString()}`);
+        // 목록 질의는 서버 첫 쪽과 같은 함수로 만든다(`list-query.ts`) — 같은 조건이면 같은 문자열이다
+        const query = bookmarksOnly
+          ? params.toString()
+          : listPageQuery({ q: searchQuery, root: activeRoot, leaf: activeLeaf, sort: sortOrder }, index, offset, PAGE_SIZE);
+        const res = await fetch(`/api/shop/items?${query}`);
         if (res.status === 401) {
           // 기다려도 풀리지 않는다 — 실패 안내 대신 «다시 로그인» 을 띄운다(proxy.ts 가 세션 없는 API 에 주는 값).
           if (mine === requestId.current) setExpiredAt(window.location.pathname + window.location.search);
@@ -261,7 +242,7 @@ export default function Shop({
         }
       }
     },
-    [bookmarksOnly, searchQuery, sortOrder, activeRoot, activeLeaf, activeGroup, reactionsEnabled, programChips],
+    [bookmarksOnly, searchQuery, sortOrder, activeRoot, activeLeaf, index, reactionsEnabled],
   );
 
   /**
@@ -280,7 +261,7 @@ export default function Shop({
     if (isFirstRender.current) {
       isFirstRender.current = false;
       // 서버가 이미 첫 쪽을 그려 줬다. 같은 조건이면 다시 부르지 않는다.
-      if (unfiltered) return;
+      if (servedFirst) return;
       // 주소에 실린 검색어는 이미 다 친 글자다 — 기다리지 않는다.
       delay = 0;
     }

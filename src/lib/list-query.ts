@@ -13,6 +13,9 @@
  * 있다. 이름이 바뀌었거나 없는 분류면 화면이 «전체» 로 연다(`Shop.tsx`).
  */
 
+import { ANY_PROGRAM } from '@/lib/mandatory'
+import type { StorefrontCategoryGroup } from '@/lib/semo-feed'
+
 export interface ListQuery {
   q: string
   cat: string
@@ -69,4 +72,96 @@ export function withListQuery(search: string, query: ListQuery): string {
 
   const out = next.toString()
   return out ? `?${out}` : ''
+}
+
+/* ── 주소 조건 → 화면 칸 → 목록 API 질의 ───────────────────────────────────────────── */
+// 화면(`Shop.tsx`)과 서버 첫 쪽(`app/shop/products/page.tsx`)이 같은 함수를 쓴다 — 서버가 주소의 조건으로 첫 쪽을 그리고,
+// 화면은 자기가 부를 질의가 서버가 그린 질의와 같으면 다시 부르지 않는다(`listPageQuery` 문자열로 견준다).
+
+/** 대분류 «전체» 칸 */
+export const LIST_ALL = '전체'
+/** 이름이 빈 세모 대분류 */
+export const LIST_OTHER = '기타'
+/** 대분류 «의무구매» 칸 — 세모 분류가 아니라 의무구매 제도로 거른다(메뉴·요청 탭과 같은 이름) */
+export const LIST_MANDATORY = '의무구매'
+/** 목록 한 쪽 크기 */
+export const LIST_PAGE_SIZE = 120
+
+/** 칸을 고르는 데 필요한 것 — 세모 분류 색인 · 상품이 있는 제도 칩 · 반응 스위치(«기관 재구매순» 정렬) */
+export interface ListIndex {
+  groups: readonly StorefrontCategoryGroup[]
+  programChips: readonly { code: string; label: string }[]
+  reactionsEnabled: boolean
+}
+
+/** 화면이 고른 칸과 정렬. `sort` 가 빈 문자열이면 추천순 */
+export interface ListSelection {
+  root: string
+  leaf: string
+  sort: string
+}
+
+/** 대분류 이름 — 이름이 비면 «기타» */
+export function rootNameOf(group: StorefrontCategoryGroup): string {
+  return group.rootCategoryName?.trim() || LIST_OTHER
+}
+
+/**
+ * 주소 조건 → 화면 칸(대분류·소분류)과 정렬.
+ *
+ * 메뉴의 `?program=` 이 있으면(상품이 있는 제도가 하나라도 있을 때) 의무구매 칸이 먼저다 — 모르는 제도 코드면 그 칸의 «전체».
+ * 분류는 이름이다. 지금 세모 분류에 없는 이름(바뀌었거나 잘못 적힌 주소)이면 «전체» 로 연다. «기관 재구매순» 은 반응
+ * 스위치가 켜졌을 때만 있다 — 꺼진 몰에서 그 주소로 열면 추천순이다.
+ */
+export function listSelection(query: ListQuery, index: ListIndex): ListSelection {
+  const sort = query.sort && (query.sort !== 'reorder' || index.reactionsEnabled) ? query.sort : ''
+  if (index.programChips.length > 0 && query.program) {
+    const chip = index.programChips.find(item => item.code === query.program)
+    return { root: LIST_MANDATORY, leaf: chip?.label ?? LIST_ALL, sort }
+  }
+  const group = index.groups.find(item => rootNameOf(item) === query.cat)
+  if (!group) return { root: LIST_ALL, leaf: LIST_ALL, sort }
+  const hasLeaf = group.children.some(child => child.categoryName?.trim() === query.sub)
+  return { root: query.cat, leaf: hasLeaf ? query.sub : LIST_ALL, sort }
+}
+
+/**
+ * 화면 칸 → 목록 API(`/api/shop/items`) 질의 문자열. 키 순서가 늘 같아서 같은 조건이면 같은 문자열이다.
+ * 찜만 보기(id 목록)는 여기서 다루지 않는다 — 조건이 통째로 다르다.
+ *
+ * 소분류가 정해졌으면 그것이 가장 좁은 축이다. 아니면 대분류로 거른다. 의무구매 칸은 고른 제도(안 골랐으면 «하나라도 해당»).
+ */
+export function listPageQuery(
+  state: { q: string; root: string; leaf: string; sort: string },
+  index: Pick<ListIndex, 'groups' | 'programChips'>,
+  offset: number,
+  limit: number = LIST_PAGE_SIZE,
+): string {
+  const params = new URLSearchParams()
+  if (state.q.trim()) params.set('q', state.q.trim())
+  if (state.sort && state.sort !== 'recommended') params.set('sort', state.sort)
+
+  const group = index.groups.find(item => rootNameOf(item) === state.root)
+  const leaf =
+    state.root !== LIST_ALL && state.leaf !== LIST_ALL
+      ? group?.children.find(child => (child.categoryName?.trim() || '') === state.leaf)
+      : undefined
+
+  if (state.root === LIST_MANDATORY) {
+    params.set('program', index.programChips.find(chip => chip.label === state.leaf)?.code ?? ANY_PROGRAM)
+  } else if (leaf?.categoryId) params.set('categoryId', leaf.categoryId)
+  else if (group?.rootCategoryId) params.set('rootCategoryId', group.rootCategoryId)
+
+  params.set('limit', String(limit))
+  params.set('offset', String(offset))
+  return params.toString()
+}
+
+/**
+ * 서버가 첫 쪽을 그릴 질의 — 주소를 화면과 같은 규칙으로 읽는다. 찜만 보기면 null(id 는 브라우저에만 있다 — 화면이 부른다).
+ */
+export function firstPageQuery(query: ListQuery, index: ListIndex): string | null {
+  if (query.wish) return null
+  const selection = listSelection(query, index)
+  return listPageQuery({ q: query.q, ...selection }, index, 0)
 }

@@ -1,19 +1,10 @@
 import { NextResponse } from "next/server";
 
-import {
-  fetchProductsByIds,
-  fetchStorefrontPage,
-  lookupProductsByIds,
-  maskForViewer,
-  SemoFeedError,
-  type StorefrontSort,
-} from "@/lib/catalog";
-import { reactionsEnabled } from "@/config/reactions";
-import { forViewer, sortByViewerPrice } from "@/lib/direct-offers";
-import { attachSocialProof, reorderRanking } from "@/lib/reactions-server";
+import { lookupProductsByIds, maskForViewer, SemoFeedError } from "@/lib/catalog";
+import { forViewer } from "@/lib/direct-offers";
+import { fetchListPage, forListViewer, listQueryOf } from "@/lib/list-page";
+import { attachSocialProof } from "@/lib/reactions-server";
 import { getShopMember } from "@/lib/shop-member";
-
-const SORTS: StorefrontSort[] = ["recommended", "price_asc", "price_desc", "name"];
 
 /**
  * 목록 조회 창구.
@@ -52,34 +43,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ items: masked, total: masked.length, missing });
     }
 
-    const sortParam = params.get("sort") as StorefrontSort | null;
-    const query = {
-      q: params.get("q") ?? undefined,
-      categoryId: params.get("categoryId") ?? undefined,
-      rootCategoryId: params.get("rootCategoryId") ?? undefined,
-      // 법적 구매 — 제도 코드 하나 또는 any. 모르는 값은 세모가 무시한다
-      program: params.get("program")?.trim() || undefined,
-      sort: sortParam && SORTS.includes(sortParam) ? sortParam : undefined,
-      limit: Math.min(Number(params.get("limit")) || 120, 500),
-      offset: Math.max(Number(params.get("offset")) || 0, 0),
-    };
-
-    // «기관 재구매순» 은 반응 스위치가 켜졌을 때만 있는 정렬이다(꺼져 있으면 위에서 추천순으로 떨어진다).
-    if (params.get("sort") === "reorder" && reactionsEnabled()) {
-      const items = await reorderFirst(query);
-      const masked = await attachSocialProof(
-        items.items.map(item => forViewer(maskForViewer(item, tier), member?.customerType)),
-        member,
-      );
-      return NextResponse.json({ items: masked, total: items.total });
-    }
-
-    const page = await fetchStorefrontPage(query);
-    const shown = page.items.map(item => forViewer(maskForViewer(item, tier), member?.customerType));
-    // 가격순은 세모가 정렬한 쪽을 발주기관 값으로 다시 세운다 — «직접 계약 업체 없음» 은 맨 뒤(그 쪽 안에서만, 쪽을 넘는 순서는 세모 몫)
-    const ordered = member?.customerType === "INSTITUTION" ? sortByViewerPrice(shown, query.sort) : shown;
-    const masked = await attachSocialProof(ordered, member);
-    return NextResponse.json({ ...page, items: masked });
+    // 목록 — 목록 화면의 서버 첫 쪽과 같은 길(`list-page.ts`). 화면은 둘의 결과가 같다고 보고 첫 쪽을 다시 부르지 않는다
+    const query = listQueryOf(params);
+    return NextResponse.json(await forListViewer(await fetchListPage(query), query, member));
   } catch (error) {
     // 피드 장애를 빈 목록으로 삼키면 화면에서 품절과 구분되지 않는다.
     const message =
@@ -87,32 +53,4 @@ export async function GET(request: Request) {
     console.error("[shop/api]", message);
     return NextResponse.json({ error: message }, { status: 502 });
   }
-}
-
-/**
- * «기관 재구매순» — 사회적 증거가 있는 상품(실제 발주기관 재구매·구매 2곳 이상)을 앞에, 나머지는 추천순.
- *
- * 분류·검색이 걸려 있으면 그 쪽 안에서만 앞으로 당긴다(다른 분류 상품을 끼워 넣지 않는다).
- * «전체» 첫 쪽이면 순위 상품을 맨 앞에 싣고, 다음 쪽들에서는 이미 실은 것을 뺀다 — 합계는 그대로다.
- */
-async function reorderFirst(query: Parameters<typeof fetchStorefrontPage>[0] & { offset: number }) {
-  const [ranked, page] = await Promise.all([
-    reorderRanking(),
-    fetchStorefrontPage({ ...query, sort: undefined }),
-  ]);
-  if (ranked.length === 0) return page;
-
-  const rank = new Map(ranked.map((id, index) => [id, index]));
-  const filtered = Boolean(query.q || query.categoryId || query.rootCategoryId);
-  if (filtered) {
-    const front = page.items
-      .filter(item => rank.has(item.id))
-      .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
-    return { items: [...front, ...page.items.filter(item => !rank.has(item.id))], total: page.total };
-  }
-
-  const rest = page.items.filter(item => !rank.has(item.id));
-  if (query.offset > 0) return { items: rest, total: page.total };
-  const rankedProducts = await fetchProductsByIds(ranked);
-  return { items: [...rankedProducts, ...rest], total: page.total };
 }
