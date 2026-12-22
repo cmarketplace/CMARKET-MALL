@@ -353,6 +353,17 @@ export interface PartContract {
   quoteRequestNumber: string;
 }
 
+/**
+ * 업체가 거절해 손님·씨마켓의 확정을 기다리는 몫(세모 #2247, 대표 12-22 «거절은 영업일 하루 뒤 자동취소»).
+ * 몫은 아직 PENDING 이고, 손님이 «취소 확정» 을 누르거나 기한(`dueAt`)이 지나면 세모가 취소·환불한다.
+ */
+export interface PartDeclineRequest {
+  reason: string;
+  requestedAt: string;
+  /** 이 시각이 지나면 세모가 자동으로 확정한다(영업일 하루). null 이면 자동 확정하지 않는다. */
+  dueAt: string | null;
+}
+
 export interface SupplierPart {
   unitId: string;
   unitNo: number | null;
@@ -373,6 +384,8 @@ export interface SupplierPart {
   contract: PartContract | null;
   /** 공급사 직접 구매만. 안전결제·포인트·보낼 돈이 없는 몫(거절·취소·전부 반품)은 null — 이미 오간 기록(SENT·RECEIVED)은 남는다. */
   payment: PartPayment | null;
+  /** 업체가 거절해 확정을 기다린다 — PENDING 몫에만. 없으면(옛 세모·거절 없음) null 또는 칸 없음. */
+  declineRequest?: PartDeclineRequest | null;
 }
 
 /** 송장 한 줄. `unitId` 는 `SupplierPart.unitId` 와 같은 값 — 몫 없는 주문(KCL 등)은 null. 한 업체가 나눠 보내면 같은 unitId 로 여러 줄. */

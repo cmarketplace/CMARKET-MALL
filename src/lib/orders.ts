@@ -3,6 +3,7 @@ import { isDemoMode } from '@/lib/demo-mode'
 import { asListRow } from '@/lib/order-parts'
 import {
   ensureDemoOrders,
+  stubConfirmDecline,
   stubConfirmUnit,
   stubMarkPaymentSent,
   stubUndoPaymentSent,
@@ -17,6 +18,7 @@ import {
 import { isSemoConfigured } from '@/lib/semo-api'
 import {
   semoCancelOrder,
+  semoConfirmDecline,
   semoConfirmUnit,
   semoCreateOrder,
   semoGetOrder,
@@ -123,6 +125,12 @@ export async function cancelOrder(memberId: string, orderNo: string): Promise<St
 export async function confirmOrderUnit(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
   if (isSemoConfigured()) return semoConfirmUnit(memberId, orderNo, unitId)
   return stubConfirmUnit(memberId, orderNo, unitId)
+}
+
+/** 업체 거절 «취소 확정» — 그 몫만 취소·환불(세모 #2247). 세모 키가 없으면 스텁이 같은 코드로 흉내 낸다. */
+export async function confirmUnitDecline(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
+  if (isSemoConfigured()) return semoConfirmDecline(memberId, orderNo, unitId)
+  return stubConfirmDecline(memberId, orderNo, unitId)
 }
 
 export async function markPartPaymentSent(

@@ -42,6 +42,33 @@ export function partStatusLabel(status: string): string {
   return PART_STATUS_LABEL[status] ?? status
 }
 
+/**
+ * 업체가 거절해 손님·씨마켓의 확정을 기다리는 몫인가(세모 #2247) — 아직 PENDING 이라 살아 있는 몫으로 센다.
+ * 손님이 «취소 확정» 을 누르거나 기한이 지나면 세모가 그 몫만 취소·환불한다.
+ */
+export function isDeclinePending(part: Pick<SupplierPart, 'status' | 'declineRequest'>): boolean {
+  return part.status === 'PENDING' && Boolean(part.declineRequest)
+}
+
+/** 몫 상태 칩 글자 — 거절 · 확정 대기는 세모 상태값(PENDING)과 따로 말한다. */
+export function partStatusText(part: Pick<SupplierPart, 'status' | 'declineRequest'>): string {
+  return isDeclinePending(part) ? '거절 · 확정 대기' : partStatusLabel(part.status)
+}
+
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'] as const
+
+/**
+ * 자동 확정 기한의 «날» — «12월 23일(수)». 세모의 기한은 그날 밤 12시(다음 날 0시 KST)라 1ms 앞의 KST 날짜를 쓴다.
+ * 판매자 센터(세모 vendor `declineDueDay`)와 같은 글자다. 읽을 수 없는 값이면 null.
+ */
+export function declineDueDay(dueAt: string | null | undefined): string | null {
+  if (!dueAt) return null
+  const ms = Date.parse(dueAt)
+  if (Number.isNaN(ms)) return null
+  const kst = new Date(ms - 1 + 9 * 60 * 60 * 1000)
+  return `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일(${WEEKDAY[kst.getUTCDay()]})`
+}
+
 /** 살아 있는 몫 — 거절·취소되지 않은 것. 합계·«거래 완료» 판단은 이 몫들만 센다. */
 export function isLivePart(part: Pick<SupplierPart, 'status'>): boolean {
   return part.status !== 'DECLINED' && part.status !== 'CANCELED'
@@ -138,12 +165,13 @@ export function isPartConfirmed(part: Pick<SupplierPart, 'confirmed' | 'confirme
 
 /**
  * 몫이 지금 어디쯤인가 — 한 줄 글자. 송장을 모르면(목록) 송장으로 말하지 않는다.
- *   거절 · 취소 · 업체 수락 대기 · 출고 준비 중 · 배송 중 · 도착 · 구매확정
+ *   거절 · 취소 · 거절 확정 대기 · 업체 수락 대기 · 출고 준비 중 · 배송 중 · 도착 · 구매확정
  */
 export function partStage(group: Pick<PartGroup, 'part' | 'shipments'>): string {
   const { part, shipments } = group
   if (part.status === 'DECLINED') return '업체가 거절했어요'
   if (part.status === 'CANCELED') return '취소됐어요'
+  if (isDeclinePending(part)) return '업체가 거절했어요 · 확정 대기'
   if (part.status === 'PENDING') return '업체 수락 대기'
   if (part.status !== 'ACCEPTED') return partStatusLabel(part.status)
   if (isPartConfirmed(part)) return '구매확정'
@@ -160,6 +188,7 @@ export function partListNote(group: Pick<PartGroup, 'part' | 'shipments'>): { te
   const { part } = group
   if (part.status === 'DECLINED') return { text: '거절됨', todo: false }
   if (part.status === 'CANCELED') return { text: '취소됨', todo: false }
+  if (isDeclinePending(part)) return { text: '업체 거절 · 취소 확정 차례', todo: true }
   switch (part.payment?.state) {
     case 'DUE':
       return { text: '대금 보낼 차례', todo: true }
@@ -392,11 +421,21 @@ export function directPurchasePaid(order: StorefrontOrder): boolean {
  *
  *   - 발주기관 직접 구매 + 구매확정 뒤(INSPECTED·INVOICED·SETTLED): 업체가 모두 입금을 확인했으면 «거래 완료»,
  *     아니면 «계산서·대금 남음». 몫이 없는 옛 주문은 «구매확정» — 대금을 모르는 채로 «거래 완료» 라고 하지 않는다.
+ *   - 업체가 거절해 확정을 기다리는 몫이 있으면 «업체 거절 확인» — 손님이 «취소 확정» 을 누를 차례다.
  *   - 업체 몫이 있는 주문이 도착(DELIVERED)하면 업체마다 «구매확정» 을 누르라고 말한다(7일 자동 확정 안내는 그대로).
  *   - 그 밖(기업 주문·안전결제 등)은 지금 글자 그대로.
  */
 export function orderDisplay(order: StorefrontOrder): OrderDisplay {
   if (order.status === 'CANCELED') return { label: orderStatusLabel(order.status), hint: undefined, tone: 'canceled' }
+
+  // 업체가 거절해 확정을 기다리는 몫이 있으면 그것이 손님이 할 일이다(세모 #2247)
+  if (order.supplierParts?.some(isDeclinePending)) {
+    return {
+      label: '업체 거절 확인',
+      hint: '거절한 업체가 있어요. 업체별 주문에서 사유를 보고 «취소 확정» 을 눌러 주세요. 기한까지 확정하지 않으면 자동으로 취소됩니다.',
+      tone: 'todo',
+    }
+  }
 
   const parts = hasSupplierParts(order)
   if (isDirectPurchase(order) && AFTER_CONFIRM.has(order.status)) {
@@ -430,7 +469,7 @@ export function orderDisplay(order: StorefrontOrder): OrderDisplay {
 
 /* ── 누르기 실패 문구 ────────────────────────────────────────────────── */
 
-export type PartAction = 'confirm' | 'payment-sent' | 'payment-undo'
+export type PartAction = 'confirm' | 'payment-sent' | 'payment-undo' | 'confirm-decline'
 
 const NOT_FOUND = '주문이나 업체 몫을 찾을 수 없어요. 화면을 새로 불러와 주세요.'
 
@@ -471,7 +510,21 @@ export function partActionMessage(action: PartAction, status: number, code: stri
     }
   }
 
-  if (action !== 'confirm') {
+  if (action === 'confirm-decline') {
+    switch (code) {
+      case 'CUSTOMER_DECLINE_NOT_REQUESTED':
+        return '업체가 거절을 회수했거나 이미 취소된 몫이에요. 화면을 새로 불러와 확인해 주세요.'
+      case 'CUSTOMER_CONFIRM_ORDER_NOT_FOUND':
+      case 'CUSTOMER_CONFIRM_UNIT_NOT_FOUND':
+        return NOT_FOUND
+      case 'CUSTOMER_CONFIRM_NOT_SUPPORTED':
+        return '이 주문은 몰에서 처리할 수 없어요. 씨마켓 «나의 거래 관리» 에서 확인해 주세요.'
+      case 'CUSTOMER_CONFIRM_UNAVAILABLE':
+        return '지금은 취소 확정을 받을 수 없어요. 잠시 뒤 다시 눌러 주세요.'
+    }
+  }
+
+  if (action === 'payment-sent' || action === 'payment-undo') {
     switch (code) {
       case MALL_PAYMENT_ORDER_NOT_FOUND:
         return NOT_FOUND
@@ -489,12 +542,14 @@ export function partActionMessage(action: PartAction, status: number, code: stri
   if (status === 404) return NOT_FOUND
   if (status === 409) {
     if (action === 'confirm') return '지금은 구매확정할 수 없는 상태예요. 화면을 새로 불러와 확인해 주세요.'
+    if (action === 'confirm-decline') return '지금은 취소 확정을 할 수 없는 상태예요. 화면을 새로 불러와 확인해 주세요.'
     if (action === 'payment-sent') {
       return '지금은 «보냈어요» 를 알릴 수 없어요(아직 구매확정 전이거나 보낼 대금이 없는 몫이에요). 화면을 새로 불러와 주세요.'
     }
     return '되돌릴 수 없어요 — 업체가 이미 입금을 확인했을 수 있어요. 화면을 새로 불러와 주세요.'
   }
   if (status === 422) {
+    if (action === 'confirm-decline') return '이 주문은 몰에서 처리할 수 없어요. 씨마켓 «나의 거래 관리» 에서 확인해 주세요.'
     return action === 'confirm'
       ? '이 주문은 몰에서 구매확정을 받지 않아요. 씨마켓 «나의 거래 관리» 에서 확인해 주세요.'
       : '이 주문은 업체에 직접 대금을 보내는 주문이 아니에요.'
@@ -503,6 +558,7 @@ export function partActionMessage(action: PartAction, status: number, code: stri
     return action === 'payment-sent' ? `보낸 사람 이름을 확인해 주세요(${PAYER_NAME_MAX}자까지).` : '요청을 확인해 주세요.'
   }
   if (status === 503) return '지금은 받을 수 없어요. 잠시 뒤 다시 해 주세요.'
+  if (action === 'confirm-decline') return '취소 확정을 하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
   return action === 'confirm'
     ? '구매확정을 하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
     : '대금 알림을 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'

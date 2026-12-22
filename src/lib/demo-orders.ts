@@ -60,6 +60,8 @@ interface DemoPart {
     account: SupplierAccount | null
   }
   declined?: { reason: string; declinedAt: string; refundStatus: DeclinedPart['refundStatus'] }
+  /** 업체가 거절해 확정을 기다린다(세모 #2247) — PENDING 몫에만. 손님이 «취소 확정» 을 누르면 `declined` 처럼 빠진다. */
+  declineRequest?: { reason: string; requestedAt: string; dueAt: string }
 }
 
 interface DemoOrder {
@@ -96,6 +98,37 @@ const account = (bankName: string, accountNumber: string, holder: string): Suppl
 
 /** 발주기관(직접 구매) 예시 — 업체 둘 이상인 주문을 단계마다 하나씩. */
 const INSTITUTION_ORDERS: DemoOrder[] = [
+  {
+    // 업체 한 곳이 거절해 확정 대기(12-22 화 10:30 거절 → 23일 수 밤 12시 기한) → «업체 거절 확인» · «취소 확정»
+    orderNo: 'CPM202612220007',
+    createdAt: '2026-12-22T00:40:00.000Z',
+    status: 'MATCHED',
+    route: 'DIRECT',
+    paymentMethod: 'TAX_INVOICE',
+    parts: [
+      {
+        supplier: '한빛오피스(주)',
+        status: 'ACCEPTED',
+        lines: [line('a4', 2, 24_500)],
+        shipping: 0,
+        shipments: [],
+        contract: true,
+        payment: { state: 'NOT_DUE', account: account('신한은행', '140-012-345678', '한빛오피스(주)') },
+      },
+      {
+        supplier: '대한문구유통',
+        status: 'PENDING',
+        lines: [line('postit', 5, 9_800), line('pen', 4, 3_300)],
+        shipping: 3_000,
+        payment: { state: 'NOT_DUE', account: null },
+        declineRequest: {
+          reason: '이번 주 재고가 모자라 납기를 맞추기 어렵습니다.',
+          requestedAt: '2026-12-22T01:30:00.000Z',
+          dueAt: '2026-12-23T15:00:00.000Z',
+        },
+      },
+    ],
+  },
   {
     // 수락·배송 중 + 수락 대기 + 거절 한 곳
     orderNo: 'CPM202612180001',
@@ -303,6 +336,27 @@ const INSTITUTION_ORDERS: DemoOrder[] = [
 /** 기업(씨마켓 구매대행·포인트 선불) 예시 — 업체 이름은 가린다(몰 서버가 비우는 것과 같다). */
 const COMPANY_ORDERS: DemoOrder[] = [
   {
+    // 업체가 하나뿐인데 거절해 확정 대기 — 확정하면 주문이 취소되고 포인트가 돌아간다
+    orderNo: 'CPM202612220008',
+    createdAt: '2026-12-22T02:10:00.000Z',
+    status: 'MATCHED',
+    route: 'SAFE',
+    paymentMethod: 'POINT',
+    parts: [
+      {
+        supplier: '그린위생',
+        status: 'PENDING',
+        lines: [line('glove', 6, 8_400)],
+        shipping: 3_000,
+        declineRequest: {
+          reason: '주문하신 크기(M)가 단종되어 보내 드릴 수 없습니다.',
+          requestedAt: '2026-12-22T04:00:00.000Z',
+          dueAt: '2026-12-23T15:00:00.000Z',
+        },
+      },
+    ],
+  },
+  {
     // 한 몫은 도착(구매확정 단추), 한 몫은 배송 중(단추 잠김)
     orderNo: 'CPM202612150005',
     createdAt: '2026-12-15T02:30:00.000Z',
@@ -449,6 +503,7 @@ function buildOrder(memberKey: string, customerType: CustomerType, spec: DemoOrd
       itemSeqs: lineItems.map(item => item.seq),
       amount: amounts.amount,
       deliveredAt: part.deliveredAt ?? null,
+      ...(part.declineRequest ? { declineRequest: { ...part.declineRequest } } : {}),
       confirmed: Boolean(part.confirmedAt),
       confirmedAt: part.confirmedAt ?? null,
       contract: part.contract

@@ -4,18 +4,21 @@ import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ExternalLink } from 'lucide-react'
 
-import { confirmPart, markPaymentSent, undoPaymentSent } from '@/lib/order-part-actions'
+import { confirmDeclinePart, confirmPart, markPaymentSent, undoPaymentSent } from '@/lib/order-part-actions'
 import {
   confirmView,
   contractUrl,
   courierLabel,
+  declineDueDay,
   groupSupplierParts,
+  isDeclinePending,
   isLivePart,
   kstDate,
   PAYER_NAME_MAX,
   partActionMessage,
   partStage,
   partStatusLabel,
+  partStatusText,
   partSupplierLabel,
   paymentAmount,
   paymentView,
@@ -27,6 +30,9 @@ import {
 import type { DeclinedPart, OrderItem, OrderShipment, StorefrontOrder } from '@/lib/order-types'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+
+/** 거절 · 확정 대기 — 아직 취소 전이라 빨강이 아닌 주황(손님이 확인할 차례). */
+const DECLINE_PENDING_CHIP = 'bg-[#FFF1DC] text-[#8A4B00]'
 
 /** 몫 상태 표 — 수락은 민트(좋은 상태), 거절은 빨강, 대기·취소는 회색. */
 const STATUS_CHIP: Record<string, string> = {
@@ -52,6 +58,7 @@ export default function SupplierParts({ order, actionable }: SupplierPartsProps)
 
   const live = view.parts.filter(group => isLivePart(group.part)).length
   const dropped = view.parts.length - live
+  const pending = view.parts.filter(group => isDeclinePending(group.part)).length
 
   return (
     <section aria-labelledby="supplier-parts-title" className="mt-6">
@@ -60,7 +67,8 @@ export default function SupplierParts({ order, actionable }: SupplierPartsProps)
           업체별 주문
         </h2>
         <p className="text-muted text-sm">
-          업체 {live}곳{dropped > 0 ? ` · 거절·취소 ${dropped}곳` : ''}
+          업체 {live}곳{pending > 0 ? ` · 거절 확정 대기 ${pending}곳` : ''}
+          {dropped > 0 ? ` · 거절·취소 ${dropped}곳` : ''}
         </p>
       </div>
       <p className="text-muted mt-1 text-sm leading-6">
@@ -103,9 +111,11 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
 
   const { part } = group
   const live = isLivePart(part)
+  const declinePending = isDeclinePending(part)
   const confirm = confirmView(part, order.status)
   // 대금 칸은 세모가 실었을 때만 — 거절·취소된 몫도 이미 오간 기록(SENT·RECEIVED)은 세모가 남겨 보낸다
-  const payment = part.payment ? paymentView(part.payment) : null
+  // 거절 · 확정 대기 몫은 대금 칸을 감춘다 — 곧 빠질 몫에 «보낼 차례» 를 말하지 않는다
+  const payment = part.payment && !declinePending ? paymentView(part.payment) : null
   const toSend = paymentAmount(part)
   const contract = contractUrl(part.contract)
   const locked = busy !== null || isRefreshing
@@ -140,13 +150,22 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
           <p className="text-muted mt-0.5 font-mono text-xs break-all">{part.supplierOrderNo}</p>
         </div>
         <span
-          className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${STATUS_CHIP[part.status] ?? 'bg-bg text-muted-strong'}`}
+          className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${declinePending ? DECLINE_PENDING_CHIP : (STATUS_CHIP[part.status] ?? 'bg-bg text-muted-strong')}`}
         >
-          {partStatusLabel(part.status)}
+          {partStatusText(part)}
         </span>
       </div>
 
-      {live ? (
+      {declinePending ? (
+        <DeclinePendingBox
+          order={order}
+          group={group}
+          actionable={actionable}
+          busy={busy === 'confirm-decline'}
+          locked={locked}
+          onConfirm={() => run('confirm-decline', () => confirmDeclinePart(order.orderNo, part.unitId))}
+        />
+      ) : live ? (
         <p className="text-muted-strong mt-2 text-sm">{partStage(group)}</p>
       ) : (
         <DeclinedNote status={part.status} declined={group.declined} />
@@ -169,7 +188,7 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         </span>
       </div>
 
-      {live && group.shipments !== null && (
+      {live && !declinePending && group.shipments !== null && (
         <div className="bg-bg mt-3 rounded-xl px-3.5 py-3">
           <p className="text-muted text-xs font-medium">배송</p>
           {group.shipments.length > 0 ? (
@@ -300,6 +319,61 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         </p>
       )}
     </article>
+  )
+}
+
+/**
+ * 업체가 거절해 확정을 기다리는 몫(세모 #2247, 대표 12-22) — 사유 · 확정하면 어떻게 되나 · 자동 확정 날 · «취소 확정».
+ * 확정하지 않아도 기한이 지나면 세모가 취소한다. 그 전에 업체가 거절을 회수하면 이 칸은 사라지고 배송이 이어진다.
+ */
+function DeclinePendingBox({
+  order,
+  group,
+  actionable,
+  busy,
+  locked,
+  onConfirm,
+}: {
+  order: StorefrontOrder
+  group: PartGroup
+  actionable: boolean
+  busy: boolean
+  locked: boolean
+  onConfirm: () => void
+}) {
+  const request = group.part.declineRequest
+  if (!request) return null
+  const due = declineDueDay(request.dueAt)
+  // 이 몫을 빼고 살아 있는 몫이 없으면 확정이 곧 주문 취소다(세모가 마지막 몫이면 주문을 취소한다)
+  const last = !(order.supplierParts ?? []).some(part => part.unitId !== group.part.unitId && isLivePart(part))
+  const direct = order.route === 'DIRECT'
+  const effect = last
+    ? direct
+      ? '남은 업체가 없어 확정하면 주문이 취소돼요. 대금은 보내지 않아도 돼요.'
+      : '남은 업체가 없어 확정하면 주문이 취소되고 결제한 금액이 환불돼요.'
+    : direct
+      ? '확정하면 이 업체 몫만 주문에서 빠져요. 이 몫의 대금은 보내지 않아도 돼요. 다른 업체 물건은 그대로 와요.'
+      : '확정하면 이 업체 몫만 취소되고 그 금액이 환불돼요. 다른 업체 물건은 그대로 와요.'
+
+  return (
+    <div className="mt-3 rounded-xl bg-[#FFF8EC] px-3.5 py-3 text-sm leading-6">
+      <p className="text-text font-semibold">
+        업체가 이 몫을 거절했어요{request.requestedAt ? ` (${kstDate(request.requestedAt)})` : ''}
+      </p>
+      {request.reason && <p className="text-muted-strong">사유: {request.reason}</p>}
+      <p className="text-muted-strong mt-1">{effect}</p>
+      {due && <p className="text-text mt-1 font-medium">{due}까지 확정하지 않으면 자동으로 취소됩니다.</p>}
+      {actionable && (
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={locked}
+          className="bg-primary hover:bg-primary-dark mt-3 min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {busy ? '취소 확정하는 중…' : '취소 확정'}
+        </button>
+      )}
+    </div>
   )
 }
 
