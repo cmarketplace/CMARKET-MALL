@@ -1,6 +1,7 @@
 # Service card photo sources
 
 Real stock photographs only (no AI images, no illustrations). Unsplash License and Pexels License both allow free commercial use without attribution; credits are recorded here anyway.
+When replacing a photo, save it under a **new file name** (and update `src/config/office-services.ts`) — optimized images are cached for 7 days (`next.config.ts` `minimumCacheTTL`), so a file overwritten under the same name keeps showing the old photo.
 Normalized with macOS `sips` (long edge 1200px, JPEG). Portrait originals for snack-box, pantry-supplies and hvac-inspection were center-cropped to 4:3 landscape.
 
 key | photographer | source page URL | license | download date

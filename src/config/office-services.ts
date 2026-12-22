@@ -69,6 +69,7 @@ export interface OfficeService {
 /**
  * 서비스 카드 사진 — `public/images/services/<key>.jpg`. **실사진**(Unsplash·Pexels 라이선스)만 쓰고
  * 출처는 같은 폴더 `SOURCES.md` 에 적는다. 목록에 없는 서비스는 아이콘 카드로 그린다.
+ * 사진을 바꿀 땐 같은 이름으로 덮지 말고 파일 이름을 바꾼다 — 최적화 사진 캐시가 7일이라 옛 사진이 남는다(`next.config.ts`).
  */
 export const SERVICE_PHOTOS: ReadonlySet<string> = new Set<string>([
   'office-cleaning',

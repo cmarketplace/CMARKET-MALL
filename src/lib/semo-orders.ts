@@ -15,7 +15,7 @@ import { asListRow, withoutAccounts } from '@/lib/order-parts'
 import { paymentSentRequest, paymentUndoRequest, semoOrderPath } from '@/lib/part-payment'
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
 import { mallOrderTotals } from '@/lib/semo-order-totals'
-import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
+import { SEMO_TIMEOUT_MS, semoData } from '@/lib/semo-api'
 import { fetchItemOffers } from '@/lib/semo-feed'
 
 /**
@@ -38,55 +38,17 @@ import { fetchItemOffers } from '@/lib/semo-feed'
  * 말(품절·잔액 부족·카드 거절 등)이라 그대로 전달한다. 검증 실패(400)는 배열로 올 수 있다.
  */
 
-const UPSTREAM_TIMEOUT_MS = 20_000
-
 /**
- * 주문 등록만 길게 기다린다. 세모는 그 안에서 씨마켓 카드 승인(최대 30초)과 공급사별 등록(곳당 최대
- * 10초)을 차례로 부른다. 20초로 끊으면 결제는 됐는데 몰은 실패라고 보여 주는 창이 생겼다
- * (2026-09-16 검수). 끊겨도 이제 결제 화면이 같은 주문 키를 들고 있어 두 번 결제되지는 않는다 —
- * 이 값은 «결과 확인 중» 안내를 덜 보게 하는 UX 값이다. 라우트 maxDuration(60초) 안에 둔다.
+ * 주문 조회·취소는 `SEMO_TIMEOUT_MS.orders`(20초), 주문 등록만 `SEMO_TIMEOUT_MS.orderCreate`(55초) 를 기다린다.
+ * 세모는 등록 안에서 씨마켓 카드 승인(최대 30초)과 공급사별 등록(곳당 최대 10초)을 차례로 부른다. 20초로 끊으면 결제는
+ * 됐는데 몰은 실패라고 보여 주는 창이 생겼다(2026-09-16 검수). 끊겨도 이제 결제 화면이 같은 주문 키를 들고 있어 두 번
+ * 결제되지는 않는다 — 이 값은 «결과 확인 중» 안내를 덜 보게 하는 UX 값이다. 라우트 maxDuration(60초) 안에 둔다.
+ *
+ * 호출·오류 규칙은 `semo-api.ts` `semoData` 하나다 — 시간 초과·연결 끊김도 `PostpaidMallError`(504·502)로 온다.
+ * 주문 등록에서 그 둘은 지금처럼 «결과 모름» 이다(`api/shop/orders` `isOutcomeUnknown`).
  */
-const ORDER_TIMEOUT_MS = 55_000
-
-interface SemoEnvelope<T> {
-  success?: boolean
-  data?: T
-  message?: string | string[]
-  /** 세모 오류 봉투(`AllExceptionsFilter`) — 몫 누르기의 사유 코드가 여기 온다. */
-  error?: { code?: string } | null
-}
-
-async function semoFetch<T>(
-  path: string,
-  init?: RequestInit,
-  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
-): Promise<T> {
-  const config = resolveSemoApi()
-
-  const response = await fetch(storefrontUrl(config, path), {
-    ...init,
-    headers: {
-      'X-API-Key': config.apiKey,
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(timeoutMs),
-    cache: 'no-store',
-  })
-
-  const payload = (await response.json().catch(() => null)) as SemoEnvelope<T> | null
-
-  if (!response.ok || payload?.success === false || payload?.data === undefined) {
-    const raw = payload?.message
-    const message = Array.isArray(raw) ? raw.join(' ') : raw
-    throw new PostpaidMallError(
-      response.status >= 400 ? response.status : 502,
-      message || `세모 응답 오류 (${response.status})`,
-      typeof payload?.error?.code === 'string' ? payload.error.code : null,
-    )
-  }
-
-  return payload.data
+function semoFetch<T>(path: string, init?: RequestInit, timeoutMs: number = SEMO_TIMEOUT_MS.orders): Promise<T> {
+  return semoData<T>(path, init, { timeoutMs })
 }
 
 /** 세모 `StorefrontOrderDto`. 종전 몰(KCL) 주문은 세모네모 칸이 null 이다. */
@@ -236,7 +198,7 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
   }
 }
 
-/** 피드에서 풀 수 있는 품목 수 상한 — 장바구니·북마크 조회(`fetchProductsByIds`)와 같은 값. */
+/** 피드에서 풀 수 있는 품목 수 상한. 넘는 품목의 줄은 오퍼 단위 상한(공급사 수)으로 남는다 */
 const SUPPLIER_LOOKUP_LIMIT = 60
 
 /**
@@ -340,19 +302,27 @@ export async function semoCreateOrder(input: {
           : {}),
       }),
     },
-    ORDER_TIMEOUT_MS,
+    SEMO_TIMEOUT_MS.orderCreate,
   )
   const [mall] = await withSuppliers([toMallOrder(order)])
   return mall
 }
 
-export async function semoListOrders(memberId: string): Promise<OrderListPage> {
+/**
+ * 내 주문 목록. `suppliers: false` 면 판매처 이름·수를 피드에서 풀지 않는다(`withSuppliers` — 품목마다 판매처 조회,
+ * 최대 60번) — 그 값을 안 쓰는 화면(홈 «재주문»: 품목·수량·금액·날짜만 본다)용. 주문 내역·엑셀·예산은 그대로 푼다.
+ */
+export async function semoListOrders(
+  memberId: string,
+  options: { suppliers?: boolean } = {},
+): Promise<OrderListPage> {
   const page = await semoFetch<{ orders: SemoOrderPayload[]; total: number }>(
     `/orders?employeeNo=${encodeURIComponent(memberId)}&limit=50`,
   )
   // 목록의 계좌는 늘 null 이다(«업체 미등록» 이 아니다) — 칸째 뺀다.
-  const orders = await withSuppliers(page.orders.map(toMallOrder))
-  return { orders: orders.map(asListRow), total: page.total }
+  const orders = page.orders.map(toMallOrder)
+  const named = options.suppliers === false ? orders : await withSuppliers(orders)
+  return { orders: named.map(asListRow), total: page.total }
 }
 
 /**
