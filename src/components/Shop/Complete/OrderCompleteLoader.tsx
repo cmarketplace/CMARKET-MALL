@@ -7,6 +7,7 @@ import { formatKOrderedAt } from '@/lib/kdate'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { fetchOrder, LoginRequiredError, OrderLookupError } from '@/lib/place-order'
 import { findPlacedOrder, takeItemsToClear } from '@/lib/placed-orders'
+import { settleOrderKey } from '@/lib/order-retry-key'
 import ShopNav from '../ShopNav'
 import OrderComplete from './OrderComplete'
 import OrderUnavailable from './OrderUnavailable'
@@ -48,6 +49,8 @@ export default function OrderCompleteLoader({ orderNo }: { orderNo: string | nul
   useEffect(() => {
     if (!orderNo) return
     for (const itemId of takeItemsToClear(orderNo)) removeFromCart(itemId)
+    // 결제 화면이 들고 있던 재시도 키도 이때 지운다 — 품목이 장바구니에서 빠졌으니 다음 주문은 새 키다(`order-retry-key.ts`).
+    settleOrderKey(orderNo)
   }, [orderNo, removeFromCart])
 
   useEffect(() => {
