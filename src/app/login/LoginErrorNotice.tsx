@@ -14,7 +14,7 @@ export function LoginErrorNotice({ code }: { code: string | undefined }) {
   return (
     <>
       {reason ? (
-        <p role="alert" className="mt-6 rounded-2xl bg-[#fdecec] px-4 py-3 text-sm leading-6 break-keep text-[#b42318]">
+        <p role="alert" className="mt-6 rounded-2xl bg-[#fdecec] px-4 py-3 text-base leading-7 break-keep text-[#b42318]">
           {reason}
         </p>
       ) : null}
