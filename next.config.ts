@@ -1,6 +1,30 @@
 import type { NextConfig } from "next";
 
+/**
+ * 모든 응답에 붙이는 보안 머리말.
+ *
+ *  - `frame-ancestors 'self'` · `X-Frame-Options` — 남의 사이트가 이 몰을 틀(iframe) 안에 넣어 로그인한 사람의
+ *    클릭을 훔치지 못하게 한다(주문·취소·구매확정이 버튼 한 번이다). 씨마켓도 이 몰을 틀에 넣지 않는다 —
+ *    사이드바에서 화면 전환으로 넘어온다.
+ *  - `nosniff` — 오류 본문·내려받는 파일을 브라우저가 스크립트로 추측해 실행하지 않게.
+ *  - `Referrer-Policy` — 바깥 링크(«링크로 바로 사기»)로 나갈 때 주문번호·검색어가 든 주소 전체를 넘기지 않는다.
+ *
+ * 스크립트 출처를 묶는 CSP(`script-src`)는 여기 넣지 않았다 — Next 인라인 스크립트에 nonce 를 다는 작업이 따로
+ * 필요하고, 틀리면 화면이 통째로 선다.
+ */
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+  // 응답마다 «Next.js 로 만들었다» 를 알릴 이유가 없다.
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   images: {
     /**
      * 최적화한 사진(`/_next/image`)을 7일 담아 둔다(Next 16 기본 4시간). 목록 한 쪽에 사진 120장이 실려, 4시간마다 다시

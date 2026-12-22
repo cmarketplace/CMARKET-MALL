@@ -239,3 +239,27 @@ test("공급사 계정 화면 단가(포함가) = 그 수량을 이긴 업체의
   // 5개 구간은 면세 업체(B) — 90원 그대로, 10개 구간은 과세 업체(A)의 포함가 99원
   assert.deepEqual(masked.tiers.map(t => customerTierPrice(masked, t, p)), [90, 99]);
 });
+
+test("공급사 계정에는 «직접 계약 업체» 로 본 값(몇 곳·최저·최고)도 싣지 않는다", () => {
+  const product = {
+    id: "p",
+    offers: [offer({ offerId: "a", price: 1000 }), offer({ offerId: "b", price: 1200, supplierId: "t", supplierName: "다른 업체" })],
+    offerCount: 2,
+    maxPrice: 1200,
+    directOfferCount: 2,
+    directPrice: 1000,
+    directGrossPrice: 1100,
+    directMaxPrice: 1200,
+    directUnavailable: true,
+  };
+  const masked = maskForViewer(product, "RESTRICTED");
+  assert.equal(masked.directOfferCount, null);
+  assert.equal(masked.directPrice, null);
+  assert.equal(masked.directGrossPrice, null);
+  assert.equal(masked.directMaxPrice, null);
+  assert.equal(masked.directUnavailable, false);
+  // 발주기관(FULL)은 그대로 받는다
+  const full = maskForViewer(product, "FULL");
+  assert.equal(full.directOfferCount, 2);
+  assert.equal(full.directMaxPrice, 1200);
+});

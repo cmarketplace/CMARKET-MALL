@@ -47,3 +47,9 @@ test('앱 밖 주소는 싣지 않고 몰 홈으로', () => {
   assert.equal(loginPathFor(''), '/login?next=%2Fshop')
   assert.equal(loginPathFor(null), '/login?next=%2Fshop')
 })
+
+test('역슬래시·제어 문자가 든 주소도 싣지 않는다 — 브라우저가 슬래시로 읽거나 지우고 읽는다', () => {
+  assert.equal(loginPathFor('/\\evil.example'), '/login?next=%2Fshop')
+  assert.equal(loginPathFor('/\t/evil.example'), '/login?next=%2Fshop')
+  assert.equal(loginPathFor('/\n/evil.example'), '/login?next=%2Fshop')
+})

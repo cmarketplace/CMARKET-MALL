@@ -64,8 +64,11 @@ export default function ProductCard({ product }: ProductCardProps) {
       {/* Product Image */}
       {/* 사진 칸 — 흰 면에 얇은 선, 크게 둥근 모서리(랜딩 카드). 상품 사진은 대부분 흰 바탕이라 칸도 희게 두고,
         * 사진은 칸 안쪽 여백 안에서 가운데 맞춤으로 보인다 — 꽉 찬 사진과 작은 사진의 크기가 들쭉날쭉하지 않게. */}
+      {/* 상세는 미리 받지 않는다(prefetch={false}) — 목록 한 쪽에 카드가 수십 장이고 카드마다 링크가 둘이라, 화면에 뜬
+        * 만큼 미리 받기가 나가 그때마다 문(`proxy.ts` — 세션 확인)을 지난다. 누르면 그때 받는다. */}
       <Link
         href={`/shop/${product.id}`}
+        prefetch={false}
         className="group relative block aspect-square cursor-pointer overflow-hidden rounded-[20px] bg-white shadow-[inset_0_0_0_1px_var(--color-border)]"
       >
         <span className="absolute inset-[9%]">
@@ -123,7 +126,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </Link>
 
       {/* Product Info */}
-      <Link href={`/shop/${product.id}`} className="block pt-3.5">
+      <Link href={`/shop/${product.id}`} prefetch={false} className="block pt-3.5">
         <span className="text-xs font-medium text-muted">{product.tag}</span>
 
         <h3 className="text-text mt-1.5 line-clamp-2 text-sm leading-[1.55] font-semibold sm:text-[15px]">{product.name}</h3>

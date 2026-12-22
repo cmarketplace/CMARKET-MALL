@@ -51,6 +51,10 @@ export function loginErrorMessage(code: string | null | undefined): string | nul
  * `safeNextPath`(shop-auth.ts)로 한 번 더 거른다 — 이 파일은 브라우저에서도 불리므로 그 파일을 끌어오지 않는다.
  */
 export function loginPathFor(next: string | null | undefined): string {
-  const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/shop'
+  // 역슬래시·제어 문자는 브라우저가 슬래시로 읽거나 지우고 읽는다 — `safeNextPath` 와 같은 판정(그 주석).
+  const target =
+    typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f\u007f]/.test(next)
+      ? next
+      : '/shop'
   return `/login?next=${encodeURIComponent(target)}`
 }
