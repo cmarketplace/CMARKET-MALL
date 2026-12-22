@@ -44,6 +44,8 @@ export class PostpaidMallError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** 세모 오류 코드(`error.code`, 예: CUSTOMER_CONFIRM_NOT_DELIVERED). 없으면 null. */
+    public readonly code: string | null = null,
   ) {
     super(message)
     this.name = 'PostpaidMallError'
@@ -77,7 +79,7 @@ function normalizeOrder(order: StorefrontOrder): StorefrontOrder {
   }
 }
 
-function loadState(): StubState {
+export function loadState(): StubState {
   if (globalStore.__postpaidMallStub) return globalStore.__postpaidMallStub
 
   let state: StubState = { version: 1, orders: [], orderKeys: {}, orderSeq: 0 }
@@ -94,7 +96,7 @@ function loadState(): StubState {
   return state
 }
 
-function saveState(state: StubState): void {
+export function saveState(state: StubState): void {
   globalStore.__postpaidMallStub = state
   try {
     mkdirSync(path.dirname(STORE_PATH), { recursive: true })

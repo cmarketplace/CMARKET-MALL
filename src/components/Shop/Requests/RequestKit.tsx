@@ -51,7 +51,7 @@ export function Field({
  * `useSession` 대신 컨텍스트를 바로 읽는다: SessionProvider 밖(몰 바깥 화면)에서도 던지지 않고 빈 값이 된다.
  * 세션은 몰 레이아웃이 서버에서 넘기므로 첫 그림부터 채워져 있다.
  */
-function useSessionContact(): MallRequestContact {
+export function useSessionContact(): MallRequestContact {
   const user = useContext(SessionContext)?.data?.user
   const role = user?.role ?? null
   const name = user?.name ?? null

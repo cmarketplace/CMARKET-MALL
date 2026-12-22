@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { partActionMessage, routeMissingCode, type PartAction } from '@/lib/order-parts'
 import { OrderError } from '@/lib/orders'
 
 /**
@@ -24,4 +25,22 @@ export function toErrorResponse(error: unknown, fallback: string) {
 
   console.error('[shop/api]', error)
   return NextResponse.json({ message: fallback }, { status: 500 })
+}
+
+/**
+ * 업체 몫 누르기(구매확정·«보냈어요»·되돌리기)의 실패 — 세모 오류 코드를 손님 말로 바꿔(`partActionMessage`) 코드와 함께
+ * 돌려준다. 4xx·503 은 상태 그대로, 그 밖의 5xx 는 502 로 접고 서버에 남긴다(`toErrorResponse` 와 같은 규칙).
+ */
+export function toPartActionErrorResponse(error: unknown, action: PartAction) {
+  if (error instanceof OrderError) {
+    const passThrough = (error.status >= 400 && error.status < 500) || error.status === 503
+    if (!passThrough) console.error('[shop/api parts]', action, error.status, error.code, error.message)
+    const status = passThrough ? error.status : 502
+    // 세모에 그 통로가 아직 없으면(배포 전 404 «Cannot POST …») 따로 말한다
+    const code = routeMissingCode(error.status, error.message, error.code)
+    return NextResponse.json({ message: partActionMessage(action, status, code), code }, { status })
+  }
+
+  console.error('[shop/api parts]', action, error)
+  return NextResponse.json({ message: partActionMessage(action, 500, null), code: null }, { status: 500 })
 }

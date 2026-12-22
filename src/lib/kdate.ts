@@ -27,3 +27,19 @@ export function formatKDateTime(iso: string): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${kst.getUTCFullYear()}.${pad(kst.getUTCMonth() + 1)}.${pad(kst.getUTCDate())} ${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}`
 }
+
+/**
+ * 주문 일시 — «2026년 12월 12일 오전 11:05»(long) · «2026. 12. 12. 오후 3:44»(medium). KST, 한국어 오전·오후.
+ *
+ * `Intl.DateTimeFormat('ko-KR', { timeStyle: 'short' })` 은 서버 Node 의 ICU 에 따라 «AM 11:05» 로 나왔다(12-21 캡처).
+ * `formatKDateTime` 과 같이 UTC 에 9시간을 더해 숫자로 세우고 오전·오후만 붙인다 — 서버·브라우저가 같은 글자를 낸다.
+ */
+export function formatKOrderedAt(iso: string, style: 'long' | 'medium' = 'long'): string {
+  const time = Date.parse(iso)
+  if (Number.isNaN(time)) return iso
+  const kst = new Date(time + 9 * 60 * 60 * 1000)
+  const hour = kst.getUTCHours()
+  const clock = `${hour < 12 ? '오전' : '오후'} ${hour % 12 === 0 ? 12 : hour % 12}:${String(kst.getUTCMinutes()).padStart(2, '0')}`
+  const [year, month, day] = [kst.getUTCFullYear(), kst.getUTCMonth() + 1, kst.getUTCDate()]
+  return style === 'long' ? `${year}년 ${month}월 ${day}일 ${clock}` : `${year}. ${month}. ${day}. ${clock}`
+}

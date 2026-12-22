@@ -1,5 +1,7 @@
 import NextAuth from 'next-auth'
 
+import { LOGIN_MAX_AGE_SECONDS, enforceLoginMaxAge } from '@/lib/login-age'
+
 import type { NextAuthConfig } from 'next-auth'
 
 /**
@@ -55,12 +57,15 @@ const CMARKET_API_BASE = process.env.CMARKET_API_BASE?.trim() || 'https://partne
 
 export const authConfig: NextAuthConfig = {
   /**
-   * 세션 1시간 — 씨마켓 쪽 정지·탈퇴·그룹 이탈이 몰에 전파되는 상한이다.
+   * 세션 — **마지막 로그인 뒤 8시간**(대표 2026-12-22). 씨마켓 쪽 정지·탈퇴·그룹 이탈이 몰에 전파되는 상한이다.
    * 씨마켓은 back-channel logout 웹훅을 제공하지 않는다. 대신 만료 후 다음 접근에서
    * authorize 를 다시 타고, 그 시점에 씨마켓이 원장을 재조회해 자격을 다시 판정한다.
    * 씨마켓 세션이 살아 있으면 사용자에겐 화면 전환으로만 보인다.
+   *
+   * `maxAge` 는 «마지막으로 쓴 뒤»부터 세어 쓰는 동안 계속 늘어나므로, 절대 8시간은 아래 jwt 콜백의
+   * `enforceLoginMaxAge`(로그인 시각 `loginAt`)가 지킨다(`lib/login-age.ts`).
    */
-  session: { strategy: 'jwt', maxAge: 60 * 60 },
+  session: { strategy: 'jwt', maxAge: LOGIN_MAX_AGE_SECONDS },
   trustHost: true,
   /**
    * 실패의 **진짜 사유는 여기에만 남는다.**
@@ -153,8 +158,10 @@ export const authConfig: NextAuthConfig = {
         token.department = user.department
         token.position = user.position
         token.companyMemberId = user.companyMemberId
+        token.loginAt = Date.now()
       }
-      return token
+      // 로그인 뒤 8시간이 지났으면 null 로 세션을 끝낸다(쓰는 중이어도, `lib/login-age.ts`).
+      return enforceLoginMaxAge(token)
     },
     session({ session, token }) {
       // 씨마켓 `sub`(`role:groupCode:memberId`). **주문·견적의 소유 키는 반드시 이것**이다 —

@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import ShopNav from '@/components/Shop/ShopNav'
 import MdCuration from '@/components/Shop/Home/MdCuration'
+import RegisteredItemsNotice from '@/components/Shop/Home/RegisteredItemsNotice'
 import ReorderPanel from '@/components/Shop/Home/ReorderPanel'
 import SeasonStrip from '@/components/Shop/Home/SeasonStrip'
 import SubscriptionHero from '@/components/Shop/Home/SubscriptionHero'
@@ -20,6 +21,9 @@ import {
 import { forViewerList } from '@/lib/direct-offers'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { listOrders, OrderError } from '@/lib/orders'
+import type { ItemRequest } from '@/lib/item-request-types'
+import { listItemRequests } from '@/lib/item-requests'
+import { registeredToBuy } from '@/lib/registered-notice'
 import { loadSection } from '@/lib/section-load'
 import { semoListSubscriptionPlans, semoPointBalance } from '@/lib/semo-subscriptions'
 import { getShopMember, payerMissing, semoPayerMemberId, type ShopMember } from '@/lib/shop-member'
@@ -51,6 +55,7 @@ export default async function ShopHomePage() {
   const shelves = loadShelves(member)
   const orders = loadOrders(member)
   const subscription = loadSubscription(member)
+  const registered = loadRegisteredToBuy(member, orders)
 
   return (
     <main className="min-h-screen bg-white">
@@ -68,6 +73,11 @@ export default async function ShopHomePage() {
             기업 회원으로 보고 계십니다. 세모네모 판매가로 사고, 씨마켓 포인트로 결제합니다.
           </p>
         )}
+
+        {/* 링크로 요청한 물품이 등록됐으면 맨 위에 «바로 구매» — 그런 요청이 없으면 아무것도 안 그린다(기다리는 자리도 없음) */}
+        <Suspense fallback={null}>
+          <RegisteredNoticeSection member={member} registered={registered} />
+        </Suspense>
 
         {/* 첫 화면 — 기관 선반과 정기구독은 함께 채운다(늦게 온 선반이 히어로를 밀어내지 않게) */}
         <Suspense fallback={<SectionPlaceholder className="h-[640px] sm:h-[490px]" />}>
@@ -264,6 +274,31 @@ async function ReorderSection({
       customerType={member?.customerType ?? null}
     />
   )
+}
+
+/** 홈이 물품등록 요청을 기다리는 한도. 넘기거나 실패하면 띠 없이 그린다(같은 소식은 «내 요청»·세모 알림에 있다). */
+const ITEM_REQUEST_TIMEOUT_MS = 2_500
+
+/**
+ * 등록됐는데 아직 안 산 물품(14일, `registeredToBuy`) — 발주기관·기업 모두. 띠는 곁들이는 칸이라 실패해도 던지지 않는다:
+ * 요청을 못 읽으면 띠 없이, 주문을 못 읽으면 «산 것» 을 모르는 채로 띄운다.
+ */
+function loadRegisteredToBuy(member: ShopMember | null, orders: Promise<StorefrontOrder[]>): Promise<ItemRequest[]> {
+  if (!member) return Promise.resolve([])
+  return Promise.all([
+    listItemRequests(member.memberKey, ITEM_REQUEST_TIMEOUT_MS).catch((error: unknown) => {
+      console.error('[shop/home item-requests]', error instanceof Error ? error.message : error)
+      return [] as ItemRequest[]
+    }),
+    orders.catch(() => [] as StorefrontOrder[]),
+  ]).then(([requests, placed]) => registeredToBuy(requests, placed, Date.now()))
+}
+
+/** 닫은 기록은 브라우저가 본다(`RegisteredItemsNotice`). */
+async function RegisteredNoticeSection({ member, registered }: { member: ShopMember | null; registered: Promise<ItemRequest[]> }) {
+  const candidates = await registered
+  if (!member || candidates.length === 0) return null
+  return <RegisteredItemsNotice memberKey={member.memberKey} candidates={candidates} />
 }
 
 async function CategoryLink({ feed }: { feed: Promise<Feed> }) {

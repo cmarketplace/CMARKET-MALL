@@ -168,7 +168,7 @@ test("링크 구매 창의 단가 = 장바구니 단가 = 1개 합계(별도가 
     const quantity = 1 + rand(50);
     const quote = quoteLinkPrice({ linkPrice: link.linkPrice, shipping: link.shipping, quantity, includeVat: false });
     if (!quote) continue;
-    const panel = customerUnitPrice({ unitPrice: quote.unitPrice }); // LinkBuyPanel 이 찍는 값
+    const panel = customerUnitPrice({ unitPrice: quote.unitPrice }); // 링크 단가 그대로(없앤 «링크로 바로 사기» 창이 찍던 값)
     const cart = customerUnitPriceAt(offer({ link }), quantity); // 장바구니 줄 단가
     const total = calculateCartAmounts([{ unitPrice: quote.unitPrice, quantity: 1 }]).total;
     if (panel !== cart || cart !== total) assert.fail(`${JSON.stringify(link)} × ${quantity}: 창 ${panel} 장바구니 ${cart} 합계 ${total}`);

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { useShop } from '@/app/providers/ShopProvider'
+import { formatKOrderedAt } from '@/lib/kdate'
 import type { StorefrontOrder } from '@/lib/order-types'
 import { fetchOrder, LoginRequiredError, OrderLookupError } from '@/lib/place-order'
 import { findPlacedOrder, takeItemsToClear } from '@/lib/placed-orders'
@@ -18,10 +19,8 @@ type LoadState =
 
 const noop = () => () => {}
 
-const formatOrderedAt = (iso: string) =>
-  new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(
-    new Date(iso),
-  )
+/** «2026년 12월 12일 오전 11:05» — 주문 상세와 같은 글자(`kdate.ts`) */
+const formatOrderedAt = (iso: string) => formatKOrderedAt(iso)
 
 /**
  * 주문 완료 — 결제 화면에서 막 넘어온 주문을 **브라우저에서** 불러 영수증을 그린다.

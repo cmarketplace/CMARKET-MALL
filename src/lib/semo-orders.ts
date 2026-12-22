@@ -1,13 +1,18 @@
 import type {
   CustomerType,
   DealType,
+  DeclinedPart,
   OrderListPage,
   OrderPaymentInput,
   OrderRoute,
+  OrderShipment,
   OrderStatus,
   PaymentMethod,
   StorefrontOrder,
+  SupplierPart,
 } from '@/lib/order-types'
+import { asListRow, withoutAccounts } from '@/lib/order-parts'
+import { paymentSentRequest, paymentUndoRequest, semoOrderPath } from '@/lib/part-payment'
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
 import { mallOrderTotals } from '@/lib/semo-order-totals'
 import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
@@ -47,6 +52,8 @@ interface SemoEnvelope<T> {
   success?: boolean
   data?: T
   message?: string | string[]
+  /** 세모 오류 봉투(`AllExceptionsFilter`) — 몫 누르기의 사유 코드가 여기 온다. */
+  error?: { code?: string } | null
 }
 
 async function semoFetch<T>(
@@ -75,6 +82,7 @@ async function semoFetch<T>(
     throw new PostpaidMallError(
       response.status >= 400 ? response.status : 502,
       message || `세모 응답 오류 (${response.status})`,
+      typeof payload?.error?.code === 'string' ? payload.error.code : null,
     )
   }
 
@@ -123,9 +131,61 @@ interface SemoOrderPayload {
     offeringId?: string | null
     supplierName?: string | null
   }[]
+  /** 업체 몫마다(data-47). 옛 세모는 이 칸이 없다 → 몫 없는 한 주문 화면. 목록 조회에는 `payment.account` 가 없다. */
+  supplierParts?: SupplierPart[] | null
+  /** 송장 — 한 건 조회에만. `unitId` 는 data-47 부터(옛 세모는 없다 → null 로 읽는다). */
+  shipments?: (Omit<OrderShipment, 'unitId'> & { unitId?: string | null })[] | null
+  /** 업체가 거절해 빠진 몫(세모 #2224) */
+  declinedParts?: DeclinedPart[] | null
+}
+
+/**
+ * 세모 몫 → 몰 몫. 기업 고객(씨마켓 구매대행) 주문은 업체 이름을 **여기서** 비운다 — 실제 공급사는 그 손님에게 가리는
+ * 정보라(`withSuppliers` 주석), 화면에서 감추면 응답에 실려 소스보기로 보인다.
+ */
+function toMallParts(order: SemoOrderPayload): SupplierPart[] | undefined {
+  if (!Array.isArray(order.supplierParts)) return undefined
+  const hideNames = order.customerType === 'COMPANY' || order.dealType === 'CMARKET_AGENCY'
+  return order.supplierParts.map(part => ({
+    unitId: part.unitId,
+    unitNo: part.unitNo ?? null,
+    supplierOrderNo: part.supplierOrderNo,
+    supplierName: hideNames ? null : (part.supplierName ?? null),
+    status: part.status,
+    itemSeqs: Array.isArray(part.itemSeqs) ? part.itemSeqs : [],
+    amount: part.amount,
+    deliveredAt: part.deliveredAt ?? null,
+    // 확정 판단은 `confirmed`(세모 #2229). 칸이 없는 응답은 비워 두고 `isPartConfirmed` 가 확정 시각으로 본다.
+    ...(typeof part.confirmed === 'boolean' ? { confirmed: part.confirmed } : {}),
+    confirmedAt: part.confirmedAt ?? null,
+    contract: part.contract ?? null,
+    payment: part.payment
+      ? {
+          state: part.payment.state,
+          ...(typeof part.payment.amount === 'number' ? { amount: part.payment.amount } : {}),
+          sentAt: part.payment.sentAt ?? null,
+          payerName: part.payment.payerName ?? null,
+          receivedAt: part.payment.receivedAt ?? null,
+          // 한 건 조회의 null = 업체 미등록. 목록은 늘 null 이라 `semoListOrders` 가 칸째 뺀다(`asListRow`).
+          ...(part.payment.account !== undefined
+            ? {
+                account: part.payment.account
+                  ? { ...part.payment.account, holder: part.payment.account.holder ?? null }
+                  : null,
+              }
+            : {}),
+        }
+      : null,
+  }))
 }
 
 function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
+  const parts = toMallParts(order)
+  // 몫이 있으면 품목의 업체 이름은 몫에서 온다(피드보다 정확하다). 기업 주문은 몫에서도 이름이 비어 있다.
+  const supplierBySeq = new Map<number, string>()
+  for (const part of parts ?? []) {
+    if (part.supplierName) for (const seq of part.itemSeqs) supplierBySeq.set(seq, part.supplierName)
+  }
   const items = order.items.map(item => ({
     seq: item.seq,
     itemId: item.itemId,
@@ -137,13 +197,17 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
     priceIncludesVat: item.priceTaxType === 'INCLUSIVE',
     taxFree: item.taxCategory === 'EXEMPT' || item.taxCategory === 'ZERO_RATED',
     offerId: item.offeringId ?? null,
-    supplierName: item.supplierName ?? null,
+    supplierName: item.supplierName ?? supplierBySeq.get(item.seq) ?? null,
   }))
   // 세모 주문 응답에는 공급사가 없다 — 우선 오퍼 단위로 센다(상한). 정확한 값은 `withSuppliers` 가
   // 피드에서 오퍼→공급사를 풀어 다시 센다. 배송비는 세모가 셈한 값(`mallOrderTotals`).
+  // 몫이 있으면 살아 있는 몫 수가 곧 계약·계산서 수다.
+  const liveParts = parts?.filter(part => part.status !== 'DECLINED' && part.status !== 'CANCELED')
   const supplierCount =
     order.supplierCount ??
-    new Set(items.map(item => item.supplierName ?? item.offerId ?? item.itemId)).size
+    (liveParts && liveParts.length > 0
+      ? liveParts.length
+      : new Set(items.map(item => item.supplierName ?? item.offerId ?? item.itemId)).size)
 
   return {
     orderNo: order.orderNo,
@@ -164,6 +228,11 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
     canceledAt: order.canceledAt,
     createdAt: order.createdAt,
     items,
+    ...(parts ? { supplierParts: parts } : {}),
+    ...(Array.isArray(order.shipments)
+      ? { shipments: order.shipments.map(shipment => ({ ...shipment, unitId: shipment.unitId ?? null })) }
+      : {}),
+    ...(Array.isArray(order.declinedParts) ? { declinedParts: order.declinedParts } : {}),
   }
 }
 
@@ -178,8 +247,12 @@ const SUPPLIER_LOOKUP_LIMIT = 60
  * 공급사 수 하나 때문에 안 열리면 담당자는 «주문이 안 됐다» 로 읽는다.
  */
 async function withSuppliers(orders: StorefrontOrder[]): Promise<StorefrontOrder[]> {
+  // 몫이 실린 주문은 몫이 업체를 말한다 — 피드로 다시 세지 않는다.
   const lookup = orders.filter(
-    order => order.customerType !== 'COMPANY' && order.items.some(item => item.offerId && !item.supplierName),
+    order =>
+      order.customerType !== 'COMPANY' &&
+      !order.supplierParts?.length &&
+      order.items.some(item => item.offerId && !item.supplierName),
   )
   const itemIds = [...new Set(lookup.flatMap(order => order.items.map(item => item.itemId)))].slice(
     0,
@@ -201,7 +274,7 @@ async function withSuppliers(orders: StorefrontOrder[]): Promise<StorefrontOrder
 
   return orders.map(order => {
     if (order.customerType === 'COMPANY') return { ...order, supplierCount: 1 }
-    if (supplierByOffer.size === 0) return order
+    if (supplierByOffer.size === 0 || order.supplierParts?.length) return order
 
     const items = order.items.map(item => {
       const supplier = item.offerId ? supplierByOffer.get(item.offerId) : undefined
@@ -277,7 +350,9 @@ export async function semoListOrders(memberId: string): Promise<OrderListPage> {
   const page = await semoFetch<{ orders: SemoOrderPayload[]; total: number }>(
     `/orders?employeeNo=${encodeURIComponent(memberId)}&limit=50`,
   )
-  return { orders: await withSuppliers(page.orders.map(toMallOrder)), total: page.total }
+  // 목록의 계좌는 늘 null 이다(«업체 미등록» 이 아니다) — 칸째 뺀다.
+  const orders = await withSuppliers(page.orders.map(toMallOrder))
+  return { orders: orders.map(asListRow), total: page.total }
 }
 
 /**
@@ -285,7 +360,8 @@ export async function semoListOrders(memberId: string): Promise<OrderListPage> {
  * 돌려준다. 남의 주문은 «없는 주문»(404)으로 접는다 — 403 은 존재를 알려 준다.
  */
 export async function semoGetOrder(memberId: string, orderNo: string): Promise<StorefrontOrder> {
-  const order = await semoFetch<SemoOrderPayload>(`/orders/${encodeURIComponent(orderNo)}`)
+  // 주문자 sub 를 실어야 받는 계좌가 온다(세모 #2236) — 그래서 이 조회의 계좌 null 만 «업체 미등록» 이다
+  const order = await semoFetch<SemoOrderPayload>(semoOrderPath(orderNo, memberId))
   if ((order.employeeNo ?? '') !== memberId) {
     throw new PostpaidMallError(404, '주문을 찾을 수 없습니다.')
   }
@@ -308,4 +384,63 @@ export async function semoCancelOrder(memberId: string, orderNo: string): Promis
   )
   const [mall] = await withSuppliers([toMallOrder(order)])
   return mall
+}
+
+/** 세모 구매확정 응답(#2233) — 주문은 `order` 안에 온다. 이미 확정한 몫을 다시 누르면 `unit.created` false(성공). */
+interface SemoUnitConfirmResult {
+  unit?: { unitId: string; created?: boolean; confirmedAt?: string | null } | null
+  orderClosed?: boolean
+  orderStatus?: string
+  order?: SemoOrderPayload
+}
+
+/**
+ * 업체 몫 하나 구매확정(data-47, 세모 #2233) — `POST …/orders/:orderNo/units/:unitId/confirm { employeeNo }`.
+ *
+ * 취소와 같이 **몰이 먼저 소유를 본다**(남의 주문은 404). 세모도 employeeNo 를 주문의 주문자와 대조하고(다르면 404),
+ * 이미 확정한 몫은 200 + `unit.created=false` 로 답한다(멱등 — 몰도 성공으로 본다). employeeNo 는 세션의 sub 다 —
+ * 브라우저가 보낸 값을 쓰지 않는다. 응답이 주문을 바로 주면(옛 모양) 그것을, `order` 안에 주면 그것을 쓴다.
+ */
+export async function semoConfirmUnit(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
+  await semoGetOrder(memberId, orderNo)
+
+  const result = await semoFetch<SemoUnitConfirmResult & Partial<SemoOrderPayload>>(
+    `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/confirm`,
+    { method: 'POST', body: JSON.stringify({ employeeNo: memberId }) },
+  )
+  const order = result.order ?? (Array.isArray(result.items) ? (result as SemoOrderPayload) : null)
+  // 확정은 섰는데 주문이 안 실렸으면 한 건 조회로 다시 읽는다(화면은 어차피 새로 불러온다).
+  if (!order) return semoGetOrder(memberId, orderNo)
+  const [mall] = await withSuppliers([toMallOrder(order)])
+  // 누르기 응답의 계좌는 «모름» — 계좌는 employeeNo 를 실은 한 건 조회에서만 읽는다
+  return withoutAccounts(mall)
+}
+
+/**
+ * 직접 구매 대금 «보냈어요» — `POST …/units/:unitId/payment-sent { employeeNo, payerName? }`(세모 #2229·#2236).
+ * 소유 확인은 몰이 먼저 하고, 세모도 employeeNo 를 주문자와 대조한다(다르면 404 MALL_PAYMENT_ORDER_NOT_FOUND).
+ * 이미 알렸거나 업체가 이미 확인했어도 200 — 돌려받은 주문의 단계로 화면이 바뀐다. 보낸 사람 이름은 비우면 싣지 않는다.
+ */
+export async function semoMarkPaymentSent(
+  memberId: string,
+  orderNo: string,
+  unitId: string,
+  payerName: string | null,
+): Promise<StorefrontOrder> {
+  await semoGetOrder(memberId, orderNo)
+
+  const request = paymentSentRequest(orderNo, unitId, memberId, payerName)
+  const order = await semoFetch<SemoOrderPayload>(request.path, request.init)
+  const [mall] = await withSuppliers([toMallOrder(order)])
+  return withoutAccounts(mall)
+}
+
+/** «보냈어요» 되돌리기 — `DELETE …/units/:unitId/payment-sent?employeeNo=`. 업체가 입금을 확인한 뒤에는 409 ALREADY_RECEIVED. */
+export async function semoUndoPaymentSent(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
+  await semoGetOrder(memberId, orderNo)
+
+  const request = paymentUndoRequest(orderNo, unitId, memberId)
+  const order = await semoFetch<SemoOrderPayload>(request.path, request.init)
+  const [mall] = await withSuppliers([toMallOrder(order)])
+  return withoutAccounts(mall)
 }
