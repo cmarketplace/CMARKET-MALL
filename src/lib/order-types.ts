@@ -364,6 +364,26 @@ export interface PartDeclineRequest {
   dueAt: string | null;
 }
 
+/**
+ * 씨마켓 관리자가 막힌 업체 몫에 낸 대체 제안(세모 #2250, 대표 12-22) — 손님 답을 기다리는 것만 실린다.
+ * «동의» 하면 제안대로 바뀌고, «거절» 하거나 기한(`respondDueAt`)이 지나면 그 몫이 취소된다.
+ */
+export interface PartChange {
+  changeId: string;
+  /** SUPPLIER 같은 품목을 다른 업체가 보냄 · PRODUCT 품목이 바뀜 */
+  kind: "SUPPLIER" | "PRODUCT";
+  /** 보낼 업체. 기업 고객 주문에서는 몰 서버가 비운다(`SupplierPart.supplierName` 과 같다). */
+  toSupplierName: string | null;
+  /** 바뀐 뒤의 품목. 단가의 부가세 축은 실리지 않아 화면은 단가를 말하지 않는다(금액은 `amountAfter`). */
+  lines: { name: string; spec: string | null; unit: string | null; quantity: number }[];
+  /** 이 몫의 금액(부가세·배송비 포함) — 바뀌기 전 · 뒤 */
+  amountBefore: number;
+  amountAfter: number;
+  reason: string;
+  /** 이때까지 답이 없으면 세모가 그 몫을 취소한다. null 이면 자동 취소하지 않는다. */
+  respondDueAt: string | null;
+}
+
 export interface SupplierPart {
   unitId: string;
   unitNo: number | null;
@@ -386,6 +406,8 @@ export interface SupplierPart {
   payment: PartPayment | null;
   /** 업체가 거절해 확정을 기다린다 — PENDING 몫에만. 없으면(옛 세모·거절 없음) null 또는 칸 없음. */
   declineRequest?: PartDeclineRequest | null;
+  /** 손님 답을 기다리는 대체 제안. 없으면(옛 세모·제안 없음) null 또는 칸 없음. */
+  change?: PartChange | null;
 }
 
 /** 송장 한 줄. `unitId` 는 `SupplierPart.unitId` 와 같은 값 — 몫 없는 주문(KCL 등)은 null. 한 업체가 나눠 보내면 같은 unitId 로 여러 줄. */

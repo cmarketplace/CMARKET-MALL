@@ -147,6 +147,24 @@ function toMallParts(order: SemoOrderPayload): SupplierPart[] | undefined {
             dueAt: part.declineRequest.dueAt ?? null,
           }
         : null,
+    // 대체 제안(세모 #2250) — 답을 기다리는 것만 실린다. 옛 세모는 칸이 없어 null. 기업 주문은 보낼 업체 이름도 비운다.
+    change: part.change?.changeId
+      ? {
+          changeId: part.change.changeId,
+          kind: part.change.kind === 'SUPPLIER' ? 'SUPPLIER' : 'PRODUCT',
+          toSupplierName: hideNames ? null : (part.change.toSupplierName ?? null),
+          lines: (part.change.lines ?? []).map(line => ({
+            name: line.name,
+            spec: line.spec ?? null,
+            unit: line.unit ?? null,
+            quantity: line.quantity,
+          })),
+          amountBefore: part.change.amountBefore,
+          amountAfter: part.change.amountAfter,
+          reason: part.change.reason ?? '',
+          respondDueAt: part.change.respondDueAt ?? null,
+        }
+      : null,
   }))
 }
 
@@ -405,6 +423,28 @@ export async function semoConfirmDecline(memberId: string, orderNo: string, unit
 
   const result = await semoFetch<{ orderCanceled?: boolean; order?: SemoOrderPayload }>(
     `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/confirm-decline`,
+    { method: 'POST', body: JSON.stringify({ employeeNo: memberId }) },
+  )
+  if (!result.order) return semoGetOrder(memberId, orderNo)
+  const [mall] = await withSuppliers([toMallOrder(result.order)])
+  return withoutAccounts(mall)
+}
+
+/**
+ * 대체 제안에 답하기(세모 #2250) — `POST …/orders/:orderNo/changes/:changeId/{accept|reject} { employeeNo }`.
+ * 동의하면 제안대로 바뀌고, 거절하면 그 몫이 취소된다(마지막 몫이면 주문 취소). 답은 **그 제안 번호**에만 듣는다 —
+ * 그새 관리자가 거두고 새로 냈으면 409 UNIT_CHANGE_NOT_OPEN 이라, 손님이 보지 못한 내용에 동의하는 일이 없다.
+ */
+export async function semoAnswerChange(
+  memberId: string,
+  orderNo: string,
+  changeId: string,
+  answer: 'accept' | 'reject',
+): Promise<StorefrontOrder> {
+  await semoGetOrder(memberId, orderNo)
+
+  const result = await semoFetch<{ order?: SemoOrderPayload }>(
+    `/orders/${encodeURIComponent(orderNo)}/changes/${encodeURIComponent(changeId)}/${answer}`,
     { method: 'POST', body: JSON.stringify({ employeeNo: memberId }) },
   )
   if (!result.order) return semoGetOrder(memberId, orderNo)

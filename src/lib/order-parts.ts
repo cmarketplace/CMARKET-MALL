@@ -13,6 +13,7 @@ import {
   type DeclinedPart,
   type OrderItem,
   type OrderShipment,
+  type PartChange,
   type PartContract,
   type PartPayment,
   type StorefrontOrder,
@@ -50,8 +51,22 @@ export function isDeclinePending(part: Pick<SupplierPart, 'status' | 'declineReq
   return part.status === 'PENDING' && Boolean(part.declineRequest)
 }
 
-/** 몫 상태 칩 글자 — 거절 · 확정 대기는 세모 상태값(PENDING)과 따로 말한다. */
-export function partStatusText(part: Pick<SupplierPart, 'status' | 'declineRequest'>): string {
+/**
+ * 손님 답을 기다리는 대체 제안이 있는 몫인가(세모 #2250). 업체 거절과 함께 있으면 **제안이 먼저다** — 제안이 열려 있는
+ * 동안 세모는 거절의 자동 확정을 멈추고, 답이 없으면 제안 기한에 그 몫을 취소한다.
+ */
+export function isChangePending(part: Pick<SupplierPart, 'status' | 'change'>): boolean {
+  return isLivePart(part) && Boolean(part.change)
+}
+
+/** 바뀌면 금액이 얼마나 달라지나 — 부가세·배송비 포함. */
+export function changeDelta(change: Pick<PartChange, 'amountBefore' | 'amountAfter'>): number {
+  return change.amountAfter - change.amountBefore
+}
+
+/** 몫 상태 칩 글자 — 변경 제안 · 거절 확정 대기는 세모 상태값과 따로 말한다. */
+export function partStatusText(part: Pick<SupplierPart, 'status' | 'declineRequest' | 'change'>): string {
+  if (isChangePending(part)) return '변경 제안 · 답 대기'
   return isDeclinePending(part) ? '거절 · 확정 대기' : partStatusLabel(part.status)
 }
 
@@ -171,6 +186,7 @@ export function partStage(group: Pick<PartGroup, 'part' | 'shipments'>): string 
   const { part, shipments } = group
   if (part.status === 'DECLINED') return '업체가 거절했어요'
   if (part.status === 'CANCELED') return '취소됐어요'
+  if (isChangePending(part)) return '변경 제안 · 답을 기다려요'
   if (isDeclinePending(part)) return '업체가 거절했어요 · 확정 대기'
   if (part.status === 'PENDING') return '업체 수락 대기'
   if (part.status !== 'ACCEPTED') return partStatusLabel(part.status)
@@ -188,6 +204,7 @@ export function partListNote(group: Pick<PartGroup, 'part' | 'shipments'>): { te
   const { part } = group
   if (part.status === 'DECLINED') return { text: '거절됨', todo: false }
   if (part.status === 'CANCELED') return { text: '취소됨', todo: false }
+  if (isChangePending(part)) return { text: '변경 제안 · 동의/거절 차례', todo: true }
   if (isDeclinePending(part)) return { text: '업체 거절 · 취소 확정 차례', todo: true }
   switch (part.payment?.state) {
     case 'DUE':
@@ -421,12 +438,22 @@ export function directPurchasePaid(order: StorefrontOrder): boolean {
  *
  *   - 발주기관 직접 구매 + 구매확정 뒤(INSPECTED·INVOICED·SETTLED): 업체가 모두 입금을 확인했으면 «거래 완료»,
  *     아니면 «계산서·대금 남음». 몫이 없는 옛 주문은 «구매확정» — 대금을 모르는 채로 «거래 완료» 라고 하지 않는다.
+ *   - 대체 제안이 열린 몫이 있으면 «변경 제안 확인» — 손님이 «동의» 나 «거절» 을 누를 차례다.
  *   - 업체가 거절해 확정을 기다리는 몫이 있으면 «업체 거절 확인» — 손님이 «취소 확정» 을 누를 차례다.
  *   - 업체 몫이 있는 주문이 도착(DELIVERED)하면 업체마다 «구매확정» 을 누르라고 말한다(7일 자동 확정 안내는 그대로).
  *   - 그 밖(기업 주문·안전결제 등)은 지금 글자 그대로.
  */
 export function orderDisplay(order: StorefrontOrder): OrderDisplay {
   if (order.status === 'CANCELED') return { label: orderStatusLabel(order.status), hint: undefined, tone: 'canceled' }
+
+  // 대체 제안이 열려 있으면 그 답이 먼저다(세모 #2250)
+  if (order.supplierParts?.some(isChangePending)) {
+    return {
+      label: '변경 제안 확인',
+      hint: '보내지 못하게 된 업체 몫을 바꾸자는 제안이 있어요. 업체별 주문에서 바뀌는 내용을 보고 «동의» 나 «거절» 을 눌러 주세요.',
+      tone: 'todo',
+    }
+  }
 
   // 업체가 거절해 확정을 기다리는 몫이 있으면 그것이 손님이 할 일이다(세모 #2247)
   if (order.supplierParts?.some(isDeclinePending)) {
@@ -469,7 +496,7 @@ export function orderDisplay(order: StorefrontOrder): OrderDisplay {
 
 /* ── 누르기 실패 문구 ────────────────────────────────────────────────── */
 
-export type PartAction = 'confirm' | 'payment-sent' | 'payment-undo' | 'confirm-decline'
+export type PartAction = 'confirm' | 'payment-sent' | 'payment-undo' | 'confirm-decline' | 'change-accept' | 'change-reject'
 
 const NOT_FOUND = '주문이나 업체 몫을 찾을 수 없어요. 화면을 새로 불러와 주세요.'
 
@@ -522,6 +549,28 @@ export function partActionMessage(action: PartAction, status: number, code: stri
       case 'CUSTOMER_CONFIRM_UNAVAILABLE':
         return '지금은 취소 확정을 받을 수 없어요. 잠시 뒤 다시 눌러 주세요.'
     }
+  }
+
+  if (action === 'change-accept' || action === 'change-reject') {
+    switch (code) {
+      case 'UNIT_CHANGE_NOT_OPEN':
+        return '이미 처리됐거나 거두어진 제안이에요. 화면을 새로 불러와 확인해 주세요.'
+      case 'UNIT_CHANGE_POINT_SHORTAGE':
+        return '포인트가 모자라요. 씨마켓에서 포인트를 충전한 뒤 다시 눌러 주세요.'
+      case 'UNIT_CHANGE_SHIPPED':
+        return '업체가 이미 물건을 보내 바꿀 수 없어요. 화면을 새로 불러와 확인해 주세요.'
+      case 'UNIT_CHANGE_ORDER_STATE':
+        return '주문이 이미 취소됐거나 끝나 바꿀 수 없어요.'
+      case 'UNIT_CHANGE_RACE':
+        return '같은 주문이 방금 바뀌었어요. 화면을 새로 불러와 확인한 뒤 다시 눌러 주세요.'
+    }
+    if (status === 404) return '주문이나 제안을 찾을 수 없어요. 화면을 새로 불러와 주세요.'
+    if (status === 409) return '지금은 답할 수 없는 제안이에요. 화면을 새로 불러와 확인해 주세요.'
+    if (status === 422) return '이 주문은 몰에서 처리할 수 없어요. 씨마켓 «나의 거래 관리» 에서 확인해 주세요.'
+    if (status === 400) return '요청을 확인해 주세요.'
+    if (status === 503) return '지금은 받을 수 없어요. 잠시 뒤 다시 해 주세요.'
+    // 시간 초과(502·504)면 세모에서는 끝났을 수 있다 — 다시 누르기 전에 확인하게 한다
+    return '답이 전해졌는지 확인하지 못했어요. 화면을 새로 불러와 확인해 주세요.'
   }
 
   if (action === 'payment-sent' || action === 'payment-undo') {

@@ -5,6 +5,7 @@ import type {
   OrderRoute,
   OrderShipment,
   OrderStatus,
+  PartChange,
   PaymentMethod,
   StorefrontOrder,
   SupplierAccount,
@@ -62,6 +63,8 @@ interface DemoPart {
   declined?: { reason: string; declinedAt: string; refundStatus: DeclinedPart['refundStatus'] }
   /** 업체가 거절해 확정을 기다린다(세모 #2247) — PENDING 몫에만. 손님이 «취소 확정» 을 누르면 `declined` 처럼 빠진다. */
   declineRequest?: { reason: string; requestedAt: string; dueAt: string }
+  /** 씨마켓 관리자의 대체 제안(세모 #2250) — 손님이 «동의»·«거절» 을 누른다. */
+  change?: Omit<PartChange, 'changeId' | 'amountBefore'>
 }
 
 interface DemoOrder {
@@ -98,6 +101,60 @@ const account = (bankName: string, accountNumber: string, holder: string): Suppl
 
 /** 발주기관(직접 구매) 예시 — 업체 둘 이상인 주문을 단계마다 하나씩. */
 const INSTITUTION_ORDERS: DemoOrder[] = [
+  {
+    // 대체 제안 두 가지 — 같은 품목을 다른 업체가(금액 오름) · 다른 품목으로(금액 내림)
+    orderNo: 'CPM202612220009',
+    createdAt: '2026-12-22T00:20:00.000Z',
+    status: 'MATCHED',
+    route: 'DIRECT',
+    paymentMethod: 'TAX_INVOICE',
+    parts: [
+      {
+        supplier: '한빛오피스(주)',
+        status: 'ACCEPTED',
+        lines: [line('a4', 2, 24_500)],
+        shipping: 0,
+        shipments: [],
+        contract: true,
+        payment: { state: 'NOT_DUE', account: account('신한은행', '140-012-345678', '한빛오피스(주)') },
+      },
+      {
+        supplier: '그린위생',
+        status: 'PENDING',
+        lines: [line('glove', 10, 8_400)],
+        shipping: 3_000,
+        payment: { state: 'NOT_DUE', account: null },
+        declineRequest: {
+          reason: '이번 달 재고가 없습니다.',
+          requestedAt: '2026-12-22T01:10:00.000Z',
+          dueAt: '2026-12-23T15:00:00.000Z',
+        },
+        change: {
+          kind: 'SUPPLIER',
+          toSupplierName: '서울MRO',
+          lines: [{ name: LINE.glove.name, spec: LINE.glove.spec, unit: LINE.glove.unit, quantity: 10 }],
+          amountAfter: 100_900,
+          reason: '원래 업체에 재고가 없어 같은 상품을 바로 보낼 수 있는 업체로 바꿔 드리려 합니다.',
+          respondDueAt: '2026-12-23T15:00:00.000Z',
+        },
+      },
+      {
+        supplier: '대한문구유통',
+        status: 'PENDING',
+        lines: [line('pen', 10, 3_300)],
+        shipping: 0,
+        payment: { state: 'NOT_DUE', account: null },
+        change: {
+          kind: 'PRODUCT',
+          toSupplierName: '대한문구유통',
+          lines: [{ name: '모나미 153 볼펜 검정 1.0mm 12자루', spec: '1.0mm · 검정', unit: '다스', quantity: 10 }],
+          amountAfter: 34_100,
+          reason: '0.7mm 가 품절되어 1.0mm 로 보내 드리려 합니다.',
+          respondDueAt: '2026-12-23T15:00:00.000Z',
+        },
+      },
+    ],
+  },
   {
     // 업체 한 곳이 거절해 확정 대기(12-22 화 10:30 거절 → 23일 수 밤 12시 기한) → «업체 거절 확인» · «취소 확정»
     orderNo: 'CPM202612220007',
@@ -504,6 +561,16 @@ function buildOrder(memberKey: string, customerType: CustomerType, spec: DemoOrd
       amount: amounts.amount,
       deliveredAt: part.deliveredAt ?? null,
       ...(part.declineRequest ? { declineRequest: { ...part.declineRequest } } : {}),
+      ...(part.change
+        ? {
+            change: {
+              ...part.change,
+              changeId: `${unitId}-c1`,
+              toSupplierName: company ? null : part.change.toSupplierName,
+              amountBefore: amounts.amount,
+            },
+          }
+        : {}),
       confirmed: Boolean(part.confirmedAt),
       confirmedAt: part.confirmedAt ?? null,
       contract: part.contract
