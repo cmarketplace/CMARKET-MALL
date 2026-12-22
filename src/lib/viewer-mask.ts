@@ -28,6 +28,14 @@ export function maskForViewer(product: Product, tier: ViewerTier | null | undefi
     offerCount: 1,
     maxPrice: null,
     benchmark: null,
+    // «직접 계약을 받는 업체» 로 본 값들도 지운다 — 몇 곳이 받는지·그중 최저·최고가는 `offerCount`·`maxPrice` 와
+    // 같은 경쟁 정보다. 예전엔 `...product` 로 그대로 실려 나갔다(2026-12-22 점검). 이 칸을 읽는 곳은 발주기관용
+    // `forDirectViewer` 뿐이고 공급사 계정은 직접 구매 자체가 없어, 지워도 화면은 그대로다.
+    directOfferCount: null,
+    directPrice: null,
+    directGrossPrice: null,
+    directMaxPrice: null,
+    directUnavailable: false,
     namesMasked: true,
   }
 }

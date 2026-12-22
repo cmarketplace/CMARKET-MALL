@@ -48,9 +48,9 @@ export async function GET(request: Request) {
     return NextResponse.json(await forListViewer(await fetchListPage(query), query, member));
   } catch (error) {
     // 피드 장애를 빈 목록으로 삼키면 화면에서 품절과 구분되지 않는다.
-    const message =
-      error instanceof SemoFeedError ? error.message : "상품을 불러오지 못했습니다";
-    console.error("[shop/api]", message);
-    return NextResponse.json({ error: message }, { status: 502 });
+    // 사유는 **서버 로그에만** 남긴다. 예전엔 `SemoFeedError` 문장을 그대로 내려보냈는데 거기에는 세모가 준 오류
+    // 본문(앞 300자)·환경변수 이름이 들어 있다 — 손님 브라우저가 알 필요가 없는 내부 사정이다.
+    console.error("[shop/api]", error instanceof SemoFeedError ? error.message : error);
+    return NextResponse.json({ error: "상품을 불러오지 못했습니다" }, { status: 502 });
   }
 }

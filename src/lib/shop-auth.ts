@@ -106,11 +106,20 @@ export function isAllowedGroup(groupCode: number | undefined | null): boolean {
 /**
  * 로그인 후 돌아갈 곳. **앱 내부 경로만** 허용한다 — 열린 리다이렉트를 막는다.
  * `//evil.com` 은 프로토콜 상대 URL 이라 `/` 로 시작해도 외부다.
+ *
+ * 역슬래시·제어 문자도 막는다(2026-12-22 점검). 브라우저는 주소의 역슬래시를 슬래시로 읽고 탭·줄바꿈은 지우고
+ * 읽어서 `/\evil.example` · `/<탭>/evil.example` 이 앞 두 조건을 지나 남의 사이트로 갔다 — 이미 로그인한 사람이
+ * 몰 주소로 시작하는 `/login?next=…` 링크를 누르면 바로 넘어간다. 몰의 정상 경로에는 둘 다 나올 일이 없다.
+ *
+ * 문자열이 아닌 값(`?next=a&next=b` 는 배열로 온다)도 기본 경로다 — 예전엔 `.startsWith` 에서 500 이 났다.
  */
-export function safeNextPath(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/shop'
+export function safeNextPath(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return '/shop'
+  if (UNSAFE_PATH_CHARS.test(raw)) return '/shop'
   return raw
 }
+
+const UNSAFE_PATH_CHARS = /[\\\u0000-\u001f\u007f]/
 
 /** 숫자가 아닌 항목은 조용히 버리지 않고 **통째로 무효**로 본다 — 오타가 문을 넓히면 안 된다. */
 function parseGroupCodes(raw: string | undefined): readonly number[] {

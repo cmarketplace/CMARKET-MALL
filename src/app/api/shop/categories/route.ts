@@ -15,9 +15,8 @@ export async function GET() {
     const groups = await fetchStorefrontCategories();
     return NextResponse.json({ groups: groups ?? [] });
   } catch (error) {
-    const message =
-      error instanceof SemoFeedError ? error.message : "카테고리를 불러오지 못했습니다";
-    console.error("[shop/api/categories]", message);
-    return NextResponse.json({ error: message }, { status: 502 });
+    // 사유는 서버 로그에만 — 세모 오류 본문·환경변수 이름을 브라우저로 내려보내지 않는다(`items/route.ts` 와 같다).
+    console.error("[shop/api/categories]", error instanceof SemoFeedError ? error.message : error);
+    return NextResponse.json({ error: "카테고리를 불러오지 못했습니다" }, { status: 502 });
   }
 }

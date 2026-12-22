@@ -69,9 +69,9 @@ export async function POST(request: Request) {
       results.push(...found)
     }
   } catch (error) {
-    const message = error instanceof SemoFeedError ? error.message : '상품을 찾지 못했습니다.'
-    console.error('[shop/api savings]', message)
-    return NextResponse.json({ message }, { status: 502 })
+    // 이 문구는 계산기 화면에 그대로 뜬다 — 세모 오류 본문·환경변수 이름이 손님에게 보였다. 사유는 서버 로그에만.
+    console.error('[shop/api savings]', error instanceof SemoFeedError ? error.message : error)
+    return NextResponse.json({ message: '상품을 찾지 못했습니다. 잠시 후 다시 시도해 주세요.' }, { status: 502 })
   }
 
   return NextResponse.json({ results })

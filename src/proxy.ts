@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { IS_SSO_CONFIGURED, isAllowedGroup } from '@/lib/shop-auth'
 import { isDemoMode } from '@/lib/demo-mode'
+import { FOREIGN_REQUEST_MESSAGE, isForeignBrowserRequest } from '@/lib/request-origin'
 
 /**
  * 몰의 문 — «/shop 전체와 /api/shop 전체» 를 지킨다 (2026-09-07 결정. 그 전엔 «내 기록» 두
@@ -53,6 +54,18 @@ const gate = auth((request) => {
  * - **로컬**: 통과 — `auth()` 는 AUTH_SECRET 없이는 요청 자체를 던져 화면이 500 이 된다.
  */
 export default function proxy(...args: Parameters<typeof gate>) {
+  // 상태를 바꾸는 몰 API(주문·취소·구매확정·찜·후기 …)는 **이 몰 화면이 보낸 요청만** 받는다(`request-origin.ts`).
+  // 창구가 서른 개라 창구마다 적지 않고 문에서 한 번에 본다 — 새 창구가 빠질 일이 없다. 데모·설정 전 분기보다
+  // 앞에 두는 이유: 그 분기들은 문을 통째로 열어 주므로 뒤에 두면 그때는 확인이 없어진다.
+  const [incoming] = args
+  if (
+    incoming.nextUrl.pathname.startsWith('/api/shop/') &&
+    !SAFE_METHODS.has(incoming.method) &&
+    isForeignBrowserRequest(incoming.headers)
+  ) {
+    return NextResponse.json({ message: FOREIGN_REQUEST_MESSAGE }, { status: 403 })
+  }
+
   // 데모 신원 — 문을 연다. «누가» 는 shop-member.ts 가 채우고, 실세션이 있으면
   // 언제나 실세션이 이긴다.
   if (isDemoMode()) {
@@ -69,6 +82,9 @@ export default function proxy(...args: Parameters<typeof gate>) {
 
   return gate(...args)
 }
+
+/** 읽기만 하는 메서드 — 출처를 따지지 않는다(남의 사이트에서 온 링크로 화면이 열리는 것은 정상이다) */
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 export const config = {
   // 몰 전체 + 몰 API (shop-auth.ts 의 SHOP_PROTECTED_PATHS 와 같은 범위.
