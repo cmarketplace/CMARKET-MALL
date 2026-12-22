@@ -20,7 +20,7 @@ export function SignInButton({ label }: { label: string }) {
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="bg-primary hover:bg-primary-dark rounded-control w-full cursor-pointer px-5 py-3.5 text-sm font-semibold text-white transition-colors disabled:cursor-wait disabled:opacity-60"
+      className="bg-primary hover:bg-primary-dark rounded-control min-h-14 w-full cursor-pointer px-5 py-4 text-[17px] font-bold text-white transition-colors disabled:cursor-wait disabled:opacity-60"
     >
       {pending ? '씨마켓으로 이동 중…' : label}
     </button>
