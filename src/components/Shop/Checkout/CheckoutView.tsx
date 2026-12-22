@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -51,6 +51,20 @@ import {
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { SHIP_TO_FIELDS, shipToFieldProblems, type ShipToField } from '@/lib/ship-to'
 import { rememberPlacedOrder } from '@/lib/placed-orders'
+import {
+  forgetOrderKey,
+  markOrderOutcome,
+  markOrderPlaced,
+  orderCartFingerprint,
+  orderRetryNotice,
+  parseOrderRetry,
+  peekOrderRetry,
+  subscribeOrderRetry,
+  takeOrderKey,
+} from '@/lib/order-retry-key'
+
+/** 서버 렌더에는 sessionStorage 가 없다 — 재시도 알림은 브라우저에서만 그린다. */
+const noRetryOnServer = () => null
 
 interface CheckoutViewProps {
   /** 로그인한 담당자 이름. 없으면 주문 버튼이 로그인 문으로 안내한다. */
@@ -118,7 +132,12 @@ export default function CheckoutView({
   const [isPlacing, setIsPlacing] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
   const [needsLogin, setNeedsLogin] = useState(false)
-  const orderKeyRef = useRef<string | null>(null)
+  /**
+   * 재시도 키 — 실패해서 다시 누를 때 **같은 키**를 보내야 주문·결제가 한 건만 생긴다. 키는 장바구니 지문
+   * (품목·업체·수량·결제 방법)과 함께 이 탭에 남는다(`order-retry-key.ts`). 시간 초과 뒤 새로고침·화면 이동을 해도
+   * 같은 장바구니면 같은 키가 나가고, 장바구니가 다르면 새 키다. 지난 주문의 결과를 모르면 이 화면이 알림을 띄운다.
+   */
+  const orderRetry = parseOrderRetry(useSyncExternalStore(subscribeOrderRetry, peekOrderRetry, noRetryOnServer))
 
   const lines = result.lines
   const n = result.supplierCount
@@ -194,6 +213,13 @@ export default function CheckoutView({
     chosenMethod && methods.includes(chosenMethod) ? chosenMethod : methods[0]
   const prepaid = isPrepaid(paymentMethod)
   const summary = routeSummary(effectiveRoute, n, paymentMethod)
+  const cartFingerprint = orderCartFingerprint(
+    lines.map(line => ({ itemId: line.product.id, offerId: line.offer.offerId, quantity: line.quantity })),
+    `${effectiveRoute}:${paymentMethod}`,
+  )
+  const retryNotice = orderRetryNotice(orderRetry, cartFingerprint, isPlacing)
+  /** 지난 주문의 결과를 모르고 장바구니도 그때와 같다 — 단추가 «다시 확인» 이 된다(같은 키라 두 번 서지 않는다). */
+  const isRecheck = retryNotice?.kind === 'unknown' && retryNotice.sameCart
 
   // 카드·포인트를 고른 순간에만 결제창 재료를 읽는다 — 후불만 쓰는 기관에 씨마켓 연동 오류를
   // 보여 줄 이유가 없다. 한 번 읽으면 그 화면에서는 다시 읽지 않는다.
@@ -258,13 +284,13 @@ export default function CheckoutView({
     setNeedsLogin(false)
     setIsPlacing(true)
 
-    orderKeyRef.current ??= newOrderKey()
+    const orderKey = takeOrderKey(cartFingerprint, newOrderKey)
 
     try {
       const order = await placeOrder({
         shipTo,
         items: lines.map(toOrderLine),
-        clientOrderKey: orderKeyRef.current,
+        clientOrderKey: orderKey,
         route: effectiveRoute,
         paymentMethod,
         quoteNo: quoteUsable && activeQuote ? activeQuote.quoteNo : null,
@@ -281,12 +307,15 @@ export default function CheckoutView({
       })
       // 주문이 섰다 — 완료 화면이 주문 조회에 실패해도 «접수됨» 을 말하고 이 품목만 장바구니에서 빼도록 적어 둔다.
       rememberPlacedOrder(order.orderNo, lines.map(line => line.product.id))
-      orderKeyRef.current = null
+      // 키는 주문 완료 화면이 이 품목을 장바구니에서 뺄 때 지운다 — 그 화면이 열리기 전에 다시 눌러도 같은 주문이다.
+      markOrderPlaced(orderKey, order.orderNo)
       setActiveQuote(null)
       router.push(`/shop/order-complete?orderNo=${encodeURIComponent(order.orderNo)}`)
     } catch (error) {
       setIsPlacing(false)
       if (error instanceof LoginRequiredError) {
+        // 몰 서버가 세모에 보내기 전에 막았다 — 주문은 서지 않았다. 키는 예전처럼 그대로 둔다.
+        markOrderOutcome(orderKey, 'rejected')
         setNeedsLogin(true)
         return
       }
@@ -294,19 +323,21 @@ export default function CheckoutView({
       // (같은 키는 «이미 취소된 주문 키» 로 거절된다). 시간 초과·연결 끊김·5xx 는 결제가 이미 됐거나
       // 진행 중일 수 있어 **같은 키를 유지**한다. 여기서 키를 버리면 다시 누를 때 새 주문이 서서 같은
       // 카드가 한 번 더 승인됐다(2026-09-16 검수).
-      if (error instanceof OrderSubmitError && error.isDefinitive) {
-        orderKeyRef.current = null
+      const definitive = error instanceof OrderSubmitError && error.isDefinitive
+      if (definitive) {
+        forgetOrderKey(orderKey)
+      } else {
+        // 결과 모름 — 아래 알림이 같은 키로 다시 확인하게 한다(새로고침해도 남는다).
+        markOrderOutcome(orderKey, 'unknown')
       }
       // 견적서가 만료됐거나 세모에 없으면(배포 전 몰 원장에서 받은 번호 등) 내려놓는다 — 들고 있으면
       // 다시 눌러도 같은 이유로 계속 막힌다.
       if (error instanceof OrderSubmitError && error.code === QUOTE_UNUSABLE_CODE) {
         setActiveQuote(null)
       }
-      setOrderError(
-        error instanceof OrderSubmitError
-          ? error.message
-          : '연결이 끊겨 결제 결과를 확인하지 못했습니다. 주문 내역에서 먼저 확인해 주세요. 없으면 다시 누르세요 — 같은 주문으로 이어집니다.',
-      )
+      // 결과 모름은 아래 «지난 주문의 결과» 알림이 말한다 — 같은 말을 두 번 띄우지 않는다. 503 은 세모 문구
+      // (결제 처리 중·연동 미설정)가 담당자에게 필요해서 그대로 함께 보인다.
+      setOrderError(error instanceof OrderSubmitError && (definitive || error.status === 503) ? error.message : null)
     }
   }
 
@@ -356,7 +387,9 @@ export default function CheckoutView({
     ? prepaid
       ? '결제하고 주문을 접수하는 중…'
       : '주문을 접수하는 중…'
-    : effectiveRoute === 'DIRECT'
+    : isRecheck
+      ? '주문 결과 다시 확인하기'
+      : effectiveRoute === 'DIRECT'
       ? `공급사 ${n}곳에 발주 확정`
       : paymentMethod === 'CARD'
         ? '카드로 결제하고 주문 확정'
@@ -785,6 +818,40 @@ export default function CheckoutView({
                   로그인하러 가기
                 </Link>
               </p>
+            )}
+            {/* 지난 주문의 결과를 모른다 · 섰는데 완료 화면이 아직 안 열렸다 — 같은 키로 다시 확인하는 길(`order-retry-key.ts`) */}
+            {retryNotice?.kind === 'unknown' && (
+              <div role="status" className="bg-highlight-soft text-text mt-4 rounded-xl px-4 py-3 text-sm leading-6">
+                <p className="font-semibold">지난 주문의 결과를 아직 확인하지 못했습니다</p>
+                <p className="text-muted-strong mt-1">
+                  {retryNotice.sameCart
+                    ? '주문 내역에서 주문이 들어갔는지 먼저 확인해 주세요. 없으면 «주문 결과 다시 확인하기» 를 누르세요 — 이미 들어간 주문이면 그 주문으로 이어지고, 두 번 결제되지 않습니다.'
+                    : '장바구니(품목·업체·수량·결제 방법)가 그때와 달라 이번에는 새 주문으로 접수됩니다. 먼저 주문 내역에서 지난 주문이 들어갔는지 확인해 주세요.'}
+                </p>
+                {retryNotice.sameCart && paymentMethod === 'CARD' && (
+                  <p className="text-muted-strong mt-1">카드 비밀번호는 저장하지 않으니 다시 입력해 주세요.</p>
+                )}
+                <Link
+                  href="/shop/orders"
+                  className="text-primary mt-1 inline-flex min-h-9 items-center font-semibold underline underline-offset-4"
+                >
+                  주문 내역 보기
+                </Link>
+              </div>
+            )}
+            {retryNotice?.kind === 'placed' && (
+              <div role="status" className="bg-highlight-soft text-text mt-4 rounded-xl px-4 py-3 text-sm leading-6">
+                <p className="font-semibold">
+                  방금 낸 주문(<span className="font-mono select-all">{retryNotice.orderNo}</span>)이 접수되었습니다
+                </p>
+                <p className="text-muted-strong mt-1">다시 주문하지 말고 주문 완료 화면에서 확인해 주세요.</p>
+                <Link
+                  href={`/shop/order-complete?orderNo=${encodeURIComponent(retryNotice.orderNo)}`}
+                  className="text-primary mt-1 inline-flex min-h-9 items-center font-semibold underline underline-offset-4"
+                >
+                  주문 확인하기
+                </Link>
+              </div>
             )}
             {orderError && (
               <p role="alert" className="mt-4 rounded-xl bg-[#FDECEC] px-4 py-3 text-sm leading-5 text-[#B3261E]">
