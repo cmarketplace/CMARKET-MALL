@@ -42,5 +42,7 @@ declare module '@auth/core/jwt' {
     department: string | null
     position: string | null
     companyMemberId: string | null
+    /** 씨마켓 로그인을 마친 시각(ms). 8시간이 지나면 세션을 끝낸다(`lib/session-age.ts`). 옛 쿠키엔 없다. */
+    loginAt?: number
   }
 }
