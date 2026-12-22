@@ -228,9 +228,38 @@ test("상품 + 판매처(`fetchProductWithOffers`) — 둘을 함께 부른다(�
 
 /* ── 정기구독 상품(홈 히어로) ─────────────────────────────────────────────────────── */
 
-test("정기구독 상품 — 홈을 열 때마다 세모를 부른다(5번 열면 5번)", async () => {
+test("정기구독 상품 — 몰 단위 값이라 3분 동안 함께 쓴다(6번 물어도 세모는 1번 — main 은 6번)", async () => {
   const result = await measure(async () => {
-    for (let n = 0; n < 5; n += 1) await semoSubscriptions.semoListSubscriptionPlans();
+    // 같은 순간에 둘이 물어도 한 번
+    await Promise.all([semoSubscriptions.semoListSubscriptionPlans(), semoSubscriptions.semoListSubscriptionPlans()]);
+    for (let n = 0; n < 3; n += 1) await semoSubscriptions.semoListSubscriptionPlans();
+    return semoSubscriptions.semoListSubscriptionPlans();
   });
-  assert.equal(result.count, 5);
+  assert.deepEqual(result.value, [{ key: "office" }]);
+  // main: 부를 때마다 — 이 경우 6
+  assert.equal(result.count, 1);
+});
+
+test("정기구독 상품 — 3분이 지나면 다시 묻고, 실패는 담지 않는다", async () => {
+  const realNow = Date.now;
+  try {
+    let clock = realNow() + 10 * 60_000;
+    Date.now = () => clock;
+    const first = await measure(() => semoSubscriptions.semoListSubscriptionPlans());
+    assert.equal(first.count, 1);
+    clock += 60_000;
+    assert.equal((await measure(() => semoSubscriptions.semoListSubscriptionPlans())).count, 0);
+    clock += 3 * 60_000;
+    assert.equal((await measure(() => semoSubscriptions.semoListSubscriptionPlans())).count, 1);
+
+    // 실패 — 다음 요청이 다시 묻는다
+    clock += 3 * 60_000;
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => json(500, { success: false, message: "장애" });
+    await assert.rejects(semoSubscriptions.semoListSubscriptionPlans());
+    globalThis.fetch = original;
+    assert.equal((await measure(() => semoSubscriptions.semoListSubscriptionPlans())).count, 1);
+  } finally {
+    Date.now = realNow;
+  }
 });
