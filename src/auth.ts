@@ -1,6 +1,6 @@
 import NextAuth from 'next-auth'
 
-import { applyLoginAge, SESSION_MAX_AGE_SECONDS } from '@/lib/session-age'
+import { LOGIN_MAX_AGE_SECONDS, enforceLoginMaxAge } from '@/lib/login-age'
 
 import type { NextAuthConfig } from 'next-auth'
 
@@ -63,9 +63,9 @@ export const authConfig: NextAuthConfig = {
    * 씨마켓 세션이 살아 있으면 사용자에겐 화면 전환으로만 보인다.
    *
    * `maxAge` 는 «마지막으로 쓴 뒤»부터 세어 쓰는 동안 계속 늘어나므로, 절대 8시간은 아래 jwt 콜백의
-   * `applyLoginAge`(로그인 시각 `loginAt`)가 지킨다(`lib/session-age.ts`).
+   * `enforceLoginMaxAge`(로그인 시각 `loginAt`)가 지킨다(`lib/login-age.ts`).
    */
-  session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS },
+  session: { strategy: 'jwt', maxAge: LOGIN_MAX_AGE_SECONDS },
   trustHost: true,
   /**
    * 실패의 **진짜 사유는 여기에만 남는다.**
@@ -158,9 +158,10 @@ export const authConfig: NextAuthConfig = {
         token.department = user.department
         token.position = user.position
         token.companyMemberId = user.companyMemberId
+        token.loginAt = Date.now()
       }
-      // 로그인 뒤 8시간이 지났으면 null 로 세션을 끝낸다(쓰는 중이어도, `lib/session-age.ts`).
-      return applyLoginAge(token, { signedIn: Boolean(user), now: Date.now() })
+      // 로그인 뒤 8시간이 지났으면 null 로 세션을 끝낸다(쓰는 중이어도, `lib/login-age.ts`).
+      return enforceLoginMaxAge(token)
     },
     session({ session, token }) {
       // 씨마켓 `sub`(`role:groupCode:memberId`). **주문·견적의 소유 키는 반드시 이것**이다 —
