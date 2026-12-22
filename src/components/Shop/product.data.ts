@@ -194,4 +194,18 @@ export interface Product {
    * 실제 발주기관 주문만 세고 2곳 미만이면 세모가 주지 않는다(가짜·부풀린 숫자 금지).
    */
   socialProof?: SocialProof | null;
+  /**
+   * 직접 계약을 받는 업체만으로 본 목록 값(발주기관용, 대표 2026-12-22) — 목록 줄에는 오퍼가 없어 세모가 미리 셈해 실어야 한다.
+   * 세모가 아직 안 보낸다(그동안 몰은 `basePrice` 를 그대로 쓴다 — 지금 세모는 «직접 구매» 원천이 없어 모든 오퍼가 받는 것으로
+   * 나가므로 `basePrice` 가 곧 그 값이다). 예시 카탈로그는 자기 오퍼로 채운다. 읽는 곳은 `direct-offers.ts` `forDirectViewer` 뿐이다.
+   */
+  directOfferCount?: number | null;
+  /** 직접 계약을 받는 업체 중 최저가(공급가액 축, `basePrice` 와 같은 뜻) */
+  directPrice?: number | null;
+  /** 그 오퍼의 부가세 포함가(`grossPrice` 와 같은 뜻) */
+  directGrossPrice?: number | null;
+  /** 직접 계약을 받는 업체 중 최고가(`maxPrice` 와 같은 뜻) */
+  directMaxPrice?: number | null;
+  /** 발주기관에게 — 파는 업체가 모두 직접 계약을 받지 않는다. 값 대신 «직접 계약 업체 없음» 을 보이고 가격순 맨 뒤로(`forDirectViewer`) */
+  directUnavailable?: boolean;
 }

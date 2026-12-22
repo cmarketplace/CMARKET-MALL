@@ -82,6 +82,14 @@ interface StorefrontItem {
   popularity?: number | null;
   /** 의무구매 제도 코드(법적 구매). 세모가 붙여 주기 전에는 없다 */
   mandatoryPrograms?: string[] | null;
+  /**
+   * 직접 계약을 받는 오퍼만으로 본 값(발주기관 목록용, 대표 2026-12-22) — `offerCount`·`price`·`grossPrice`·`maxPrice` 와 같은 뜻.
+   * 세모가 아직 안 보낸다(몰이 요청해 둔 칸). 없으면 몰은 `price` 를 그대로 쓴다(`direct-offers.ts` `forDirectViewer`).
+   */
+  directOfferCount?: number | null;
+  directPrice?: number | null;
+  directGrossPrice?: number | null;
+  directMaxPrice?: number | null;
 }
 
 /**
@@ -271,6 +279,15 @@ function toProduct(row: StorefrontItem): Product {
     mdRank: num(row.mdRank),
     popularity: num(row.popularity),
     mandatoryPrograms: strings(row.mandatoryPrograms),
+    // 세모가 실어 줄 때만 — 없으면 칸째 뺀다(발주기관 값은 `forDirectViewer` 가 정한다)
+    ...(num(row.directOfferCount) !== null
+      ? {
+          directOfferCount: num(row.directOfferCount),
+          directPrice: num(row.directPrice),
+          directGrossPrice: grossOf(row.directGrossPrice),
+          directMaxPrice: num(row.directMaxPrice),
+        }
+      : {}),
   };
 }
 

@@ -7,6 +7,7 @@ import { useShop } from "@/app/providers/ShopProvider";
 import type { AssignedLine } from "@/lib/cart-combination";
 import { readAtLabel } from "@/lib/link-items-types";
 import { customerPriceNote } from "@/lib/cart-amounts";
+import { acceptsDirectContract } from "@/lib/direct-offers";
 import { acceptsQuantity, orderMinimum } from "@/lib/offer-facts";
 import { customerUnitPriceAt, effectiveOffers, rankOffers, supplierLabel } from "@/lib/offer-pricing";
 import QuantityStepper from "../QuantityStepper";
@@ -41,6 +42,10 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove, can
 
   const extra = (customerUnitPrice - cheapestCustomerUnitPrice) * quantity;
   const offers = effectiveOffers(product);
+  // 발주기관(`canChoose`)은 직접 계약을 받는 업체만 고르고 그 값만 본다(대표 2026-12-21·22). 조합 입구에서 이미 걸렀지만
+  // 파는 업체가 모두 받지 않는 상품은 그대로 오므로 여기서도 거른다 — 그 줄은 값 대신 «직접 계약 업체 없음».
+  const pickable = canChoose ? offers.filter(acceptsDirectContract) : offers;
+  const unbuyable = canChoose && !acceptsDirectContract(offer);
   const minimum = orderMinimum(offers);
   const belowMinimum = quantity < minimum;
   const metaLine = [
@@ -51,7 +56,7 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove, can
     .join(" · ");
   const remove = () => (onRemove ?? removeFromCart)(product.id);
   // 발주기관이 고를 수 있는 줄 — 실명 업체가 둘 이상(링크 구매 줄은 업체가 정해져 있다)
-  const choosable = canChoose && !offer.link && offers.filter(candidate => candidate.supplierName).length > 1;
+  const choosable = canChoose && !offer.link && pickable.filter(candidate => candidate.supplierName).length > 1;
 
   return (
     <article className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-2xl bg-light-soft px-5 py-4 sm:grid-cols-[auto_auto_minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] sm:px-6">
@@ -93,7 +98,7 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove, can
             >
               {/* 칸이 좁아 고른 값은 업체 이름이 먼저 보이게 — 값은 펼친 목록과 옆 금액 칸이 말한다 */}
               <option value="">{line.pinned ? "자동으로 정하기" : `${supplierLabel(offer)} · 자동`}</option>
-              {rankOffers(offers, quantity).map(candidate => (
+              {rankOffers(pickable, quantity).map(candidate => (
                 <option key={candidate.offerId} value={candidate.offerId} disabled={!acceptsQuantity(candidate, quantity)}>
                   {supplierLabel(candidate)} · {won(customerUnitPriceAt(candidate, quantity, product))}원
                   {acceptsQuantity(candidate, quantity) ? "" : " (수량 미달)"}
@@ -130,12 +135,18 @@ export default function CartItem({ line, selected, onToggleSelect, onRemove, can
       </div>
 
       <div className="text-right sm:w-28">
-        <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
-        {/* «보이는 단가 × 수량» 은 한 줄로, 말(부가세 포함·면세)은 그 아래 — 좁은 칸(112px)에서 «부가 / 세» 로 끊기지 않게 */}
-        <span className="text-muted block text-sm">
-          {won(customerUnitPrice)}원 × {quantity}
-        </span>
-        <span className="text-muted block text-sm">{customerPriceNote(line.taxFree)}</span>
+        {unbuyable ? (
+          <span className="text-muted-strong block text-sm font-semibold">직접 계약 업체 없음</span>
+        ) : (
+          <>
+            <strong className="text-text block text-sm font-semibold sm:text-base">{won(customerUnitPrice * quantity)}원</strong>
+            {/* «보이는 단가 × 수량» 은 한 줄로, 말(부가세 포함·면세)은 그 아래 — 좁은 칸(112px)에서 «부가 / 세» 로 끊기지 않게 */}
+            <span className="text-muted block text-sm">
+              {won(customerUnitPrice)}원 × {quantity}
+            </span>
+            <span className="text-muted block text-sm">{customerPriceNote(line.taxFree)}</span>
+          </>
+        )}
       </div>
 
       <button

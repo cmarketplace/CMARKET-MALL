@@ -8,6 +8,7 @@ import {
   type StorefrontSort,
 } from "@/lib/catalog";
 import { reactionsEnabled } from "@/config/reactions";
+import { forViewer, sortByViewerPrice } from "@/lib/direct-offers";
 import { attachSocialProof, reorderRanking } from "@/lib/reactions-server";
 import { getShopMember } from "@/lib/shop-member";
 
@@ -38,7 +39,11 @@ export async function GET(request: Request) {
       const idList = ids.split(",").filter(Boolean);
       const items = await fetchProductsByIds(idList);
       // 반응 스위치가 꺼져 있으면 attachSocialProof 는 받은 그대로 돌려준다.
-      const masked = await attachSocialProof(items.map(item => maskForViewer(item, tier)), member);
+      // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewer`) — 기업은 그대로
+      const masked = await attachSocialProof(
+        items.map(item => forViewer(maskForViewer(item, tier), member?.customerType)),
+        member,
+      );
       return NextResponse.json({ items: masked, total: masked.length });
     }
 
@@ -57,12 +62,18 @@ export async function GET(request: Request) {
     // «기관 재구매순» 은 반응 스위치가 켜졌을 때만 있는 정렬이다(꺼져 있으면 위에서 추천순으로 떨어진다).
     if (params.get("sort") === "reorder" && reactionsEnabled()) {
       const items = await reorderFirst(query);
-      const masked = await attachSocialProof(items.items.map(item => maskForViewer(item, tier)), member);
+      const masked = await attachSocialProof(
+        items.items.map(item => forViewer(maskForViewer(item, tier), member?.customerType)),
+        member,
+      );
       return NextResponse.json({ items: masked, total: items.total });
     }
 
     const page = await fetchStorefrontPage(query);
-    const masked = await attachSocialProof(page.items.map(item => maskForViewer(item, tier)), member);
+    const shown = page.items.map(item => forViewer(maskForViewer(item, tier), member?.customerType));
+    // 가격순은 세모가 정렬한 쪽을 발주기관 값으로 다시 세운다 — «직접 계약 업체 없음» 은 맨 뒤(그 쪽 안에서만, 쪽을 넘는 순서는 세모 몫)
+    const ordered = member?.customerType === "INSTITUTION" ? sortByViewerPrice(shown, query.sort) : shown;
+    const masked = await attachSocialProof(ordered, member);
     return NextResponse.json({ ...page, items: masked });
   } catch (error) {
     // 피드 장애를 빈 목록으로 삼키면 화면에서 품절과 구분되지 않는다.

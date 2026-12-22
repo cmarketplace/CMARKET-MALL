@@ -1,6 +1,7 @@
 import OrderComplete from '@/components/Shop/Complete/OrderComplete'
 import OrderUnavailable from '@/components/Shop/Complete/OrderUnavailable'
 import type { StorefrontOrder } from '@/lib/order-types'
+import { formatKOrderedAt } from '@/lib/kdate'
 import { getOrder, OrderError } from '@/lib/orders'
 import { getShopMember } from '@/lib/shop-member'
 
@@ -18,8 +19,9 @@ interface OrderDetailPageProps {
  * 열어도 방금 주문한 것처럼 말했다(data-38 문제 15). 여기서는 진행 단계·품목·금액·배송지·결제·견적번호를
  * 보이고, 접수·공급사 수락 대기까지는 취소할 수 있다(주문 내역과 같은 두 번 누르는 취소).
  *
- * 세모가 몰에 주는 주문 API 는 등록·목록·한 건 조회·취소뿐이고 응답에 송장·택배사 칸이 없다. 그래서
- * 구매확정·배송조회·반품 요청 단추는 두지 않는다 — 세모에 그 API 가 생기면 이 화면에 붙인다.
+ * 세모가 업체 몫(data-47 `supplierParts`)을 실으면 업체마다 품목·송장·«구매확정»·직접 구매 대금(«보냈어요»)·
+ * 씨마켓 계약 링크를 보인다(`SupplierParts.tsx`). 몫이 없는 옛 세모 응답은 예전처럼 한 주문으로 보인다.
+ * 반품 요청 단추는 아직 없다 — 세모에 그 API 가 생기면 이 화면에 붙인다.
  */
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
   const { orderNo: raw } = await params
@@ -49,11 +51,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     return <OrderUnavailable orderNo={orderNo} kind={problem} placed={false} message={message} />
   }
 
-  const orderedAt = new Intl.DateTimeFormat('ko-KR', {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    timeZone: 'Asia/Seoul',
-  }).format(new Date(order.createdAt))
+  // «2026년 12월 12일 오전 11:05» — 서버 ICU 에 따라 «AM» 으로 나오던 Intl 대신(`kdate.ts`)
+  const orderedAt = formatKOrderedAt(order.createdAt)
 
   return <OrderComplete variant="detail" orderedAt={orderedAt} order={order} />
 }

@@ -1,6 +1,7 @@
 import CartView from "@/components/Shop/Cart/CartView";
 import type { Product } from "@/components/Shop/product.data";
 import { fetchStorefrontPage, isStubCatalog, maskProducts, SemoFeedError } from "@/lib/catalog";
+import { forViewerList } from "@/lib/direct-offers";
 import { getShopMember } from "@/lib/shop-member";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,8 @@ export default async function CartPage() {
 
   try {
     const page = await fetchStorefrontPage({ limit: RECOMMENDED_POOL });
-    products = maskProducts(page.items, member?.tier ?? null);
+    // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22) — 기업은 그대로
+    products = forViewerList(maskProducts(page.items, member?.tier ?? null), member?.customerType);
   } catch (error) {
     if (!(error instanceof SemoFeedError)) throw error;
     console.error("[cart]", error.message);
