@@ -1,4 +1,12 @@
 import type { ShippingParts } from '@/lib/cart-amounts'
+import { isDemoMode } from '@/lib/demo-mode'
+import { asListRow } from '@/lib/order-parts'
+import {
+  ensureDemoOrders,
+  stubConfirmUnit,
+  stubMarkPaymentSent,
+  stubUndoPaymentSent,
+} from '@/lib/order-parts-stub'
 import {
   stubCancelOrder,
   stubGetOrder,
@@ -9,9 +17,12 @@ import {
 import { isSemoConfigured } from '@/lib/semo-api'
 import {
   semoCancelOrder,
+  semoConfirmUnit,
   semoCreateOrder,
   semoGetOrder,
   semoListOrders,
+  semoMarkPaymentSent,
+  semoUndoPaymentSent,
 } from '@/lib/semo-orders'
 import type {
   OrderListPage,
@@ -79,16 +90,45 @@ export async function createOrder(input: CreateOrderInput): Promise<StorefrontOr
 
 export async function listOrders(memberId: string): Promise<OrderListPage> {
   if (isSemoConfigured()) return semoListOrders(memberId)
-  const orders = stubListOrders(memberId)
+  // 데모 신원에게는 업체 몫이 든 예시 주문을 한 번 넣는다(`demo-orders.ts`) — 세모 data-47 전에 몫 화면을 눌러 보려고.
+  if (isDemoMode()) ensureDemoOrders(memberId)
+  // 세모 목록과 같은 모양(송장·계좌 없음)
+  const orders = stubListOrders(memberId).map(asListRow)
   return { orders, total: orders.length }
 }
 
 export async function getOrder(memberId: string, orderNo: string): Promise<StorefrontOrder> {
   if (isSemoConfigured()) return semoGetOrder(memberId, orderNo)
+  if (isDemoMode()) ensureDemoOrders(memberId)
   return stubGetOrder(memberId, orderNo)
 }
 
 export async function cancelOrder(memberId: string, orderNo: string): Promise<StorefrontOrder> {
   if (isSemoConfigured()) return semoCancelOrder(memberId, orderNo)
   return stubCancelOrder(memberId, orderNo)
+}
+
+/*
+ * 업체 몫 누르기(세모 data-47) — 구매확정 · 직접 구매 대금 «보냈어요» · 되돌리기.
+ * `memberId` 는 늘 세션의 sub 다(라우트가 `getShopMember` 로 정한다) — 세모에 employeeNo 로 그대로 간다.
+ */
+
+export async function confirmOrderUnit(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
+  if (isSemoConfigured()) return semoConfirmUnit(memberId, orderNo, unitId)
+  return stubConfirmUnit(memberId, orderNo, unitId)
+}
+
+export async function markPartPaymentSent(
+  memberId: string,
+  orderNo: string,
+  unitId: string,
+  payerName: string | null,
+): Promise<StorefrontOrder> {
+  if (isSemoConfigured()) return semoMarkPaymentSent(memberId, orderNo, unitId, payerName)
+  return stubMarkPaymentSent(memberId, orderNo, unitId, payerName)
+}
+
+export async function undoPartPaymentSent(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
+  if (isSemoConfigured()) return semoUndoPaymentSent(memberId, orderNo, unitId)
+  return stubUndoPaymentSent(memberId, orderNo, unitId)
 }

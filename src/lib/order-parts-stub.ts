@@ -1,0 +1,116 @@
+import { demoOrdersFor } from '@/lib/demo-orders'
+import { isLivePart, isPartConfirmed } from '@/lib/order-parts'
+import type { StorefrontOrder, SupplierPart } from '@/lib/order-types'
+import { paymentRule, type PaymentAction } from '@/lib/part-payment'
+import { loadState, PostpaidMallError, saveState, stubCustomerType } from '@/lib/postpaid-mall-stub'
+
+/**
+ * 업체 몫 누르기의 스텁 — 세모 키 없는 로컬·데모에서 세모 data-47 통로(구매확정·«보냈어요»·되돌리기)를
+ * **같은 상태 코드·오류 코드로** 흉내 낸다. 정본이 아니다(`postpaid-mall-stub.ts` 와 같은 자리).
+ *
+ * 몫이 없는 스텁 주문(장바구니에서 낸 주문)은 몫 누르기를 받지 않는다(422) — 옛 세모와 같은 모양이다.
+ */
+
+/** 데모 회원에게 예시 주문(`demo-orders.ts`)을 한 번 넣는다. 이미 있는 번호는 건드리지 않는다(누른 결과가 남는다). */
+export function ensureDemoOrders(memberKey: string): void {
+  const state = loadState()
+  const have = new Set(state.orders.filter(order => order.memberId === memberKey).map(order => order.orderNo))
+  // 원장은 오래된 것이 앞이다(`stubListOrders` 가 뒤집는다) — 예시는 오래된 것부터 넣는다.
+  const missing = demoOrdersFor(memberKey, stubCustomerType(memberKey))
+    .filter(order => !have.has(order.orderNo))
+    .reverse()
+  if (missing.length === 0) return
+  state.orders.unshift(...missing)
+  saveState(state)
+}
+
+function findPart(
+  memberKey: string,
+  orderNo: string,
+  unitId: string,
+  codes: { order: string | null; unit: string | null; unsupported: string | null },
+) {
+  const state = loadState()
+  // 남의 주문은 «없는 주문» — 세모도 employeeNo 가 다르면 404 로 답한다.
+  const order = state.orders.find(row => row.orderNo === orderNo && row.memberId === memberKey)
+  if (!order) throw new PostpaidMallError(404, '주문을 찾을 수 없습니다.', codes.order)
+  if (!order.supplierParts?.length) {
+    throw new PostpaidMallError(422, '이 주문은 업체 몫이 없어 몫마다 처리할 수 없습니다.', codes.unsupported)
+  }
+  const part = order.supplierParts.find(row => row.unitId === unitId)
+  if (!part) throw new PostpaidMallError(404, '업체 몫을 찾을 수 없습니다.', codes.unit)
+  return { state, order, part }
+}
+
+/**
+ * 구매확정 — 세모 규칙(#2233): 수락된 몫 + 그 몫 배송완료(또는 주문 DELIVERED). 이미 확정이면 그대로(멱등).
+ * 스텁에는 반품이 없어 409 RETURN_OPEN 은 내지 않는다. 몰 화면이 쓰는 것은 주문뿐이라 주문만 돌려준다.
+ */
+export function stubConfirmUnit(memberKey: string, orderNo: string, unitId: string): StorefrontOrder {
+  const { state, order, part } = findPart(memberKey, orderNo, unitId, {
+    order: 'CUSTOMER_CONFIRM_ORDER_NOT_FOUND',
+    unit: 'CUSTOMER_CONFIRM_UNIT_NOT_FOUND',
+    unsupported: 'CUSTOMER_CONFIRM_NOT_SUPPORTED',
+  })
+  if (isPartConfirmed(part)) return order
+  if (part.status !== 'ACCEPTED' || order.status === 'CANCELED') {
+    throw new PostpaidMallError(409, '이 업체 몫은 구매확정할 수 있는 상태가 아닙니다.', 'CUSTOMER_CONFIRM_UNIT_NOT_OPEN')
+  }
+  if (!part.deliveredAt && order.status !== 'DELIVERED') {
+    throw new PostpaidMallError(409, '이 업체 몫의 물건이 아직 모두 배송완료되지 않았습니다.', 'CUSTOMER_CONFIRM_NOT_DELIVERED')
+  }
+
+  part.confirmed = true
+  part.confirmedAt = new Date().toISOString()
+  // NOT_DUE →(구매확정)→ DUE — 대금은 확정 뒤에 주고받는다.
+  if (part.payment?.state === 'NOT_DUE') part.payment = { ...part.payment, state: 'DUE' }
+
+  // 살아 있는 몫이 모두 확정 + 주문 도착 → 주문 구매확정. 직접 구매는 세모가 곧바로 SETTLED 로 둔다(대금은 업체와 직접).
+  const live = (order.supplierParts as SupplierPart[]).filter(isLivePart)
+  if (order.status === 'DELIVERED' && live.every(isPartConfirmed)) {
+    order.status = order.route === 'DIRECT' ? 'SETTLED' : 'INSPECTED'
+  }
+  saveState(state)
+  return order
+}
+
+/**
+ * «보냈어요»·되돌리기 — 세모 #2236 과 같은 판정(`paymentRule`): 주문자 sub(employeeNo)가 없으면 400, 주문이 없거나
+ * 남의 주문이면 404 MALL_PAYMENT_ORDER_NOT_FOUND, 단계가 안 맞으면 409 코드. 이미 알렸거나 업체가 확인했으면 처음 값
+ * 그대로 200(이름을 바꾸지 않는다).
+ */
+function stubPayment(
+  employeeNo: string,
+  orderNo: string,
+  unitId: string,
+  action: PaymentAction,
+  payerName: string | null = null,
+): StorefrontOrder {
+  const state = loadState()
+  const order = state.orders.find(row => row.orderNo === orderNo)
+  const rule = paymentRule(order, unitId, employeeNo, action)
+  if (rule.kind === 'error') throw new PostpaidMallError(rule.status, rule.message, rule.code)
+  const found = order as StorefrontOrder
+  if (rule.kind === 'same') return found
+
+  const payment = rule.part.payment as NonNullable<SupplierPart['payment']>
+  rule.part.payment =
+    action === 'send'
+      ? { ...payment, state: 'SENT', sentAt: new Date().toISOString(), payerName }
+      : { ...payment, state: 'DUE', sentAt: null, payerName: null }
+  saveState(state)
+  return found
+}
+
+export function stubMarkPaymentSent(
+  employeeNo: string,
+  orderNo: string,
+  unitId: string,
+  payerName: string | null,
+): StorefrontOrder {
+  return stubPayment(employeeNo, orderNo, unitId, 'send', payerName)
+}
+
+export function stubUndoPaymentSent(employeeNo: string, orderNo: string, unitId: string): StorefrontOrder {
+  return stubPayment(employeeNo, orderNo, unitId, 'undo')
+}

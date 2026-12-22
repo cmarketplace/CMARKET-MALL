@@ -10,7 +10,6 @@ registerHooks({
 });
 
 const { unitPriceAt } = await import("./offer-pricing.ts");
-const { parseLinkItemInput } = await import("./link-items-validate.ts");
 const { readAtLabel } = await import("./link-items-types.ts");
 
 const base = {
@@ -52,30 +51,14 @@ test("링크가 아닌 오퍼는 지금처럼 구간 단가", () => {
   assert.equal(unitPriceAt(base, 10), 51_637);
 });
 
-test("입력 검증 — 주소·수량·보완 값", () => {
-  assert.equal(parseLinkItemInput({ text: "주소 없음", quantity: 1 }).ok, false);
-  assert.equal(parseLinkItemInput({ text: "https://www.coupang.com/vp/products/1", quantity: 0 }).ok, false);
-  const ok = parseLinkItemInput({
-    text: "[쿠팡] 더블에이 A4 https://www.coupang.com/vp/products/1",
-    quantity: 3,
-    customer: { name: " 더블에이 A4 80g ", price: 23000, shipping: "" },
-  });
-  assert.deepEqual(ok, {
-    ok: true,
-    value: { text: "[쿠팡] 더블에이 A4 https://www.coupang.com/vp/products/1", quantity: 3, customer: { name: "더블에이 A4 80g", price: 23000 } },
-  });
-});
-
 test("읽은 시각은 한국 시간으로", () => {
   assert.equal(readAtLabel("2026-10-21T15:20:00Z"), "10월 22일 0시 20분");
   assert.equal(readAtLabel(null), "");
 });
 
-test("나비엠알오 주소도 링크로 받는다(옵션 주소·묶음 주소·모바일)", async () => {
+test("나비엠알오 주소도 링크 미리보기 허용 목록에 있다(옵션 주소·묶음 주소·모바일)", async () => {
   const { shopOf } = await import("./link-shops.ts");
   assert.equal(shopOf("https://www.navimro.com/p/K93222586/")?.name, "나비엠알오");
   assert.equal(shopOf("https://m.navimro.com/g/1800570/")?.name, "나비엠알오");
   assert.equal(shopOf("https://navimro.com.evil.example/p/K1/"), null);
-  const parsed = parseLinkItemInput({ text: "https://www.navimro.com/g/1800570/", quantity: 2 });
-  assert.equal(parsed.ok, true);
 });

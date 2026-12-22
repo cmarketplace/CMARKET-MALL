@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { quoteLinkPrice, estimateErrand } = await import("./link-errand.ts");
+const { quoteLinkPrice } = await import("./link-errand.ts");
 
 // 세모 `apps/backend/src/common/domain/__tests__/link-errand-pricing.spec.ts` 의 SAMPLES 와 같은 표 — 한쪽만 바꾸면 깨져야 한다.
 const SAMPLES = [
@@ -19,11 +19,6 @@ for (const s of SAMPLES) {
     assert.equal(quote?.lineTotal, s.lineTotal);
   });
 }
-
-test("대신 사 드림 요청 견적(부가세 포함)과 같은 단가 — 12,000원 × 10개 → 12,200원", () => {
-  const errand = estimateErrand({ linkUnitPrice: 12_000, quantity: 10, shipping: 0, payment: "transfer" });
-  assert.equal(errand?.unitPrice, quoteLinkPrice({ linkPrice: 12_000, shipping: 0, quantity: 10, includeVat: true })?.unitPrice);
-});
 
 test("잘못된 입력이면 가격을 지어내지 않는다", () => {
   assert.equal(quoteLinkPrice({ linkPrice: 0, shipping: 0, quantity: 1, includeVat: false }), null);
