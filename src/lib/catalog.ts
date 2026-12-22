@@ -1,6 +1,7 @@
-import type { Product } from '@/components/Shop/product.data'
+import type { CatalogOffer, Product } from '@/components/Shop/product.data'
 import { upcomingSeasons, type SeasonEvent } from '@/config/seasons'
 import { stubCategories, stubPage, stubProduct } from '@/lib/catalog-stub'
+import { mapLimit } from '@/lib/map-limit'
 import { isSemoConfigured } from '@/lib/semo-api'
 import * as semo from '@/lib/semo-feed'
 
@@ -57,27 +58,77 @@ export async function fetchStorefrontProduct(itemId: string): Promise<Product | 
 /**
  * 상품 한 건 + 공급사별 값.
  *
- * 상세와 장바구니가 쓴다. 세모 모드에서는 상품·오퍼 두 번을 부른다(예전 상세와 같다).
+ * 상세와 장바구니가 쓴다. 세모 모드에서는 상품·오퍼 두 번을 부른다 — **함께** 부른다(오퍼는 품목 id 만 있으면
+ * 되므로 상품을 기다릴 까닭이 없다. 예전에는 차례로 불러 한 건에 세모 두 번 만큼 기다렸다). 없는 상품이면 오퍼
+ * 호출 한 번이 헛걸음이 되지만, 있는 상품이 거의 전부라 기다리는 시간을 줄이는 편이 낫다.
  */
 export async function fetchProductWithOffers(itemId: string): Promise<Product | null> {
   if (isStubCatalog()) return stubProduct(itemId, true)
+  return withOffers(semo.fetchStorefrontProduct(itemId), semo.fetchItemOffers(itemId))
+}
 
-  const product = await semo.fetchStorefrontProduct(itemId)
-  if (!product) return null
-  const offers = await semo.fetchItemOffers(itemId)
-  return { ...product, offers, offerCount: Math.max(product.offerCount, offers.length) }
+async function withOffers(
+  product: Promise<Product | null>,
+  offers: Promise<CatalogOffer[]>,
+): Promise<Product | null> {
+  const [found, list] = await Promise.all([product, offers])
+  if (!found) return null
+  return { ...found, offers: list, offerCount: Math.max(found.offerCount, list.length) }
 }
 
 /**
- * 품목 id 목록 → 오퍼까지 붙은 상품(장바구니·견적용).
+ * 상세 한 장의 피드 호출 — 상품·판매처는 함께, 같은 분류 추천은 **상품이 오는 대로** 곁에서 시작한다
+ * (판매처·링크 근거·배지를 기다리지 않는다). 예전 상세는 상품 → 판매처 → … → 추천을 차례로 기다렸다.
  *
- * 세모에 id 목록 필터가 없어 단건을 나눠 부른다. 장바구니는 원래 몇 줄 수준이라
- * 이 편이 목록 전체를 받는 것보다 훨씬 싸다. 상한을 두어 폭주를 막는다.
+ * 추천은 곁들이는 칸이라 따로 기다린다 — 못 받아도 상세는 떠야 하고, 그 처리는 화면 몫이다. 화면이 추천을
+ * 기다리기 전에 끝나도(404·피드 장애) «처리 안 된 거부» 로 남지 않게 빈 catch 를 하나 달아 둔다.
  */
+export function fetchProductDetail(itemId: string): {
+  product: Promise<Product | null>
+  related: Promise<Product[]>
+} {
+  if (isStubCatalog()) {
+    const product = Promise.resolve(stubProduct(itemId, true))
+    const related = product.then(found => (found ? fetchRelatedProducts(found.categoryId) : []))
+    related.catch(() => {})
+    return { product, related }
+  }
+
+  const bare = semo.fetchStorefrontProduct(itemId)
+  const product = withOffers(bare, semo.fetchItemOffers(itemId))
+  const related = bare.then(found => (found ? fetchRelatedProducts(found.categoryId) : []))
+  related.catch(() => {})
+  return { product, related }
+}
+
+/** 한 번에 새로 읽는 품목 수 상한 — 주문·견적이 받는 줄 수(200)와 같다. 예전 60 은 장바구니 61번째 줄부터를 지웠다 */
+export const PRODUCT_LOOKUP_LIMIT = 200
+
+/** 품목 단건 조회를 동시에 몇 개까지 — 한 품목이 상품·판매처 두 번이라 세모에는 이 두 배가 한꺼번에 간다 */
+const LOOKUP_CONCURRENCY = 10
+
+/**
+ * 품목 id 목록 → 오퍼까지 붙은 상품 + **피드가 «없다» 고 답한 id**(장바구니·견적·찜용).
+ *
+ * 세모에 id 목록 필터가 없어 단건을 나눠 부른다. 장바구니는 원래 몇 줄 수준이라 이 편이 목록 전체를 받는 것보다
+ * 훨씬 싸다. 상한(200)을 두어 폭주를 막고, 한꺼번에 10품목씩만 부른다(세모에 한 번에 얹는 짐).
+ *
+ * `missing` 은 조회해서 «없음»(404)이 확인된 id 뿐이다. 상한 밖이라 묻지 않은 id 는 어디에도 없다 — 장바구니는
+ * `missing` 에 든 줄만 내린다(`cart.ts` `syncPrices`). 조회가 하나라도 실패하면(피드 장애) 통째로 던진다 —
+ * 반쪽 결과로 «없는 품목» 을 가리면 일시 장애에 줄이 사라진다.
+ */
+export async function lookupProductsByIds(ids: string[]): Promise<{ items: Product[]; missing: string[] }> {
+  const unique = [...new Set(ids)].filter(Boolean).slice(0, PRODUCT_LOOKUP_LIMIT)
+  const results = await mapLimit(unique, LOOKUP_CONCURRENCY, id => fetchProductWithOffers(id))
+  return {
+    items: results.filter((item): item is Product => Boolean(item)),
+    missing: unique.filter((_, index) => !results[index]),
+  }
+}
+
+/** `lookupProductsByIds` 의 상품만(견적·예산·찜·재구매순) */
 export async function fetchProductsByIds(ids: string[]): Promise<Product[]> {
-  const unique = [...new Set(ids)].filter(Boolean).slice(0, 60)
-  const results = await Promise.all(unique.map(id => fetchProductWithOffers(id)))
-  return results.filter((item): item is Product => Boolean(item))
+  return (await lookupProductsByIds(ids)).items
 }
 
 export async function fetchRelatedProducts(categoryId: string | null | undefined, limit = 12) {

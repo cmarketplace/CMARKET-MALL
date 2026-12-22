@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   fetchProductsByIds,
   fetchStorefrontPage,
+  lookupProductsByIds,
   maskForViewer,
   SemoFeedError,
   type StorefrontSort,
@@ -37,14 +38,18 @@ export async function GET(request: Request) {
     const ids = params.get("ids");
     if (ids) {
       const idList = ids.split(",").filter(Boolean);
-      const items = await fetchProductsByIds(idList);
+      const lookup = await lookupProductsByIds(idList);
+      const items = lookup.items;
       // 반응 스위치가 꺼져 있으면 attachSocialProof 는 받은 그대로 돌려준다.
       // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewer`) — 기업은 그대로
       const masked = await attachSocialProof(
         items.map(item => forViewer(maskForViewer(item, tier), member?.customerType)),
         member,
       );
-      return NextResponse.json({ items: masked, total: masked.length });
+      // `missing` — 피드가 «없다» 고 답한 id 만. 장바구니는 이것만 내린다(상한 밖이라 묻지 않은 줄은 그대로 둔다)
+      const listed = new Set(masked.map(item => item.id));
+      const missing = lookup.missing.filter(id => !listed.has(id));
+      return NextResponse.json({ items: masked, total: masked.length, missing });
     }
 
     const sortParam = params.get("sort") as StorefrontSort | null;

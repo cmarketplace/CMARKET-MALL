@@ -48,6 +48,7 @@ function answer(url) {
   if ((match = path.match(/^\/items\/([^/]+)$/))) {
     const id = decodeURIComponent(match[1]);
     if (id.startsWith("gone-")) return json(404, { message: "없음" });
+    if (id.startsWith("fail-")) return json(500, { message: "피드 장애" });
     return json(200, { data: { itemId: id, name: `품목 ${id}`, price: 1000, categoryId: "cat-1" } });
   }
   if (path === "/items") {
@@ -143,16 +144,35 @@ async function measure(work) {
   }
 }
 
-/* ── 장바구니 200줄 새로 읽기(`/api/shop/items?ids=` → `fetchProductsByIds`) ───────────────── */
+/* ── 장바구니 200줄 새로 읽기(`/api/shop/items?ids=` → `lookupProductsByIds`) ───────────────── */
 
-test("장바구니 200줄 새로 읽기 — 지금(main)은 60줄만 읽고, 상품→판매처를 차례로 부른다", async () => {
+test("장바구니 200줄 새로 읽기 — 200줄을 다 읽고(예전 60), 10품목씩만 한꺼번에 부른다", async () => {
   const ids = Array.from({ length: 200 }, (_, n) => `item-${n}`);
-  const result = await measure(() => catalog.fetchProductsByIds(ids));
-  // 61번째 줄부터는 아예 묻지 않는다 — 장바구니가 그 줄을 «사라진 품목» 으로 지운다(결함)
-  assert.equal(result.value.length, 60);
-  assert.equal(result.count, 120);
-  assert.equal(result.rounds, 2);
-  assert.equal(result.maxInFlight, 60);
+  const result = await measure(() => catalog.lookupProductsByIds(ids));
+  // main: 60줄만 읽음 — 호출 120, 차례 2, 동시 60. 61번째 줄부터는 장바구니가 «사라진 품목» 으로 지웠다
+  assert.equal(result.value.items.length, 200);
+  assert.deepEqual(result.value.missing, []);
+  assert.equal(result.count, 400);
+  // 한 품목의 상품·판매처는 함께(한 차례), 일꾼 10명이 200품목을 나눠 → 20차례. 세모에는 한 번에 20개(10품목 × 2)까지
+  assert.equal(result.rounds, 20);
+  assert.equal(result.maxInFlight, 20);
+});
+
+test("장바구니 새로 읽기 — 피드가 «없다» 고 답한 품목만 missing 이고, 상한(200) 밖 줄은 묻지도 지우지도 않는다", async () => {
+  const ids = ["item-1", "gone-1", ...Array.from({ length: 210 }, (_, n) => `more-${n}`)];
+  const result = await measure(() => catalog.lookupProductsByIds(ids));
+  assert.deepEqual(result.value.missing, ["gone-1"]);
+  assert.equal(result.value.items.length, 199);
+  assert.ok(!result.value.items.some(item => item.id === "more-198"), "201번째부터는 묻지 않는다");
+  assert.equal(result.count, 400);
+});
+
+test("장바구니 새로 읽기 — 조회가 하나라도 실패하면 통째로 실패(줄을 지우지 않게)하고, 남은 품목은 더 부르지 않는다", async () => {
+  const ids = Array.from({ length: 200 }, (_, n) => (n === 5 ? "fail-5" : `item-${n}`));
+  const result = await measure(() => catalog.lookupProductsByIds(ids).catch(error => error));
+  assert.equal(result.value.name, "SemoFeedError");
+  // 첫 차례(10품목)에서 실패를 알고 나면 새 품목을 꺼내지 않는다 — 200품목(400번)을 다 부르지 않는다
+  assert.ok(result.count <= 2 * 10 * 2, `호출 ${result.count}`);
 });
 
 /* ── 홈 «우리 기관 재주문»(`listOrders`) ───────────────────────────────────────────── */
@@ -164,24 +184,34 @@ test("주문 목록 — 판매처 이름을 피드에서 푸느라 품목마다 
   assert.equal(result.rounds, 2);
 });
 
-/* ── 상품 상세(`app/shop/[productId]/page.tsx` 의 피드 호출) ──────────────────────────────── */
+/* ── 상품 상세(`app/shop/[productId]/page.tsx` → `fetchProductDetail`) ───────────────────── */
 
-test("상세 — 상품 → 판매처 → 같은 분류 추천을 차례로 부른다", async () => {
+test("상세 — 상품·판매처는 함께, 추천은 상품이 오는 대로(차례 3 → 2)", async () => {
   const result = await measure(async () => {
-    const product = await catalog.fetchProductWithOffers("item-1");
-    const related = await catalog.fetchRelatedProducts(product.categoryId);
-    return { product, related };
+    const detail = catalog.fetchProductDetail("item-1");
+    return { product: await detail.product, related: await detail.related };
   });
   assert.equal(result.value.product.offers.length, 1);
   assert.equal(result.value.related.length, 1);
+  // main: 상품 → 판매처 → 추천 차례로 — 호출 3, 차례 3
   assert.equal(result.count, 3);
-  assert.equal(result.rounds, 3);
+  assert.equal(result.rounds, 2);
 });
 
-test("상품 + 판매처(`fetchProductWithOffers`) — 둘을 차례로 부른다", async () => {
+test("상세 — 없는 상품이면 추천을 부르지 않는다(판매처 한 번은 함께 나간다)", async () => {
+  const result = await measure(async () => {
+    const detail = catalog.fetchProductDetail("gone-1");
+    return { product: await detail.product, related: await detail.related };
+  });
+  assert.equal(result.value.product, null);
+  assert.deepEqual(result.value.related, []);
+  assert.equal(result.count, 2);
+});
+
+test("상품 + 판매처(`fetchProductWithOffers`) — 둘을 함께 부른다(차례 2 → 1)", async () => {
   const result = await measure(() => catalog.fetchProductWithOffers("item-1"));
   assert.equal(result.count, 2);
-  assert.equal(result.rounds, 2);
+  assert.equal(result.rounds, 1);
 });
 
 /* ── 정기구독 상품(홈 히어로) ─────────────────────────────────────────────────────── */
