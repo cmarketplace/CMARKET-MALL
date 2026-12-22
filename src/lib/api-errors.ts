@@ -38,7 +38,9 @@ export function toPartActionErrorResponse(error: unknown, action: PartAction) {
     const status = passThrough ? error.status : 502
     // 세모에 그 통로가 아직 없으면(배포 전 404 «Cannot POST …») 따로 말한다
     const code = routeMissingCode(error.status, error.message, error.code)
-    return NextResponse.json({ message: partActionMessage(action, status, code), code }, { status })
+    // 포인트 부족은 세모 문구에 모자란 금액이 있어 그대로 전한다
+    const message = code === 'UNIT_CHANGE_POINT_SHORTAGE' ? error.message : partActionMessage(action, status, code)
+    return NextResponse.json({ message, code }, { status })
   }
 
   console.error('[shop/api parts]', action, error)

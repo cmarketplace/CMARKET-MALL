@@ -4,13 +4,15 @@ import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ExternalLink } from 'lucide-react'
 
-import { confirmDeclinePart, confirmPart, markPaymentSent, undoPaymentSent } from '@/lib/order-part-actions'
+import { answerChange, confirmDeclinePart, confirmPart, markPaymentSent, undoPaymentSent } from '@/lib/order-part-actions'
 import {
+  changeDelta,
   confirmView,
   contractUrl,
   courierLabel,
   declineDueDay,
   groupSupplierParts,
+  isChangePending,
   isDeclinePending,
   isLivePart,
   kstDate,
@@ -27,7 +29,7 @@ import {
   type PartAction,
   type PartGroup,
 } from '@/lib/order-parts'
-import type { DeclinedPart, OrderItem, OrderShipment, StorefrontOrder } from '@/lib/order-types'
+import type { DeclinedPart, OrderItem, OrderShipment, PartChange, StorefrontOrder } from '@/lib/order-types'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
@@ -58,7 +60,8 @@ export default function SupplierParts({ order, actionable }: SupplierPartsProps)
 
   const live = view.parts.filter(group => isLivePart(group.part)).length
   const dropped = view.parts.length - live
-  const pending = view.parts.filter(group => isDeclinePending(group.part)).length
+  const changing = view.parts.filter(group => isChangePending(group.part)).length
+  const pending = view.parts.filter(group => !isChangePending(group.part) && isDeclinePending(group.part)).length
 
   return (
     <section aria-labelledby="supplier-parts-title" className="mt-6">
@@ -67,7 +70,8 @@ export default function SupplierParts({ order, actionable }: SupplierPartsProps)
           업체별 주문
         </h2>
         <p className="text-muted text-sm">
-          업체 {live}곳{pending > 0 ? ` · 거절 확정 대기 ${pending}곳` : ''}
+          업체 {live}곳{changing > 0 ? ` · 변경 제안 ${changing}곳` : ''}
+          {pending > 0 ? ` · 거절 확정 대기 ${pending}곳` : ''}
           {dropped > 0 ? ` · 거절·취소 ${dropped}곳` : ''}
         </p>
       </div>
@@ -111,11 +115,15 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
 
   const { part } = group
   const live = isLivePart(part)
-  const declinePending = isDeclinePending(part)
+  const change = isChangePending(part) ? (part.change ?? null) : null
+  // 제안이 열려 있으면 그 답이 먼저다 — 거절 칸은 겹쳐 보이지 않는다
+  const declinePending = !change && isDeclinePending(part)
+  // 답·확정을 기다리는 몫은 배송·구매확정·대금 칸을 감춘다
+  const waiting = Boolean(change) || declinePending
   const confirm = confirmView(part, order.status)
   // 대금 칸은 세모가 실었을 때만 — 거절·취소된 몫도 이미 오간 기록(SENT·RECEIVED)은 세모가 남겨 보낸다
   // 거절 · 확정 대기 몫은 대금 칸을 감춘다 — 곧 빠질 몫에 «보낼 차례» 를 말하지 않는다
-  const payment = part.payment && !declinePending ? paymentView(part.payment) : null
+  const payment = part.payment && !waiting ? paymentView(part.payment) : null
   const toSend = paymentAmount(part)
   const contract = contractUrl(part.contract)
   const locked = busy !== null || isRefreshing
@@ -150,13 +158,28 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
           <p className="text-muted mt-0.5 font-mono text-xs break-all">{part.supplierOrderNo}</p>
         </div>
         <span
-          className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${declinePending ? DECLINE_PENDING_CHIP : (STATUS_CHIP[part.status] ?? 'bg-bg text-muted-strong')}`}
+          className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${waiting ? DECLINE_PENDING_CHIP : (STATUS_CHIP[part.status] ?? 'bg-bg text-muted-strong')}`}
         >
           {partStatusText(part)}
         </span>
       </div>
 
-      {declinePending ? (
+      {change ? (
+        <ChangeBox
+          key={change.changeId}
+          order={order}
+          group={group}
+          change={change}
+          actionable={actionable}
+          busy={busy}
+          locked={locked}
+          onAnswer={answer =>
+            run(answer === 'accept' ? 'change-accept' : 'change-reject', () =>
+              answerChange(order.orderNo, change.changeId, answer),
+            )
+          }
+        />
+      ) : declinePending ? (
         <DeclinePendingBox
           order={order}
           group={group}
@@ -171,6 +194,7 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         <DeclinedNote status={part.status} declined={group.declined} />
       )}
 
+      {change && <p className="text-muted mt-3 text-xs font-medium">지금 주문한 상품</p>}
       {/* 거절된 몫의 품목은 `items` 에서 빠지고 거절 정보가 싣는다. 취소된 몫은 세모가 품목을 남겼으면 그것을 보인다 */}
       {live || group.declinedItems.length === 0 ? (
         <ItemList items={group.items} />
@@ -188,7 +212,7 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         </span>
       </div>
 
-      {live && !declinePending && group.shipments !== null && (
+      {live && !waiting && group.shipments !== null && (
         <div className="bg-bg mt-3 rounded-xl px-3.5 py-3">
           <p className="text-muted text-xs font-medium">배송</p>
           {group.shipments.length > 0 ? (
@@ -204,7 +228,7 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
           구매확정{confirm.date ? ` ${confirm.date}` : ''}
         </p>
       )}
-      {confirm.kind === 'button' && actionable && (
+      {confirm.kind === 'button' && !change && actionable && (
         <div className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-2">
           <button
             type="button"
@@ -373,6 +397,132 @@ function DeclinePendingBox({
           {busy ? '취소 확정하는 중…' : '취소 확정'}
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * 씨마켓이 낸 대체 제안(세모 #2250, 대표 12-22) — 왜 · 무엇이 어떻게 바뀌나 · 금액 전후 · 기한 · «동의»/«거절».
+ * 둘 다 되돌릴 수 없어 한 번 더 묻는다. 기한까지 답하지 않으면 세모가 그 몫을 취소한다.
+ */
+function ChangeBox({
+  order,
+  group,
+  change,
+  actionable,
+  busy,
+  locked,
+  onAnswer,
+}: {
+  order: StorefrontOrder
+  group: PartGroup
+  change: PartChange
+  actionable: boolean
+  busy: PartAction | null
+  locked: boolean
+  onAnswer: (answer: 'accept' | 'reject') => void
+}) {
+  const [asking, setAsking] = useState<'accept' | 'reject' | null>(null)
+  const due = declineDueDay(change.respondDueAt)
+  const delta = changeDelta(change)
+  const last = !(order.supplierParts ?? []).some(part => part.unitId !== group.part.unitId && isLivePart(part))
+  const direct = order.route === 'DIRECT'
+  const canceled = last ? '주문이 취소돼요' : '이 업체 몫만 취소돼요'
+  const rejectEffect = `거절하면 ${canceled}. ${direct ? '이 몫의 대금은 보내지 않아도 돼요.' : '결제한 금액은 돌려드려요.'}`
+  const money =
+    delta === 0
+      ? '금액은 그대로예요.'
+      : direct
+        ? `업체에 보낼 금액이 ${won(Math.abs(delta))} ${delta > 0 ? '늘어요' : '줄어요'}.`
+        : delta > 0
+          ? `포인트에서 ${won(delta)}을 더 빼요.`
+          : `${won(-delta)}을 돌려드려요.`
+
+  return (
+    <div className="mt-3 rounded-xl bg-[#FFF8EC] px-3.5 py-3 text-sm leading-6">
+      <p className="text-text font-semibold">
+        {change.kind === 'SUPPLIER' ? '같은 상품을 다른 업체가 보내 드리려 해요' : '다른 상품으로 바꿔 보내 드리려 해요'}
+      </p>
+      {change.reason && <p className="text-muted-strong">사유: {change.reason}</p>}
+
+      <div className="mt-2 rounded-lg bg-white px-3 py-2.5">
+        <p className="text-muted text-xs font-medium">
+          바뀐 뒤{change.toSupplierName ? ` · ${change.toSupplierName}` : ''}
+        </p>
+        <ul className="mt-1 space-y-1">
+          {change.lines.map((row, index) => (
+            <li key={`${row.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+              <span className="min-w-0">
+                <span className="text-text block font-medium break-keep">{row.name}</span>
+                {(row.spec || row.unit) && (
+                  <span className="text-muted block text-xs">{[row.spec, row.unit].filter(Boolean).join(' · ')}</span>
+                )}
+              </span>
+              <span className="text-muted-strong">× {row.quantity}개</span>
+            </li>
+          ))}
+        </ul>
+        <p className="border-bg mt-2 border-t border-dashed pt-2">
+          <span className="text-muted">이 업체 몫 금액 </span>
+          <span className="text-muted-strong">{won(change.amountBefore)}</span>
+          <span className="text-muted"> → </span>
+          <strong className="text-text font-semibold">{won(change.amountAfter)}</strong>
+          <span className="text-muted ml-1 text-xs">부가세·배송비 포함</span>
+        </p>
+      </div>
+
+      <p className="text-muted-strong mt-2">
+        동의하면 위 내용으로 바뀌고, {money} {rejectEffect}
+      </p>
+      {due && <p className="text-text mt-1 font-medium">{due}까지 답하지 않으면 {last ? '주문이' : '이 업체 몫이'} 자동으로 취소됩니다.</p>}
+
+      {actionable &&
+        (asking ? (
+          <div role="group" aria-label="한 번 더 확인" className="border-border mt-3 rounded-xl border bg-white p-3">
+            <p className="text-text font-medium">
+              {asking === 'accept'
+                ? `${won(change.amountAfter)}으로 바꿀까요? 되돌릴 수 없어요.`
+                : `제안을 거절하면 ${canceled}. 거절할까요? 되돌릴 수 없어요.`}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onAnswer(asking)}
+                disabled={locked}
+                className="bg-primary hover:bg-primary-dark min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {busy ? '보내는 중…' : asking === 'accept' ? '네, 동의할게요' : '네, 거절할게요'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAsking(null)}
+                disabled={locked}
+                className="text-muted-strong bg-bg hover:bg-bg-secondary min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                다시 볼게요
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setAsking('accept')}
+              disabled={locked}
+              className="bg-primary hover:bg-primary-dark min-h-11 cursor-pointer rounded-full px-6 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              동의
+            </button>
+            <button
+              type="button"
+              onClick={() => setAsking('reject')}
+              disabled={locked}
+              className="border-border text-text hover:bg-bg min-h-11 cursor-pointer rounded-full border bg-white px-6 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              거절
+            </button>
+          </div>
+        ))}
     </div>
   )
 }
