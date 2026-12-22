@@ -138,6 +138,15 @@ function toMallParts(order: SemoOrderPayload): SupplierPart[] | undefined {
             : {}),
         }
       : null,
+    // 업체 거절 · 확정 대기(세모 #2247) — 수락 전(PENDING) 몫에만 뜻이 있다. 옛 세모는 칸이 없어 null.
+    declineRequest:
+      part.status === 'PENDING' && part.declineRequest?.requestedAt
+        ? {
+            reason: part.declineRequest.reason ?? '',
+            requestedAt: part.declineRequest.requestedAt,
+            dueAt: part.declineRequest.dueAt ?? null,
+          }
+        : null,
   }))
 }
 
@@ -383,6 +392,23 @@ export async function semoConfirmUnit(memberId: string, orderNo: string, unitId:
   if (!order) return semoGetOrder(memberId, orderNo)
   const [mall] = await withSuppliers([toMallOrder(order)])
   // 누르기 응답의 계좌는 «모름» — 계좌는 employeeNo 를 실은 한 건 조회에서만 읽는다
+  return withoutAccounts(mall)
+}
+
+/**
+ * 업체 거절 «취소 확정»(세모 #2247) — `POST …/orders/:orderNo/units/:unitId/confirm-decline { employeeNo }`.
+ * 업체가 거절해 확정을 기다리는 몫을 손님이 확정한다 → 세모가 그 몫만 취소·환불한다(마지막 몫이면 주문 취소).
+ * 업체가 그새 회수했거나 이미 확정됐으면 409 CUSTOMER_DECLINE_NOT_REQUESTED. 소유 확인은 몰이 먼저 한다.
+ */
+export async function semoConfirmDecline(memberId: string, orderNo: string, unitId: string): Promise<StorefrontOrder> {
+  await semoGetOrder(memberId, orderNo)
+
+  const result = await semoFetch<{ orderCanceled?: boolean; order?: SemoOrderPayload }>(
+    `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/confirm-decline`,
+    { method: 'POST', body: JSON.stringify({ employeeNo: memberId }) },
+  )
+  if (!result.order) return semoGetOrder(memberId, orderNo)
+  const [mall] = await withSuppliers([toMallOrder(result.order)])
   return withoutAccounts(mall)
 }
 

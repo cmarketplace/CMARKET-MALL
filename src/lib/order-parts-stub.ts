@@ -75,6 +75,68 @@ export function stubConfirmUnit(memberKey: string, orderNo: string, unitId: stri
 }
 
 /**
+ * 업체 거절 «취소 확정» — 세모 #2247 과 같은 판정: 업체가 거절해 확정을 기다리는 몫(PENDING + `declineRequest`)만.
+ * 아니면(업체가 회수했거나 이미 확정됨) 409 CUSTOMER_DECLINE_NOT_REQUESTED. 확정되면 그 몫의 품목·금액이 주문에서 빠지고
+ * 거절 정보(`declinedParts`)가 품목을 싣는다. 살아 있는 몫이 더 없으면 주문이 취소된다.
+ */
+export function stubConfirmDecline(memberKey: string, orderNo: string, unitId: string): StorefrontOrder {
+  const { state, order, part } = findPart(memberKey, orderNo, unitId, {
+    order: 'CUSTOMER_CONFIRM_ORDER_NOT_FOUND',
+    unit: 'CUSTOMER_CONFIRM_UNIT_NOT_FOUND',
+    unsupported: 'CUSTOMER_CONFIRM_NOT_SUPPORTED',
+  })
+  const request = part.declineRequest
+  if (part.status !== 'PENDING' || !request) {
+    throw new PostpaidMallError(
+      409,
+      '업체가 거절을 회수했거나 이미 처리된 몫입니다. 주문을 다시 열어 확인해 주세요.',
+      'CUSTOMER_DECLINE_NOT_REQUESTED',
+    )
+  }
+
+  const now = new Date().toISOString()
+  const seqs = new Set(part.itemSeqs)
+  const items = order.items.filter(item => seqs.has(item.seq))
+  // 예시 주문의 금액 규칙(`demo-orders.ts`): 공급가액 + 부가세 10% + 배송비(부가세 포함)
+  const supply = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+  const vat = Math.round(supply / 10)
+  const shippingGross = Math.max(0, part.amount - supply - vat)
+  const shippingSupply = Math.round(shippingGross / 1.1)
+
+  order.items = order.items.filter(item => !seqs.has(item.seq))
+  order.totalSupply -= supply
+  order.totalVat -= vat + (shippingGross - shippingSupply)
+  order.totalShipping -= shippingSupply
+  if (typeof order.shippingPayable === 'number') order.shippingPayable -= shippingGross
+  order.totalPayable -= part.amount
+  order.declinedParts = [
+    ...(order.declinedParts ?? []),
+    {
+      supplierOrderNo: part.supplierOrderNo,
+      reason: request.reason,
+      declinedAt: now,
+      amount: part.amount,
+      // 직접 구매는 받은 돈이 없어 돌려줄 것도 없다. 안전결제는 세모가 그 몫만 환불한다.
+      refundStatus: order.route === 'DIRECT' ? 'NOT_CHARGED' : 'REFUNDED',
+      items: items.map(item => ({ name: item.name, spec: item.spec, unit: item.unit, quantity: item.quantity })),
+    },
+  ]
+
+  part.status = 'DECLINED'
+  part.payment = null
+  part.declineRequest = null
+
+  const live = (order.supplierParts as SupplierPart[]).filter(isLivePart)
+  if (order.customerType !== 'COMPANY') order.supplierCount = live.length
+  if (live.length === 0) {
+    order.status = 'CANCELED'
+    order.canceledAt = now
+  }
+  saveState(state)
+  return order
+}
+
+/**
  * «보냈어요»·되돌리기 — 세모 #2236 과 같은 판정(`paymentRule`): 주문자 sub(employeeNo)가 없으면 400, 주문이 없거나
  * 남의 주문이면 404 MALL_PAYMENT_ORDER_NOT_FOUND, 단계가 안 맞으면 409 코드. 이미 알렸거나 업체가 확인했으면 처음 값
  * 그대로 200(이름을 바꾸지 않는다).

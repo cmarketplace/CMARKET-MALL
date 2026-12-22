@@ -17,14 +17,18 @@ const {
   confirmView,
   contractUrl,
   courierLabel,
+  declineDueDay,
   directPurchasePaid,
   groupSupplierParts,
   hasSupplierParts,
+  isDeclinePending,
+  isLivePart,
   orderDisplay,
   partActionMessage,
   partListNote,
   partStage,
   partStatusLabel,
+  partStatusText,
   partSupplierLabel,
   paymentAmount,
   paymentView,
@@ -473,6 +477,51 @@ test("«보냈어요»·되돌리기 실패 — 상태 코드로", () => {
   assert.match(partActionMessage("payment-undo", 401, null), /로그인/);
 });
 
+/* ── 업체 거절 · 확정 대기(세모 #2247, 대표 12-22) ────────────────────── */
+
+test("거절 · 확정 대기 — PENDING + declineRequest 만, 살아 있는 몫으로 세고 손님 할 일로 말한다", () => {
+  const request = { reason: "재고 없음", requestedAt: "2026-12-22T01:30:00.000Z", dueAt: "2026-12-23T15:00:00.000Z" };
+  const waiting = part(2, { status: "PENDING", declineRequest: request });
+  assert.equal(isDeclinePending(waiting), true);
+  assert.equal(isLivePart(waiting), true);
+  assert.equal(partStatusText(waiting), "거절 · 확정 대기");
+  assert.equal(partStage({ part: waiting, shipments: [] }), "업체가 거절했어요 · 확정 대기");
+  assert.deepEqual(partListNote({ part: waiting, shipments: null }), { text: "업체 거절 · 취소 확정 차례", todo: true });
+
+  // 옛 세모(칸 없음)·거절 없음·이미 거절된 몫은 아니다
+  for (const other of [part(1, { status: "PENDING" }), part(1, { status: "PENDING", declineRequest: null }), part(1, { status: "DECLINED", declineRequest: request })]) {
+    assert.equal(isDeclinePending(other), false);
+  }
+  assert.equal(partStatusText(part(1, { status: "PENDING" })), "대기");
+
+  const display = orderDisplay(order({ status: "MATCHED", supplierParts: [part(1), waiting] }));
+  assert.equal(display.label, "업체 거절 확인");
+  assert.equal(display.tone, "todo");
+  assert.match(display.hint, /«취소 확정»/);
+  // 주문이 이미 취소됐으면 취소가 먼저다
+  assert.equal(orderDisplay(order({ status: "CANCELED", supplierParts: [waiting] })).tone, "canceled");
+});
+
+test("자동 확정 기한의 날 — 그날 밤 12시라 하루 앞 KST 날짜(판매자 센터와 같은 글자)", () => {
+  // 12-22(화) 거절 → 기한 12-24 0시 KST = 23일(수) 밤 12시
+  assert.equal(declineDueDay("2026-12-23T15:00:00.000Z"), "12월 23일(수)");
+  // 12-24(목) 거절 → 성탄절·주말을 건너 28일(월) 밤 12시
+  assert.equal(declineDueDay("2026-12-28T15:00:00.000Z"), "12월 28일(월)");
+  assert.equal(declineDueDay(null), null);
+  assert.equal(declineDueDay("not-a-date"), null);
+});
+
+test("«취소 확정» 실패 문구 — 업체가 회수했으면 그렇게 말하고, 구매확정 문구와 섞이지 않는다", () => {
+  assert.match(partActionMessage("confirm-decline", 409, "CUSTOMER_DECLINE_NOT_REQUESTED"), /회수했거나 이미 취소된/);
+  assert.match(partActionMessage("confirm-decline", 404, "CUSTOMER_CONFIRM_UNIT_NOT_FOUND"), /찾을 수 없어요/);
+  assert.match(partActionMessage("confirm-decline", 409, null), /취소 확정을 할 수 없는/);
+  assert.match(partActionMessage("confirm-decline", 500, null), /취소 확정을 하지 못했어요/);
+  assert.match(partActionMessage("confirm-decline", 404, "MALL_ROUTE_NOT_FOUND"), /아직 열리지 않았어요/);
+  assert.doesNotMatch(partActionMessage("confirm-decline", 409, null), /구매확정/);
+  // 대금 코드는 «보냈어요» 에만
+  assert.doesNotMatch(partActionMessage("confirm-decline", 409, "MALL_PAYMENT_NOT_CONFIRMED"), /«보냈어요»/);
+});
+
 /* ── 데모 예시 주문 ─────────────────────────────────────────────────── */
 
 test("데모 예시 주문은 계약 모양 그대로 — 합계 = 살아 있는 몫 금액 합, 품목·송장이 몫에 다 붙는다", () => {
@@ -501,7 +550,7 @@ test("데모 예시 주문은 계약 모양 그대로 — 합계 = 살아 있는
   }
   // 발주기관 예시는 화면 단계를 모두 담는다
   const labels = demoOrdersFor("BUYER::demo-buyer", "INSTITUTION").map(o => orderDisplay(o).label);
-  assert.deepEqual(labels, ["배송중", "배송완료", "계산서·대금 남음", "거래 완료"]);
+  assert.deepEqual(labels, ["업체 거절 확인", "배송중", "배송완료", "계산서·대금 남음", "거래 완료"]);
 });
 
 /* ── 주문 일시(12-21 밤 고침) ─────────────────────────────────────────── */
