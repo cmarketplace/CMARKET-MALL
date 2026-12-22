@@ -73,7 +73,9 @@ export default function ProductCard({ product }: ProductCardProps) {
             src={product.img}
             alt={product.name}
             fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+            // 휴대폰·태블릿은 2열(가로 46~50%) — 예전 «640px 까지 100vw» 는 휴대폰에서 두 배 큰 사진을 받았다.
+            // lg 3열·xl 4열(사이드바가 있으면 한 열 적다), 2xl 은 칸이 1256px 안이라 320px 이면 넉넉하다.
+            sizes="(max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 320px"
             // 사진 전체를 보인다(cover 는 가로로 긴 사진·긴 상품의 끝을 잘랐다).
             className="object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           />
