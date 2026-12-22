@@ -72,7 +72,8 @@ export const SHOP_MENU: ShopMenuGroup[] = [
     key: 'request',
     label: '요청·도구',
     items: [
-      { key: 'request', href: '/shop/request', label: '구해드림·꾸러미', match: pathname => pathname === '/shop/request' },
+      // 첫 탭은 링크로 물품등록 요청(2026-12-16 대표 결정 — «링크로 사기» 를 대신한다). 같은 화면에서 구해드림·꾸러미로 옮긴다
+      { key: 'request', href: '/shop/request?type=link', label: '물품등록 요청·구해드림', match: pathname => pathname === '/shop/request' },
       { key: 'budget', href: '/shop/budget', label: '예산 채우기', match: startsWith('/shop/budget') },
       { key: 'savings', href: '/shop/savings', label: '절감액 계산', match: startsWith('/shop/savings') },
       // 의무구매 계산·기관별 품목·법정 점검은 첫 화면(랜딩)의 «담당자 도구» 에 있다

@@ -7,11 +7,9 @@ import {
   SemoFeedError,
   type StorefrontSort,
 } from "@/lib/catalog";
-import { linkBuyEnabled } from "@/config/link-buy";
 import { reactionsEnabled } from "@/config/reactions";
 import { forViewer, sortByViewerPrice } from "@/lib/direct-offers";
 import { attachSocialProof, reorderRanking } from "@/lib/reactions-server";
-import { attachLinkBasis, stubLinkProducts } from "@/lib/semo-link-items";
 import { getShopMember } from "@/lib/shop-member";
 
 const SORTS: StorefrontSort[] = ["recommended", "price_asc", "price_desc", "name"];
@@ -39,12 +37,7 @@ export async function GET(request: Request) {
     const ids = params.get("ids");
     if (ids) {
       const idList = ids.split(",").filter(Boolean);
-      let items = await fetchProductsByIds(idList);
-      // «링크로 바로 사기» 상품은 수량별 단가 근거(인터넷 판매가·배송비)를 오퍼에 붙인다 — 스위치가 꺼져 있으면 그대로.
-      if (linkBuyEnabled()) {
-        const found = new Set(items.map(item => item.id));
-        items = await attachLinkBasis([...items, ...stubLinkProducts(idList.filter(id => !found.has(id)))]);
-      }
+      const items = await fetchProductsByIds(idList);
       // 반응 스위치가 꺼져 있으면 attachSocialProof 는 받은 그대로 돌려준다.
       // 발주기관은 직접 계약을 받는 업체의 값만 본다(대표 2026-12-22, `forViewer`) — 기업은 그대로
       const masked = await attachSocialProof(
