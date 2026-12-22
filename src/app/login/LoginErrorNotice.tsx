@@ -18,7 +18,8 @@ export function LoginErrorNotice({ code }: { code: string | undefined }) {
           {reason}
         </p>
       ) : null}
-      <div className="mt-3">
+      {/* 연락처 줄(공용, 14px)도 로그인 화면에서는 16px 로 — 이 화면 글은 모두 16px 이상(대표 12-22 가독성) */}
+      <div className="mt-3 [&_p]:text-base [&_p]:leading-7">
         <ContactLine />
       </div>
     </>

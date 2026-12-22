@@ -12,6 +12,8 @@ test("본문은 16px 이상 — 작은 글씨(text-xs·text-sm)를 쓰지 않는
   for (const [name, src] of [["page.tsx", page], ["SignInButton.tsx", button], ["LoginErrorNotice.tsx", notice]]) {
     assert.doesNotMatch(src, /\btext-(xs|sm)\b/, name);
   }
+  // 공용 연락처 줄(14px)도 이 화면에서는 16px 로 덮는다
+  assert.match(notice, /\[&_p\]:text-base/);
   // 옅은 회색(text-muted, 4.6:1) 대신 진한 회색(text-muted-strong, 11.9:1)
   assert.doesNotMatch(page, /\btext-muted\b(?!-)/);
 });
