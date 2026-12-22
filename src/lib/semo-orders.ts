@@ -147,6 +147,19 @@ function toMallParts(order: SemoOrderPayload): SupplierPart[] | undefined {
             dueAt: part.declineRequest.dueAt ?? null,
           }
         : null,
+    ...(part.shippedAt !== undefined ? { shippedAt: part.shippedAt } : {}),
+    // 취소 요청(세모 #2253) — 칸이 없는 옛 세모는 비워 둔다(요청을 받지 않는다는 뜻)
+    ...(part.cancelRequest !== undefined
+      ? {
+          cancelRequest: part.cancelRequest
+            ? {
+                status: part.cancelRequest.status,
+                reason: part.cancelRequest.reason ?? '',
+                requestedAt: part.cancelRequest.requestedAt,
+              }
+            : null,
+        }
+      : {}),
     // 대체 제안(세모 #2250) — 답을 기다리는 것만 실린다. 옛 세모는 칸이 없어 null. 기업 주문은 보낼 업체 이름도 비운다.
     change: part.change?.changeId
       ? {
@@ -424,6 +437,24 @@ export async function semoConfirmDecline(memberId: string, orderNo: string, unit
   const result = await semoFetch<{ orderCanceled?: boolean; order?: SemoOrderPayload }>(
     `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/confirm-decline`,
     { method: 'POST', body: JSON.stringify({ employeeNo: memberId }) },
+  )
+  if (!result.order) return semoGetOrder(memberId, orderNo)
+  const [mall] = await withSuppliers([toMallOrder(result.order)])
+  return withoutAccounts(mall)
+}
+
+/** «이 업체 몫 취소 요청»(세모 #2253) — `POST …/units/:unitId/cancel-request { employeeNo, reason }`. 씨마켓이 승인해야 취소된다. */
+export async function semoRequestPartCancel(
+  memberId: string,
+  orderNo: string,
+  unitId: string,
+  reason: string,
+): Promise<StorefrontOrder> {
+  await semoGetOrder(memberId, orderNo)
+
+  const result = await semoFetch<{ order?: SemoOrderPayload }>(
+    `/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/cancel-request`,
+    { method: 'POST', body: JSON.stringify({ employeeNo: memberId, reason }) },
   )
   if (!result.order) return semoGetOrder(memberId, orderNo)
   const [mall] = await withSuppliers([toMallOrder(result.order)])

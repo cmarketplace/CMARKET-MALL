@@ -4,8 +4,18 @@ import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ExternalLink } from 'lucide-react'
 
-import { answerChange, confirmDeclinePart, confirmPart, markPaymentSent, undoPaymentSent } from '@/lib/order-part-actions'
 import {
+  answerChange,
+  confirmDeclinePart,
+  confirmPart,
+  markPaymentSent,
+  requestPartCancel,
+  undoPaymentSent,
+} from '@/lib/order-part-actions'
+import {
+  CANCEL_REASON_MAX,
+  CANCEL_REASON_MIN,
+  canRequestCancel,
   changeDelta,
   confirmView,
   contractUrl,
@@ -29,7 +39,14 @@ import {
   type PartAction,
   type PartGroup,
 } from '@/lib/order-parts'
-import type { DeclinedPart, OrderItem, OrderShipment, PartChange, StorefrontOrder } from '@/lib/order-types'
+import {
+  CANCELABLE_STATUSES,
+  type DeclinedPart,
+  type OrderItem,
+  type OrderShipment,
+  type PartChange,
+  type StorefrontOrder,
+} from '@/lib/order-types'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
@@ -223,6 +240,24 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         </div>
       )}
 
+      {live && !waiting && part.cancelRequest && (
+        <div className="mt-3 rounded-xl bg-[#FFF8EC] px-3.5 py-3 text-sm leading-6">
+          <p className="text-text font-semibold">
+            {part.cancelRequest.status === 'REQUESTED'
+              ? '취소를 요청했어요 · 씨마켓이 확인하고 있어요'
+              : '취소 요청이 받아들여지지 않았어요'}
+          </p>
+          <p className="text-muted-strong">
+            {part.cancelRequest.status === 'REQUESTED'
+              ? '승인되면 이 업체 몫만 취소돼요. 그 전에 업체가 물건을 보내면 취소되지 않을 수 있어요.'
+              : '이 업체 몫은 그대로 진행돼요. 필요하면 다시 요청할 수 있어요.'}
+          </p>
+          <p className="text-muted">
+            보낸 사유: {part.cancelRequest.reason} ({kstDate(part.cancelRequest.requestedAt)})
+          </p>
+        </div>
+      )}
+
       {confirm.kind === 'done' && (
         <p className="text-highlight-strong mt-3 text-sm font-semibold">
           구매확정{confirm.date ? ` ${confirm.date}` : ''}
@@ -336,6 +371,17 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
           <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
         </a>
       )}
+
+      {/* 업체가 하나뿐이고 아직 바로 취소할 수 있는 주문은 위의 «주문 취소» 가 빠르다 — 요청 단추를 겹쳐 두지 않는다 */}
+      {actionable &&
+        canRequestCancel(order, part) &&
+        ((order.supplierParts ?? []).filter(isLivePart).length > 1 || !CANCELABLE_STATUSES.includes(order.status)) && (
+          <CancelRequestForm
+            busy={busy === 'cancel-request'}
+            locked={locked}
+            onSend={reason => run('cancel-request', () => requestPartCancel(order.orderNo, part.unitId, reason))}
+          />
+        )}
 
       {error && (
         <p role="alert" className="mt-3 rounded-lg bg-[#FDECEC] px-3 py-2 text-sm leading-5 text-[#B3261E]">
@@ -524,6 +570,74 @@ function ChangeBox({
           </div>
         ))}
     </div>
+  )
+}
+
+/** «이 업체 몫 취소 요청»(세모 #2253) — 사유를 적어 보낸다. 씨마켓 관리자가 승인해야 취소되고, 보낸 뒤에는 요청 상태가 위에 보인다. */
+function CancelRequestForm({
+  busy,
+  locked,
+  onSend,
+}: {
+  busy: boolean
+  locked: boolean
+  onSend: (reason: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const ready = reason.trim().length >= CANCEL_REASON_MIN
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={locked}
+        className="text-muted-strong mt-2 min-h-11 cursor-pointer text-sm font-medium underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        이 업체 몫 취소 요청
+      </button>
+    )
+  }
+
+  return (
+    <form
+      className="border-border mt-3 rounded-xl border px-3.5 py-3"
+      onSubmit={event => {
+        event.preventDefault()
+        if (ready) onSend(reason.trim())
+      }}
+    >
+      <label className="text-sm">
+        <span className="text-text font-semibold">취소하려는 사유</span>
+        <textarea
+          value={reason}
+          onChange={event => setReason(event.target.value)}
+          maxLength={CANCEL_REASON_MAX}
+          rows={2}
+          placeholder="예: 수량을 잘못 주문했어요"
+          className="border-border text-text mt-1.5 block w-full rounded-control border bg-white px-3 py-2 text-sm"
+        />
+      </label>
+      <p className="text-muted mt-1.5 text-xs leading-5">씨마켓이 확인하고 승인하면 이 업체 몫만 취소돼요. 다른 업체 물건은 그대로 와요.</p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={!ready || locked}
+          className="bg-primary hover:bg-primary-dark disabled:bg-bg-secondary disabled:text-muted min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed"
+        >
+          {busy ? '보내는 중…' : '취소 요청 보내기'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          disabled={locked}
+          className="text-muted-strong bg-bg hover:bg-bg-secondary min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          닫기
+        </button>
+      </div>
+    </form>
   )
 }
 

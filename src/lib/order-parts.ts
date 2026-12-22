@@ -89,6 +89,28 @@ export function isLivePart(part: Pick<SupplierPart, 'status'>): boolean {
   return part.status !== 'DECLINED' && part.status !== 'CANCELED'
 }
 
+/** 취소 요청 사유 길이 — 세모 `RequestStorefrontUnitCancelDto` 와 같다(앞뒤 빈칸을 뺀 값). */
+export const CANCEL_REASON_MIN = 2
+export const CANCEL_REASON_MAX = 500
+
+const CANCEL_REQUEST_ORDER: readonly string[] = ['MATCHED', 'CONTRACTED', 'SHIPPING']
+
+/**
+ * «이 업체 몫 취소 요청» 을 받을 수 있나(세모 #2253) — 출고 전인 살아 있는 몫이고, 거절 확정·변경 제안을 기다리지 않고,
+ * 이미 낸 요청이 없을 때(받아들이지 않은 뒤에는 다시 낼 수 있다). 직접 계약이 선 몫은 계약 취소가 먼저라 뺀다.
+ * 세모가 한 번 더 본다(준비 중인 송장처럼 여기서 모르는 것은 409).
+ */
+export function canRequestCancel(
+  order: Pick<StorefrontOrder, 'status' | 'route'>,
+  part: Pick<SupplierPart, 'status' | 'shippedAt' | 'deliveredAt' | 'declineRequest' | 'change' | 'contract' | 'cancelRequest'>,
+): boolean {
+  if (part.cancelRequest === undefined || part.cancelRequest?.status === 'REQUESTED') return false
+  if (!CANCEL_REQUEST_ORDER.includes(order.status)) return false
+  if (part.status !== 'PENDING' && part.status !== 'ACCEPTED') return false
+  if (part.shippedAt || part.deliveredAt || part.declineRequest || part.change) return false
+  return !(order.route === 'DIRECT' && part.contract)
+}
+
 /* ── 묶기: 품목 · 송장 · 거절 정보 ──────────────────────────────────── */
 
 export interface PartGroup {
@@ -496,7 +518,7 @@ export function orderDisplay(order: StorefrontOrder): OrderDisplay {
 
 /* ── 누르기 실패 문구 ────────────────────────────────────────────────── */
 
-export type PartAction = 'confirm' | 'payment-sent' | 'payment-undo' | 'confirm-decline' | 'change-accept' | 'change-reject'
+export type PartAction = 'confirm' | 'payment-sent' | 'payment-undo' | 'confirm-decline' | 'change-accept' | 'change-reject' | 'cancel-request'
 
 const NOT_FOUND = '주문이나 업체 몫을 찾을 수 없어요. 화면을 새로 불러와 주세요.'
 
@@ -549,6 +571,30 @@ export function partActionMessage(action: PartAction, status: number, code: stri
       case 'CUSTOMER_CONFIRM_UNAVAILABLE':
         return '지금은 취소 확정을 받을 수 없어요. 잠시 뒤 다시 눌러 주세요.'
     }
+  }
+
+  if (action === 'cancel-request') {
+    switch (code) {
+      case 'UNIT_CHANGE_SHIPPED':
+        return '업체가 이미 배송을 준비했거나 보냈어요. 받은 뒤 반품으로 문의해 주세요.'
+      case 'UNIT_CHANGE_CONTRACT':
+        return '업체와 계약이 맺어진 몫이에요. 씨마켓 «나의 거래 관리» 에서 계약 취소로 진행해 주세요.'
+      case 'UNIT_CHANGE_REQUEST_EXISTS':
+        return '이미 취소를 요청했어요. 씨마켓이 확인하고 있어요.'
+      case 'UNIT_CHANGE_DECLINE_OPEN':
+        return '업체가 이미 거절한 몫이에요. 화면을 새로 불러와 «취소 확정» 을 눌러 주세요.'
+      case 'UNIT_CHANGE_OPEN_EXISTS':
+        return '변경 제안이 와 있어요. 화면을 새로 불러와 제안을 «거절» 하면 이 몫이 취소돼요.'
+      case 'UNIT_CHANGE_NOT_OPEN':
+      case 'UNIT_CHANGE_ORDER_STATE':
+        return '이미 취소됐거나 끝난 몫이에요. 화면을 새로 불러와 확인해 주세요.'
+    }
+    if (status === 400) return `사유를 ${CANCEL_REASON_MIN}자에서 ${CANCEL_REASON_MAX}자까지 적어 주세요.`
+    if (status === 404) return NOT_FOUND
+    if (status === 409) return '지금은 취소를 요청할 수 없는 몫이에요. 화면을 새로 불러와 확인해 주세요.'
+    if (status === 422) return '이 주문은 몰에서 처리할 수 없어요. 씨마켓 «나의 거래 관리» 에서 확인해 주세요.'
+    if (status === 503) return '지금은 받을 수 없어요. 잠시 뒤 다시 해 주세요.'
+    return '요청이 전해졌는지 확인하지 못했어요. 화면을 새로 불러와 확인해 주세요.'
   }
 
   if (action === 'change-accept' || action === 'change-reject') {

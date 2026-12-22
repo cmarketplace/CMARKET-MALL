@@ -384,6 +384,16 @@ export interface PartChange {
   respondDueAt: string | null;
 }
 
+/**
+ * 손님이 낸 «이 업체 몫 취소 요청»(세모 #2253) — 씨마켓 관리자가 승인해야 그 몫이 취소된다. 승인되면 몫이 CANCELED 가 되고
+ * 이 칸은 비워진다. REFUSED 는 받아들이지 않음(몫은 그대로 가고 다시 요청할 수 있다).
+ */
+export interface PartCancelRequest {
+  status: 'REQUESTED' | 'REFUSED'
+  reason: string
+  requestedAt: string
+}
+
 export interface SupplierPart {
   unitId: string;
   unitNo: number | null;
@@ -408,6 +418,10 @@ export interface SupplierPart {
   declineRequest?: PartDeclineRequest | null;
   /** 손님 답을 기다리는 대체 제안. 없으면(옛 세모·제안 없음) null 또는 칸 없음. */
   change?: PartChange | null;
+  /** 이 업체가 처음 출고한 시각(세모 #2249). 안 보냈으면 null, 칸이 없으면 모름. */
+  shippedAt?: string | null;
+  /** 취소 요청. 없으면 null, **칸이 없으면 세모가 아직 요청을 받지 않는다**(단추를 안 그린다). */
+  cancelRequest?: PartCancelRequest | null;
 }
 
 /** 송장 한 줄. `unitId` 는 `SupplierPart.unitId` 와 같은 값 — 몫 없는 주문(KCL 등)은 null. 한 업체가 나눠 보내면 같은 unitId 로 여러 줄. */
