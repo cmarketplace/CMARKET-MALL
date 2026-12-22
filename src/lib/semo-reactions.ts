@@ -1,5 +1,5 @@
 import type { ReactionAlert, ReviewPage, ShopReview, SocialProof } from '@/lib/reaction-types'
-import { isSemoConfigured, resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
+import { isSemoConfigured, resolveSemoApi, SEMO_TIMEOUT_MS, semoFetch, storefrontUrl } from '@/lib/semo-api'
 
 /**
  * 세모 «반응» API 창구 — 찜·열람·신호·기관 재구매순·후기·내 알림 (세모 PR #1473, 2026-10-19).
@@ -10,8 +10,6 @@ import { isSemoConfigured, resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
  * 세모 키가 없는 로컬은 이 프로세스 메모리의 스텁이 찜만 기억한다. 사회적 증거·후기·알림은 **지어내지 않는다**
  * (가짜 숫자 금지) — 스텁에서는 비어 있다.
  */
-
-const UPSTREAM_TIMEOUT_MS = 10_000
 
 export class ReactionApiError extends Error {
   constructor(
@@ -53,16 +51,12 @@ async function semo<T>(
   const { query: _query, ...rest } = init
   void _query
 
-  const response = await fetch(url, {
-    ...rest,
-    headers: {
-      'X-API-Key': config.apiKey,
-      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
-      ...(rest.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    cache: 'no-store',
-  })
+  // 키 헤더·시간 한도는 `semo-api.ts` 한 곳에서. 세모까지 닿지 못하면 `SemoUnreachableError`(예전 TimeoutError·TypeError 자리)
+  const response = await semoFetch(
+    url,
+    { ...rest, headers: { ...(isForm ? {} : { 'Content-Type': 'application/json' }), ...(rest.headers ?? {}) } },
+    SEMO_TIMEOUT_MS.reactions,
+  )
 
   if (response.status === 204) return null
   const payload = (await response.json().catch(() => null)) as SemoEnvelope<T> | null

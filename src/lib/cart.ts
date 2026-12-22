@@ -161,6 +161,9 @@ export function clearLines(): void {
  * 사라진 품목(더 이상 이 몰에 승인되지 않은 것)은 장바구니에서 함께 내린다 —
  * 주문할 수 없는 줄을 남겨 두면 합계만 틀리게 만든다.
  *
+ * **내리는 것은 서버가 «없다» 고 답한 줄(`missing`)뿐이다.** 예전에는 응답에 없는 줄을 모두 내려, 서버가 60줄까지만
+ * 읽던 때 61번째 줄부터가 말없이 지워졌다. 응답에 없고 `missing` 에도 없는 줄(상한 밖·묻지 못함)은 담긴 값 그대로 둔다.
+ *
  * 실패하면 아무것도 하지 않는다. 낡은 값이라도 보여 주는 편이 빈 장바구니보다 낫다.
  *
  * 바꿨으면 바꾸기 전·후 줄을 돌려준다 — 장바구니 화면이 «무엇이 바뀌었는지» 를 알린다
@@ -176,17 +179,9 @@ export async function syncPrices(): Promise<{ before: CartLine[]; after: CartLin
     const res = await fetch(`/api/shop/items?ids=${encodeURIComponent(ids.join(','))}`)
     if (!res.ok) return null
 
-    const data = (await res.json()) as { items?: Product[] }
-    const fresh = new Map((data.items ?? []).map(item => [item.id, item]))
-    if (fresh.size === 0) return null
-
-    const next = current
-      .filter(line => fresh.has(line.product.id))
-      .map(line => ({
-        product: fresh.get(line.product.id)!,
-        quantity: line.quantity,
-        offerId: line.offerId ?? null,
-      }))
+    const data = (await res.json()) as { items?: Product[]; missing?: string[] }
+    const next = refreshedLines(current, data.items ?? [], data.missing ?? [])
+    if (!next) return null
 
     // 바뀐 게 없으면 쓰지 않는다 — 매번 쓰면 다른 탭이 계속 깨어난다.
     if (JSON.stringify(next) === JSON.stringify(current)) return null
@@ -197,4 +192,26 @@ export async function syncPrices(): Promise<{ before: CartLine[]; after: CartLin
     // 네트워크 실패. 담긴 값을 그대로 둔다.
     return null
   }
+}
+
+/**
+ * 새로 읽은 상품으로 줄을 갈아 끼운다(순수 함수 — `syncPrices` 가 쓰고 시험이 바로 읽는다).
+ *
+ * - 받은 상품이 있으면 그 값으로(수량·고른 업체는 그대로)
+ * - `missing`(서버가 «없다» 고 확인한 id)이면 내린다
+ * - 둘 다 아니면 담긴 값 그대로 — 묻지 못한 줄을 «사라진 품목» 으로 보지 않는다
+ *
+ * 받은 상품이 하나도 없으면 null(아무것도 하지 않음) — 예전과 같은 안전판이다.
+ */
+export function refreshedLines(current: CartLine[], items: Product[], missing: string[]): CartLine[] | null {
+  const fresh = new Map(items.map(item => [item.id, item]))
+  if (fresh.size === 0) return null
+  const gone = new Set(missing)
+
+  return current
+    .filter(line => fresh.has(line.product.id) || !gone.has(line.product.id))
+    .map(line => {
+      const product = fresh.get(line.product.id)
+      return product ? { product, quantity: line.quantity, offerId: line.offerId ?? null } : line
+    })
 }

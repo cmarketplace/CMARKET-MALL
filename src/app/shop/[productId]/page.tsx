@@ -15,8 +15,7 @@ import ProductReactionBar from "@/components/Shop/ProductDetail/ProductReactionB
 import ProductReviews from "@/components/Shop/ProductDetail/ProductReviews";
 import { reactionsEnabled } from "@/config/reactions";
 import {
-  fetchProductWithOffers,
-  fetchRelatedProducts,
+  fetchProductDetail,
   isStubCatalog,
   maskForViewer,
   maskProducts,
@@ -39,12 +38,15 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
   /*
    * 필요한 것만 부른다 — 상품+공급사별 값 / 같은 카테고리 추천 / 보는 사람.
+   * 서로 기대지 않는 호출은 한꺼번에 시작한다(`fetchProductDetail`): 상품·판매처·보는 사람을 함께 부르고, 추천은 상품이
+   * 오는 대로 곁에서 돈다(배지를 기다리지 않는다). 예전에는 상품 → 판매처 → 배지 → 추천을 하나씩 기다렸다.
    * 실명 가림은 **서버**에서 한다: 비로그인 응답에 이름이 실리면 소스보기로 보인다.
    */
+  const detail = fetchProductDetail(productId);
   let loaded;
   let member;
   try {
-    [loaded, member] = await Promise.all([fetchProductWithOffers(productId), getShopMember()]);
+    [loaded, member] = await Promise.all([detail.product, getShopMember()]);
   } catch (error) {
     // 피드 장애는 목록·홈처럼 여기서도 화면으로 접는다. 던지면 상세만 500 이 되고, 손님은
     // «이 상품이 사라졌다» 로 읽는다(운영에서 실제로 났던 사고 — 키는 있는데 피드가 거절).
@@ -63,8 +65,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     // 열람 기록(판매자 카드 «기관 N곳이 다시 봤어요» 의 원천) — 응답을 보낸 뒤에 남긴다.
     after(() => semoRecordView(member.memberKey, loaded.id));
   }
-  // 추천은 곁들이는 칸이다 — 못 받아도 상세는 떠야 한다.
-  const related = await fetchRelatedProducts(product.categoryId).catch((error: unknown) => {
+  // 추천은 곁들이는 칸이다 — 못 받아도 상세는 떠야 한다(같은 분류 — 상품이 왔을 때 이미 시작했다).
+  const related = await detail.related.catch((error: unknown) => {
     if (!(error instanceof SemoFeedError)) throw error;
     console.error("[shop/detail related]", error.message);
     return [];

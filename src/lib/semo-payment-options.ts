@@ -1,6 +1,5 @@
 import type { PaymentOptions } from '@/lib/order-types'
-import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
-import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
+import { SEMO_TIMEOUT_MS, semoData } from '@/lib/semo-api'
 
 /**
  * 세모 결제수단 클라이언트 — `payment-options.ts` 가 세모 모드에서 위임하는 곳.
@@ -18,14 +17,6 @@ import { resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
  * 실패는 세모 문구 그대로: 씨마켓 연동 미설정 503, 씨마켓몰이 아닌 몰 409.
  */
 
-const UPSTREAM_TIMEOUT_MS = 10_000
-
-interface SemoEnvelope<T> {
-  success?: boolean
-  data?: T
-  message?: string | string[]
-}
-
 /** `payment-options` 질의 — 구독의 포인트 잔액 힌트(`semo-subscriptions.ts`)도 같은 모양으로 부른다. */
 export function paymentOptionsPath(memberKey: string, payerMemberId: string | null): string {
   const payer = payerMemberId ? `&payerMemberId=${encodeURIComponent(payerMemberId)}` : ''
@@ -36,29 +27,10 @@ export async function semoGetPaymentOptions(
   memberKey: string,
   payerMemberId: string | null,
 ): Promise<PaymentOptions> {
-  const config = resolveSemoApi()
-
-  const response = await fetch(
-    storefrontUrl(config, paymentOptionsPath(memberKey, payerMemberId)),
-    {
-      headers: { 'X-API-Key': config.apiKey },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      cache: 'no-store',
-    },
-  )
-
-  const payload = (await response.json().catch(() => null)) as SemoEnvelope<PaymentOptions> | null
-
-  if (!response.ok || payload?.success === false || payload?.data === undefined) {
-    const raw = payload?.message
-    const message = Array.isArray(raw) ? raw.join(' ') : raw
-    throw new PostpaidMallError(
-      response.status >= 400 ? response.status : 502,
-      message || `세모 응답 오류 (${response.status})`,
-    )
-  }
-
-  const data = payload.data
+  // 호출·오류 규칙은 `semo-api.ts` `semoData` — 시간 초과·연결 끊김도 `PostpaidMallError`(504·502)로 온다
+  const data = await semoData<PaymentOptions>(paymentOptionsPath(memberKey, payerMemberId), undefined, {
+    timeoutMs: SEMO_TIMEOUT_MS.paymentOptions,
+  })
   return {
     cards: (data.cards ?? []).map(card => ({
       id: Number(card.id),

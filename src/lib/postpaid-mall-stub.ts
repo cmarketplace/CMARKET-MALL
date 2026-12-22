@@ -41,14 +41,16 @@ interface StubState {
 }
 
 export class PostpaidMallError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-    /** 세모 오류 코드(`error.code`, 예: CUSTOMER_CONFIRM_NOT_DELIVERED). 없으면 null. */
-    public readonly code: string | null = null,
-  ) {
+  // 생성자 매개변수 속성(`public readonly status`) 대신 칸으로 둔다 — 시험(node 타입 지우기)이 이 파일을 바로 읽게. 뜻은 같다
+  readonly status: number
+  /** 세모 오류 코드(`error.code`, 예: CUSTOMER_CONFIRM_NOT_DELIVERED). 없으면 null. */
+  readonly code: string | null
+
+  constructor(status: number, message: string, code: string | null = null) {
     super(message)
     this.name = 'PostpaidMallError'
+    this.status = status
+    this.code = code
   }
 }
 

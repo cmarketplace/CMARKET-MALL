@@ -1,5 +1,5 @@
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
-import { isSemoConfigured, resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
+import { isSemoConfigured, SEMO_TIMEOUT_MS, semoData } from '@/lib/semo-api'
 import { paymentOptionsPath } from '@/lib/semo-payment-options'
 import type {
   Subscription,
@@ -22,41 +22,11 @@ import type {
  * 돌아간다. 돈이 오가는 기능을 가짜 원장으로 흉내 내지 않는다.
  */
 
-const UPSTREAM_TIMEOUT_MS = 30_000
 const LIST_LIMIT = 50
 
-interface SemoEnvelope<T> {
-  success?: boolean
-  data?: T
-  message?: string | string[]
-}
-
-async function semoFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const config = resolveSemoApi()
-
-  const response = await fetch(storefrontUrl(config, path), {
-    ...init,
-    headers: {
-      'X-API-Key': config.apiKey,
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    cache: 'no-store',
-  })
-
-  const payload = (await response.json().catch(() => null)) as SemoEnvelope<T> | null
-
-  if (!response.ok || payload?.success === false || payload?.data === undefined) {
-    const raw = payload?.message
-    const message = Array.isArray(raw) ? raw.join(' ') : raw
-    throw new PostpaidMallError(
-      response.status >= 400 ? response.status : 502,
-      message || `세모 응답 오류 (${response.status})`,
-    )
-  }
-
-  return payload.data
+/** 호출·오류 규칙은 `semo-api.ts` `semoData` — 시간 초과·연결 끊김도 `PostpaidMallError`(504·502)로 와 화면이 칸 단위로 접는다 */
+function semoFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  return semoData<T>(path, init, { timeoutMs: SEMO_TIMEOUT_MS.subscriptions })
 }
 
 function requireSemo(): void {
@@ -65,11 +35,34 @@ function requireSemo(): void {
   }
 }
 
+/**
+ * 구독 상품 짧은 캐시(3분). 홈을 열 때마다 세모에 묻던 것이다.
+ *
+ * **몰 단위 값이라 함께 쓴다** — 이 조회는 사람 키를 싣지 않고(`/subscription-plans`), 누가 물어도 같은 답이다(상품·주기·
+ * 단가·판매 여부). 사람마다 다른 값(내 구독·포인트 잔액)은 캐시하지 않는다. 단가가 바뀌어도 화면에는 길어야 3분 늦게 보이고,
+ * 신청할 때 세모가 지금 값으로 다시 정한다(몰은 단가를 보내지 않는다).
+ *
+ * 이 서버 인스턴스의 메모리에만 둔다(인스턴스마다 따로, 새로 뜨면 빈다). 같은 순간에 여럿이 물으면 한 번만 부르고 그 답을
+ * 나눈다. 실패는 담지 않는다 — 다음 요청이 다시 묻는다.
+ */
+const PLANS_TTL_MS = 3 * 60_000
+let plansCache: { at: number; plans: Promise<SubscriptionPlan[]> } | null = null
+
 /** 몰에 등록된 구독 상품. 세모 미설정이면 빈 목록(화면은 예상 산식으로 돌아간다). */
 export async function semoListSubscriptionPlans(): Promise<SubscriptionPlan[]> {
   if (!isSemoConfigured()) return []
-  const page = await semoFetch<{ plans: SubscriptionPlan[] }>('/subscription-plans')
-  return page.plans
+
+  const now = Date.now()
+  let entry = plansCache
+  if (!entry || now - entry.at >= PLANS_TTL_MS) {
+    const fresh = { at: now, plans: semoFetch<{ plans: SubscriptionPlan[] }>('/subscription-plans').then(page => page.plans) }
+    plansCache = entry = fresh
+    fresh.plans.catch(() => {
+      if (plansCache === fresh) plansCache = null
+    })
+  }
+  // 받는 쪽이 목록을 고쳐도 다음 사람에게 번지지 않게 사본을 준다
+  return [...(await entry.plans)]
 }
 
 /**

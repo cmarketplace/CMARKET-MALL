@@ -301,9 +301,10 @@ const ORDER_OUTCOME_UNKNOWN_MESSAGE =
   '없으면 이 화면에서 다시 누르세요 — 같은 주문으로 이어져 두 번 결제되지 않습니다.'
 
 function isOutcomeUnknown(error: unknown): boolean {
+  // 세모 시간 초과·연결 끊김은 `semoData` 가 OrderError 504·502 로 바꿔 보낸다(`semo-api.ts`) — 여기 첫 줄이 받는다
   if (error instanceof OrderError) return error.status >= 500 && error.status !== 503
   if (error instanceof Error) {
-    // AbortSignal.timeout → TimeoutError, 연결 실패 → TypeError(fetch failed)
+    // 바뀌기 전 모양이 다른 길로 올 때를 위한 자리: AbortSignal.timeout → TimeoutError, 연결 실패 → TypeError(fetch failed)
     return error.name === 'TimeoutError' || error.name === 'AbortError' || error.name === 'TypeError'
   }
   return false
