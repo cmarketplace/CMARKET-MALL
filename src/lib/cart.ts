@@ -7,6 +7,12 @@ import type { Product } from '@/components/Shop/product.data'
  * 상세를 새 탭이 아닌 같은 탭에서 열고 뒤로 오면 전부 사라진다 — 담는 데 오래 걸리는
  * 화면일수록 이 손실이 크다. 그래서 여기서는 남긴다.
  *
+ * **사람마다 다른 키**(`cpoint.cart:<씨마켓 sub>`)에 둔다. 예전에는 한 브라우저에 키가
+ * 하나(`cpoint.cart`)라, 사무실 PC 를 여럿이 쓰면 앞사람이 담은 품목이 다음 사람 장바구니에
+ * 그대로 떴다(대표 12-14). 주인은 주문·견적의 소유 키와 같은 `memberKey`(`shop-member.ts`)다.
+ * 예전 키에 남은 장바구니는 **읽지 않고 지운다** — 누가 담은 것인지 알 길이 없고, 처음 로그인한
+ * 사람에게 넘기면 그게 곧 «앞사람 장바구니가 보이는» 문제다.
+ *
  * 구조는 `bookmarks.ts` 와 같은 외부 스토어다. 이유도 같다 — 서버 렌더에는
  * localStorage 가 없어서, effect 로 뒤늦게 채우면 setState-in-effect 가 되고
  * 초기값에서 바로 읽으면 하이드레이션이 깨진다.
@@ -26,15 +32,13 @@ export interface CartLine {
   offerId?: string | null
 }
 
-const STORAGE_KEY = 'cpoint.cart'
+const KEY_PREFIX = 'cpoint.cart:'
+
+/** 사람 구분 없이 쓰던 예전 키. 누구 것인지 모르므로 읽지 않고 지운다. */
+const LEGACY_KEY = 'cpoint.cart'
 
 /** 서버 스냅샷은 매번 «같은» 참조여야 한다. 새 배열을 주면 무한 렌더가 된다. */
 const EMPTY: CartLine[] = []
-
-let snapshot: CartLine[] = EMPTY
-let loaded = false
-
-const listeners = new Set<() => void>()
 
 function isCartLine(value: unknown): value is CartLine {
   if (typeof value !== 'object' || value === null) return false
@@ -44,113 +48,188 @@ function isCartLine(value: unknown): value is CartLine {
   return typeof product?.id === 'string' && typeof product.name === 'string'
 }
 
-function readStorage(): CartLine[] {
+/** 저장된 글을 읽는다. 손으로 고쳤거나 다른 버전이 쓴 값이 들어 있을 수 있다. 모양이 아니면 버린다. */
+export function parseLines(raw: string | null): CartLine[] {
+  if (!raw) return EMPTY
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-
-    // 손으로 고쳤거나 다른 버전이 쓴 값이 들어 있을 수 있다. 모양이 아니면 버린다.
+    const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return EMPTY
-
     const lines = parsed.filter(isCartLine)
     return lines.length > 0 ? lines : EMPTY
   } catch {
-    // 사파리 프라이빗 모드처럼 localStorage 가 막힌 환경이 있다.
-    // 못 읽어도 쇼핑몰은 그대로 동작해야 한다 — 이번 세션 동안만 유지된다.
     return EMPTY
   }
 }
 
-function write(next: CartLine[]): void {
-  snapshot = next.length > 0 ? next : EMPTY
-  loaded = true
+export interface CartStore {
+  subscribe: (listener: () => void) => () => void
+  getSnapshot: () => CartLine[]
+  getServerSnapshot: () => CartLine[]
+  addLine: (product: Product, quantity?: number, offerId?: string | null) => void
+  /** «직접 고르기» — 줄의 업체를 바꾼다. null 이면 자동(최저가)으로 돌아간다. */
+  setLineOffer: (productId: string, offerId: string | null) => void
+  removeLine: (productId: string) => void
+  setLineQuantity: (productId: string, quantity: number) => void
+  clearLines: () => void
+  /** 줄을 통째로 바꾼다 — 최신 가격 맞추기(`syncPrices`)가 쓴다. */
+  setLines: (lines: CartLine[]) => void
+}
 
+/** 예전 키는 페이지마다 한 번만 지운다. */
+let legacyDropped = false
+
+function dropLegacy(): void {
+  if (legacyDropped) return
+  legacyDropped = true
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
+    window.localStorage.removeItem(LEGACY_KEY)
   } catch {
-    // 저장에 실패해도 화면 상태는 유지한다.
-  }
-
-  listeners.forEach(notify => notify())
-}
-
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-
-  // 다른 탭에서 담은 것도 따라오게 한다. 같은 쇼핑몰을 두 탭에 띄워 두는 일이 흔하다.
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== STORAGE_KEY) return
-
-    snapshot = readStorage()
-    listeners.forEach(notify => notify())
-  }
-
-  window.addEventListener('storage', handleStorage)
-
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener('storage', handleStorage)
+    // 지우지 못해도 읽지 않으므로 화면에는 영향이 없다.
   }
 }
 
-export function getSnapshot(): CartLine[] {
-  if (!loaded) {
-    snapshot = readStorage()
+/** `key` 가 null 이면 저장하지 않는다(주인을 모를 때) — 이번 페이지 동안만 남는다. */
+function createStore(key: string | null): CartStore {
+  let snapshot = EMPTY
+  let loaded = key === null
+  const listeners = new Set<() => void>()
+
+  const notify = () => listeners.forEach(listener => listener())
+
+  const read = (): CartLine[] => {
+    if (key === null) return EMPTY
+    try {
+      return parseLines(window.localStorage.getItem(key))
+    } catch {
+      // 사파리 프라이빗 모드처럼 localStorage 가 막힌 환경이 있다.
+      // 못 읽어도 쇼핑몰은 그대로 동작해야 한다 — 이번 페이지 동안만 유지된다.
+      return EMPTY
+    }
+  }
+
+  const getSnapshot = () => {
+    if (!loaded) {
+      snapshot = read()
+      loaded = true
+    }
+    return snapshot
+  }
+
+  const write = (next: CartLine[]) => {
+    snapshot = next.length > 0 ? next : EMPTY
     loaded = true
+
+    if (key !== null) {
+      try {
+        if (snapshot === EMPTY) window.localStorage.removeItem(key)
+        else window.localStorage.setItem(key, JSON.stringify(snapshot))
+      } catch {
+        // 저장에 실패해도 화면 상태는 유지한다.
+      }
+    }
+
+    notify()
   }
 
-  return snapshot
-}
+  const removeLine = (productId: string) =>
+    write(getSnapshot().filter(line => line.product.id !== productId))
 
-export function getServerSnapshot(): CartLine[] {
-  return EMPTY
-}
+  return {
+    subscribe(listener) {
+      listeners.add(listener)
+      // 구독(화면에 붙은 뒤)에서 지운다 — 렌더 중에 저장소를 고치지 않는다.
+      dropLegacy()
 
-export function addLine(product: Product, quantity = 1, offerId: string | null = null): void {
-  const current = getSnapshot()
-  const existing = current.find(line => line.product.id === product.id)
+      // 다른 탭에서 담은 것도 따라오게 한다. 같은 쇼핑몰을 두 탭에 띄워 두는 일이 흔하다.
+      const handleStorage = (event: StorageEvent) => {
+        if (key === null) return
+        if (event.key !== null && event.key !== key) return
 
-  write(
-    existing
-      ? current.map(line =>
-          line.product.id === product.id
-            ? // 담긴 값도 최신 상품 정보로 갈아 끼운다 — 가격이 바뀌었을 수 있다.
-              // 상세에서 업체를 골라 담았으면 그 선택이 이전 선택을 덮는다.
-              { product, quantity: line.quantity + quantity, offerId: offerId ?? line.offerId ?? null }
-            : line,
-        )
-      : [...current, { product, quantity, offerId }],
-  )
-}
+        snapshot = read()
+        loaded = true
+        notify()
+      }
+      window.addEventListener('storage', handleStorage)
 
-/** «직접 고르기» — 줄의 업체를 바꾼다. null 이면 자동(최저가)으로 돌아간다. */
-export function setLineOffer(productId: string, offerId: string | null): void {
-  write(
-    getSnapshot().map(line =>
-      line.product.id === productId ? { ...line, offerId } : line,
-    ),
-  )
-}
+      return () => {
+        listeners.delete(listener)
+        window.removeEventListener('storage', handleStorage)
+      }
+    },
 
-export function removeLine(productId: string): void {
-  write(getSnapshot().filter(line => line.product.id !== productId))
-}
+    getSnapshot,
 
-export function setLineQuantity(productId: string, quantity: number): void {
-  if (quantity <= 0) {
-    removeLine(productId)
-    return
+    getServerSnapshot: () => EMPTY,
+
+    addLine(product, quantity = 1, offerId = null) {
+      const current = getSnapshot()
+      const existing = current.find(line => line.product.id === product.id)
+
+      write(
+        existing
+          ? current.map(line =>
+              line.product.id === product.id
+                ? // 담긴 값도 최신 상품 정보로 갈아 끼운다 — 가격이 바뀌었을 수 있다.
+                  // 상세에서 업체를 골라 담았으면 그 선택이 이전 선택을 덮는다.
+                  { product, quantity: line.quantity + quantity, offerId: offerId ?? line.offerId ?? null }
+                : line,
+            )
+          : [...current, { product, quantity, offerId }],
+      )
+    },
+
+    setLineOffer(productId, offerId) {
+      write(
+        getSnapshot().map(line =>
+          line.product.id === productId ? { ...line, offerId } : line,
+        ),
+      )
+    },
+
+    removeLine,
+
+    setLineQuantity(productId, quantity) {
+      if (quantity <= 0) {
+        removeLine(productId)
+        return
+      }
+
+      write(
+        getSnapshot().map(line =>
+          line.product.id === productId ? { ...line, quantity } : line,
+        ),
+      )
+    },
+
+    clearLines() {
+      write([])
+    },
+
+    setLines: write,
   }
-
-  write(
-    getSnapshot().map(line =>
-      line.product.id === productId ? { ...line, quantity } : line,
-    ),
-  )
 }
 
-export function clearLines(): void {
-  write([])
+const stores = new Map<string, CartStore>()
+
+/**
+ * 이 사람의 장바구니 스토어. 같은 사람에게는 늘 같은 객체를 준다 —
+ * `useSyncExternalStore` 는 `subscribe` 가 바뀌면 구독을 다시 건다.
+ *
+ * `owner` 가 없으면 저장하지 않는 스토어다.
+ *
+ * 서버 렌더에서는 모아 두지 않는다. 서버는 늘 빈 스냅샷만 쓰는데, 사람마다 하나씩 남기면
+ * 서버 프로세스가 사는 동안 다녀간 사람 수만큼 쌓인다.
+ */
+export function cartStoreFor(owner: string | null): CartStore {
+  if (typeof window === 'undefined') return createStore(null)
+
+  const mapKey = owner ?? ''
+  let store = stores.get(mapKey)
+  if (!store) {
+    store = createStore(owner ? KEY_PREFIX + owner : null)
+    stores.set(mapKey, store)
+  }
+  return store
 }
 
 /**
@@ -170,23 +249,27 @@ export function clearLines(): void {
  * (`cart-feedback.ts` `describeCartSync`). 예전에는 줄이 빠지고 값이 바뀌어도 말이 없었다.
  * 안 바꿨으면(실패·변화 없음) null.
  */
-export async function syncPrices(): Promise<{ before: CartLine[]; after: CartLine[] } | null> {
-  const current = getSnapshot()
-  if (current.length === 0) return null
+export async function syncPrices(
+  store: CartStore,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ before: CartLine[]; after: CartLine[] } | null> {
+  const ids = store.getSnapshot().map(line => line.product.id)
+  if (ids.length === 0) return null
 
   try {
-    const ids = current.map(line => line.product.id)
-    const res = await fetch(`/api/shop/items?ids=${encodeURIComponent(ids.join(','))}`)
+    const res = await fetchImpl(`/api/shop/items?ids=${encodeURIComponent(ids.join(','))}`)
     if (!res.ok) return null
 
     const data = (await res.json()) as { items?: Product[]; missing?: string[] }
+    // 기다리는 사이에 담거나 뺀 것이 있을 수 있어서, 쓰는 순간의 값 위에 맞춘다.
+    const current = store.getSnapshot()
     const next = refreshedLines(current, data.items ?? [], data.missing ?? [])
     if (!next) return null
 
     // 바뀐 게 없으면 쓰지 않는다 — 매번 쓰면 다른 탭이 계속 깨어난다.
     if (JSON.stringify(next) === JSON.stringify(current)) return null
 
-    write(next)
+    store.setLines(next)
     return { before: current, after: next }
   } catch {
     // 네트워크 실패. 담긴 값을 그대로 둔다.

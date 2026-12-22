@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { Cookie, Package, SprayCan, FileText, Coins, CheckCircle2, AlertCircle } from 'lucide-react'
 
+import { useShop } from '@/app/providers/ShopProvider'
 import {
   BUNDLE_DISCOUNT_RATE,
   clampPeople,
@@ -14,12 +15,8 @@ import {
   type SubscriptionPlan as PreviewPlan,
 } from '@/config/subscriptions'
 import {
-  getShipToServerSnapshot,
-  getShipToSnapshot,
   LoginRequiredError,
   requestQuote,
-  setShipTo,
-  subscribeShipTo,
 } from '@/lib/place-order'
 import type { OrderShipTo } from '@/lib/order-types'
 import type { StorefrontQuote } from '@/lib/quote-types'
@@ -33,6 +30,7 @@ import {
   type SubscriptionPlan,
 } from '@/lib/subscription-types'
 import { customerUnitPrice } from '@/lib/cart-amounts'
+import { shipToStoreFor } from '@/lib/remembered'
 
 interface SubscriptionHeroProps {
   loggedIn: boolean
@@ -343,7 +341,9 @@ function SubscribeDialog({
   onClose: () => void
   onDone: (result: SubscribeResult) => void
 }) {
-  const remembered = useSyncExternalStore(subscribeShipTo, getShipToSnapshot, getShipToServerSnapshot)
+  const { cartOwner } = useShop()
+  const shipToStore = shipToStoreFor(cartOwner)
+  const remembered = useSyncExternalStore(shipToStore.subscribe, shipToStore.getSnapshot, shipToStore.getServerSnapshot)
   const [shipTo, setShipToDraft] = useState<OrderShipTo>(remembered)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -372,7 +372,7 @@ function SubscribeDialog({
         setError('받는 곳·우편번호·주소를 모두 적어 주세요.')
         return
       }
-      setShipTo(cleaned)
+      shipToStore.set(cleaned)
       const result = await subscribe({ planKey: plan.key, people, frequencyIndex, shipTo: cleaned })
       onDone(result)
     } catch (err) {

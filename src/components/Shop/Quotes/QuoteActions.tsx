@@ -7,9 +7,9 @@ import { FileText, ShoppingCart } from 'lucide-react'
 
 import { useShop } from '@/app/providers/ShopProvider'
 import type { Product } from '@/components/Shop/product.data'
-import { setCartMode, setDeselectedIds } from '@/lib/cart-plan'
+import { cartPlanStoreFor } from '@/lib/cart-plan'
 import { formatKDateTime } from '@/lib/kdate'
-import { LoginRequiredError, requestQuote, setActiveQuote } from '@/lib/place-order'
+import { LoginRequiredError, requestQuote } from '@/lib/place-order'
 import {
   cartHoldsQuote,
   isCartQuote,
@@ -18,6 +18,7 @@ import {
   type QuoteCartPlan,
 } from '@/lib/quote-document'
 import type { StorefrontQuote } from '@/lib/quote-types'
+import { activeQuoteStoreFor } from '@/lib/remembered'
 
 /** 견적서 품목의 지금 상품 정보(공급사별 값 포함) — 장바구니가 쓰는 것과 같은 창구(`/api/shop/items?ids=`). */
 async function loadProducts(ids: string[]): Promise<Product[]> {
@@ -52,7 +53,7 @@ export default function QuoteActions({
   lowestOnly: boolean
 }) {
   const router = useRouter()
-  const { cartItems, clearCart, addToCart } = useShop()
+  const { cartItems, clearCart, addToCart, cartOwner } = useShop()
   const [busy, setBusy] = useState<'order' | 'reissue' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [needsLogin, setNeedsLogin] = useState(false)
@@ -80,9 +81,10 @@ export default function QuoteActions({
     setBusy('order')
     clearCart()
     for (const line of plan.lines) addToCart(line.product, line.quantity, line.offerId)
-    setCartMode(plan.mode)
-    setDeselectedIds([])
-    setActiveQuote(quote)
+    const cartPlan = cartPlanStoreFor(cartOwner)
+    cartPlan.setMode(plan.mode)
+    cartPlan.setDeselectedIds([])
+    activeQuoteStoreFor(cartOwner).set(quote)
     router.push('/shop/checkout')
   }
 

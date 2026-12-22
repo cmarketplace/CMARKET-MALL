@@ -1,19 +1,9 @@
 'use client'
 
-import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from 'react'
 
 import type { Product } from '@/components/Shop/product.data'
-import {
-  addLine,
-  clearLines,
-  getServerSnapshot as getCartServerSnapshot,
-  getSnapshot as getCartSnapshot,
-  removeLine,
-  setLineOffer,
-  setLineQuantity,
-  subscribe as subscribeCart,
-  type CartLine,
-} from '@/lib/cart'
+import { cartStoreFor, syncPrices, type CartLine } from '@/lib/cart'
 import {
   getServerSnapshot,
   getSnapshot,
@@ -40,6 +30,10 @@ interface ShopContextValue {
   /** «직접 고르기» — 줄의 업체를 바꾼다. null 이면 자동(최저가). */
   chooseOffer: (productId: string, offerId: string | null) => void
   clearCart: () => void
+  /** 담아 둔 상품을 피드의 최신 가격·오퍼로 맞춘다(장바구니 화면). 바뀐 줄이 있으면 전·후를 돌려준다. */
+  refreshCart: () => ReturnType<typeof syncPrices>
+  /** 장바구니 주인 — 장바구니 계획(`cart-plan.ts`)이 같은 사람 키를 쓰도록 내려 준다. */
+  cartOwner: string | null
   bookmarkedIds: string[]
   isBookmarked: (productId: string) => boolean
   toggleBookmark: (productId: string) => void
@@ -58,20 +52,24 @@ const noError = () => null
 
 export function ShopProvider({
   children,
+  owner = null,
   reactionsEnabled = false,
   openRounds,
 }: {
   children: React.ReactNode
+  /**
+   * 장바구니 주인(`shop-member.ts` 의 `memberKey`). 사람마다 다른 키에 저장한다 — 사무실 PC 를
+   * 여럿이 쓰면 앞사람이 담은 품목이 다음 사람 장바구니에 뜨기 때문이다. 없으면 저장하지 않는다.
+   */
+  owner?: string | null
   reactionsEnabled?: boolean
   openRounds: OpenRounds
 }) {
   // 장바구니·북마크 둘 다 새로고침과 다른 탭에 남아야 해서 localStorage 를 외부 스토어로
   // 구독한다. 자세한 이유는 src/lib/cart.ts, src/lib/bookmarks.ts 주석 참고.
-  const cartItems = useSyncExternalStore(
-    subscribeCart,
-    getCartSnapshot,
-    getCartServerSnapshot,
-  )
+  const store = cartStoreFor(owner)
+  const cartItems = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot)
+  const refreshCart = useCallback(() => syncPrices(store), [store])
   const localBookmarkIds = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   // 훅은 늘 같은 순서로 부른다 — 스위치가 꺼져 있으면 찜 스토어는 비어 있고 아무도 채우지 않는다.
   const wishIds = useSyncExternalStore(subscribeWishes, getWishSnapshot, getWishServerSnapshot)
@@ -98,11 +96,13 @@ export function ShopProvider({
       value={{
         cartItems,
         cartCount,
-        addToCart: addLine,
-        removeFromCart: removeLine,
-        updateQuantity: setLineQuantity,
-        chooseOffer: setLineOffer,
-        clearCart: clearLines,
+        addToCart: store.addLine,
+        removeFromCart: store.removeLine,
+        updateQuantity: store.setLineQuantity,
+        chooseOffer: store.setLineOffer,
+        clearCart: store.clearLines,
+        refreshCart,
+        cartOwner: owner,
         bookmarkedIds,
         isBookmarked,
         toggleBookmark: reactionsEnabled ? productId => void toggleWish(productId) : toggleBookmarkId,

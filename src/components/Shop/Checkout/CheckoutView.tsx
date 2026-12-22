@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CreditCard, FileText } from 'lucide-react'
 
+import { useShop } from '@/app/providers/ShopProvider'
 import ShopNav from '@/components/Shop/ShopNav'
 import { useCartCombination } from '@/components/Shop/Cart/useCartCombination'
 import { TENANT } from '@/config/tenant'
@@ -36,16 +37,8 @@ import {
   LoginRequiredError,
   OrderSubmitError,
   fetchPaymentOptions,
-  getActiveQuoteServerSnapshot,
-  getActiveQuoteSnapshot,
-  getShipToServerSnapshot,
-  getShipToSnapshot,
   newOrderKey,
   placeOrder,
-  setActiveQuote,
-  setShipTo,
-  subscribeActiveQuote,
-  subscribeShipTo,
   toOrderLine,
 } from '@/lib/place-order'
 import { isQuoteValid, quoteMatchesLines, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
@@ -62,6 +55,7 @@ import {
   subscribeOrderRetry,
   takeOrderKey,
 } from '@/lib/order-retry-key'
+import { activeQuoteStoreFor, shipToStoreFor } from '@/lib/remembered'
 
 /** 서버 렌더에는 sessionStorage 가 없다 — 재시도 알림은 브라우저에서만 그린다. */
 const noRetryOnServer = () => null
@@ -118,12 +112,12 @@ export default function CheckoutView({
   const isCompany = customerType === 'COMPANY'
   // 공급기업은 장바구니에 남은 조합 방식·고른 업체를 쓰지 않는다 — 세모가 결제할 최저가 조합으로 그린다.
   const { cartItems, result } = useCartCombination({ lowestOnly: isCompany })
-  const shipTo = useSyncExternalStore(subscribeShipTo, getShipToSnapshot, getShipToServerSnapshot)
-  const activeQuote = useSyncExternalStore(
-    subscribeActiveQuote,
-    getActiveQuoteSnapshot,
-    getActiveQuoteServerSnapshot,
-  )
+  // 배송지·견적서는 장바구니와 같은 사람의 것만 읽는다 — 같은 PC 의 다음 사람에게 앞사람 주소가 채워지지 않게
+  const { cartOwner } = useShop()
+  const shipToStore = shipToStoreFor(cartOwner)
+  const quoteStore = activeQuoteStoreFor(cartOwner)
+  const shipTo = useSyncExternalStore(shipToStore.subscribe, shipToStore.getSnapshot, shipToStore.getServerSnapshot)
+  const activeQuote = useSyncExternalStore(quoteStore.subscribe, quoteStore.getSnapshot, quoteStore.getServerSnapshot)
 
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
   const [paymentOptions, setPaymentOptions] = useState<PaymentOptionsState>({ status: 'idle' })
@@ -269,7 +263,7 @@ export default function CheckoutView({
   const shipToInputId = (field: ShipToField) => `ship-to-${field}`
 
   const setField = (field: keyof OrderShipTo) => (value: string) =>
-    setShipTo({ ...shipTo, [field]: field === 'tel' ? value || null : value })
+    shipToStore.set({ ...shipTo, [field]: field === 'tel' ? value || null : value })
 
   const handleOrder = async () => {
     if (lines.length === 0 || isPlacing || !cardReady || payBlocked || directBlockers.length > 0) return
@@ -309,7 +303,7 @@ export default function CheckoutView({
       rememberPlacedOrder(order.orderNo, lines.map(line => line.product.id))
       // 키는 주문 완료 화면이 이 품목을 장바구니에서 뺄 때 지운다 — 그 화면이 열리기 전에 다시 눌러도 같은 주문이다.
       markOrderPlaced(orderKey, order.orderNo)
-      setActiveQuote(null)
+      quoteStore.set(null)
       router.push(`/shop/order-complete?orderNo=${encodeURIComponent(order.orderNo)}`)
     } catch (error) {
       setIsPlacing(false)
@@ -333,7 +327,7 @@ export default function CheckoutView({
       // 견적서가 만료됐거나 세모에 없으면(배포 전 몰 원장에서 받은 번호 등) 내려놓는다 — 들고 있으면
       // 다시 눌러도 같은 이유로 계속 막힌다.
       if (error instanceof OrderSubmitError && error.code === QUOTE_UNUSABLE_CODE) {
-        setActiveQuote(null)
+        quoteStore.set(null)
       }
       // 결과 모름은 아래 «지난 주문의 결과» 알림이 말한다 — 같은 말을 두 번 띄우지 않는다. 503 은 세모 문구
       // (결제 처리 중·연동 미설정)가 담당자에게 필요해서 그대로 함께 보인다.
