@@ -25,4 +25,17 @@ uniform-laundry | Ryoji Hayasaka | https://unsplash.com/photos/white-dress-shirt
 hvac-inspection | José Andrés Pacheco Cortes | https://www.pexels.com/photo/man-repairing-cables-in-a-car-6471913/ | Pexels License | 2026-09-16
 fire-safety | Mark John Hilario | https://www.pexels.com/photo/red-fire-extinguisher-on-white-wall-12939477/ | Pexels License | 2026-09-16
 
+
+## Edits — brand marks removed (2026-12-22)
+
+Owner request 2026-12-22: no brand marks or product lettering on service photos. Both licenses allow modification.
+Same-subject photos on Pexels and Unsplash were checked first; the candidates also showed maker labels or did not fit the cards, so these three keep the same photo with only the brand/lettering areas blurred.
+Done by a script (crop → 1200×900 → Gaussian blur on the listed boxes, soft edges); coordinates are in the 1200×900 output.
+
+key | source used (downloaded 2026-12-22) | crop to 4:3 | blurred areas
+--- | --- | --- | ---
+fire-safety | same Pexels photo (12939477), 2400px download | x 264–2400 of 2400×1602 | extinguisher label with maker logo and product text (803,508–892,622); inspection tag lettering (824,404–872,444); small lettering on the strap band (790,470–900,492)
+aircon-cleaning | same Pexels photo (5463581), 2400px download | y 55–1855 of 2400×1910 | shop sign logo in the background (895,128–985,198); company lettering on the worker's shirt (248,368–428,474); warning sticker on the unit (934,246–1036,312); rating plate with certification marks (1074,284–1136,444); small stickers inside the electrical box (660,400–776,434)
+bidet | previous file (Unsplash xaz9IPZQ86o, already 1200×900) | none | maker mark at the right end of the control panel (936,254–1004,292)
+
 Skipped: air-purifier (no free photo of an air purifier in an office/meeting room; candidates were home interiors, dim, or mislabeled napkin dispensers).
