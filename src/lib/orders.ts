@@ -88,8 +88,15 @@ export async function createOrder(input: CreateOrderInput): Promise<StorefrontOr
   return stubPlaceOrder(input)
 }
 
-export async function listOrders(memberId: string): Promise<OrderListPage> {
-  if (isSemoConfigured()) return semoListOrders(memberId)
+/**
+ * 내 주문 목록. `suppliers: false` 면 판매처 이름·수를 피드에서 풀지 않는다 — 홈 «재주문» 처럼 그 값을 안 쓰는 화면이
+ * 세모 판매처 조회(품목마다, 최대 60번)를 아낀다(`semo-orders.ts`). 스텁 원장은 판매처를 이미 들고 있어 그대로다.
+ */
+export async function listOrders(
+  memberId: string,
+  options: { suppliers?: boolean } = {},
+): Promise<OrderListPage> {
+  if (isSemoConfigured()) return semoListOrders(memberId, options)
   // 데모 신원에게는 업체 몫이 든 예시 주문을 한 번 넣는다(`demo-orders.ts`) — 세모 data-47 전에 몫 화면을 눌러 보려고.
   if (isDemoMode()) ensureDemoOrders(memberId)
   // 세모 목록과 같은 모양(송장·계좌 없음)

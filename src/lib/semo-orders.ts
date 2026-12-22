@@ -198,7 +198,7 @@ function toMallOrder(order: SemoOrderPayload): StorefrontOrder {
   }
 }
 
-/** 피드에서 풀 수 있는 품목 수 상한 — 장바구니·북마크 조회(`fetchProductsByIds`)와 같은 값. */
+/** 피드에서 풀 수 있는 품목 수 상한. 넘는 품목의 줄은 오퍼 단위 상한(공급사 수)으로 남는다 */
 const SUPPLIER_LOOKUP_LIMIT = 60
 
 /**
@@ -308,13 +308,21 @@ export async function semoCreateOrder(input: {
   return mall
 }
 
-export async function semoListOrders(memberId: string): Promise<OrderListPage> {
+/**
+ * 내 주문 목록. `suppliers: false` 면 판매처 이름·수를 피드에서 풀지 않는다(`withSuppliers` — 품목마다 판매처 조회,
+ * 최대 60번) — 그 값을 안 쓰는 화면(홈 «재주문»: 품목·수량·금액·날짜만 본다)용. 주문 내역·엑셀·예산은 그대로 푼다.
+ */
+export async function semoListOrders(
+  memberId: string,
+  options: { suppliers?: boolean } = {},
+): Promise<OrderListPage> {
   const page = await semoFetch<{ orders: SemoOrderPayload[]; total: number }>(
     `/orders?employeeNo=${encodeURIComponent(memberId)}&limit=50`,
   )
   // 목록의 계좌는 늘 null 이다(«업체 미등록» 이 아니다) — 칸째 뺀다.
-  const orders = await withSuppliers(page.orders.map(toMallOrder))
-  return { orders: orders.map(asListRow), total: page.total }
+  const orders = page.orders.map(toMallOrder)
+  const named = options.suppliers === false ? orders : await withSuppliers(orders)
+  return { orders: named.map(asListRow), total: page.total }
 }
 
 /**

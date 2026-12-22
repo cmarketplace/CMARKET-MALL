@@ -172,7 +172,8 @@ function loadShelves(member: ShopMember | null): Promise<Shelves> {
 function loadOrders(member: ShopMember | null): Promise<StorefrontOrder[]> {
   if (!member) return Promise.resolve([])
   return loadSection(
-    async () => (await listOrders(member.memberKey)).orders,
+    // 재주문 판은 품목·수량·금액·날짜만 본다 — 판매처 이름·수를 피드에서 푸는 조회(품목마다, 최대 60번)는 하지 않는다
+    async () => (await listOrders(member.memberKey, { suppliers: false })).orders,
     [],
     error => {
       if (!(error instanceof OrderError)) return false

@@ -175,11 +175,23 @@ test("장바구니 새로 읽기 — 조회가 하나라도 실패하면 통째�
   assert.ok(result.count <= 2 * 10 * 2, `호출 ${result.count}`);
 });
 
-/* ── 홈 «우리 기관 재주문»(`listOrders`) ───────────────────────────────────────────── */
+/* ── 주문 목록(`listOrders`) — 홈 «우리 기관 재주문» · 주문 내역 ─────────────────────────── */
 
-test("주문 목록 — 판매처 이름을 피드에서 푸느라 품목마다 판매처를 부른다(최대 60번)", async () => {
+test("홈 «재주문» — 판매처를 풀지 않아 주문 목록 한 번만 부른다(61 → 1)", async () => {
+  const result = await measure(() => semoOrders.semoListOrders("member-1", { suppliers: false }));
+  assert.equal(result.value.orders.length, 30);
+  // 재주문 판이 읽는 값(품목·수량·금액·상태·날짜)은 그대로 온다
+  assert.equal(result.value.orders[0].items[0].itemId, "item-0");
+  assert.equal(result.value.orders[0].totalPayable, 3300);
+  // main: 목록 1 + 판매처 60 = 61, 차례 2
+  assert.equal(result.count, 1);
+  assert.equal(result.rounds, 1);
+});
+
+test("주문 내역·엑셀(기본) — 판매처 이름을 피드에서 푸느라 품목마다 판매처를 부른다(최대 60번, 그대로)", async () => {
   const result = await measure(() => semoOrders.semoListOrders("member-1"));
   assert.equal(result.value.orders.length, 30);
+  assert.equal(result.value.orders[0].items[0].supplierName, "업체");
   assert.equal(result.count, 1 + 60);
   assert.equal(result.rounds, 2);
 });
