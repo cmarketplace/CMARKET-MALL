@@ -2,6 +2,7 @@ import { TENANT } from "@/config/tenant";
 import { productImage } from "@/lib/product-image";
 import type { MandatoryProgramCount, MandatoryProgramIndex } from "@/lib/mandatory";
 import { specLabel } from "@/lib/product-spec";
+import { SEMO_TIMEOUT_MS, semoFetch } from "@/lib/semo-api";
 import type {
   CatalogOffer,
   MarketBenchmark,
@@ -28,7 +29,6 @@ import type {
  */
 
 const DEFAULT_SLUG = "c-point";
-const UPSTREAM_TIMEOUT_MS = 10_000;
 
 /** 피드가 바뀌는 속도보다 훨씬 자주 그릴 필요가 없다. 5분마다 다시 받는다. */
 const REVALIDATE_SECONDS = 300;
@@ -314,7 +314,7 @@ async function callFeed<T>(
   params: Record<string, string | number | undefined>,
   options: { allowNotFound?: boolean } = {},
 ): Promise<T | null> {
-  const { base, apiKey } = feedConfig();
+  const { base } = feedConfig();
   const url = new URL(`${base}${path}`);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(key, String(value));
@@ -322,12 +322,10 @@ async function callFeed<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      headers: { "X-API-Key": apiKey },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      next: { revalidate: REVALIDATE_SECONDS },
-    });
+    // 키 헤더·시간 한도는 `semo-api.ts` 한 곳에서(`SEMO_TIMEOUT_MS.feed`). 피드는 Next 데이터 캐시(5분)를 쓴다
+    response = await semoFetch(url, { next: { revalidate: REVALIDATE_SECONDS } }, SEMO_TIMEOUT_MS.feed);
   } catch (error) {
+    // 시간 초과·연결 끊김(`SemoUnreachableError`)도 피드 장애다 — 화면은 SemoFeedError 를 «불러오지 못했습니다» 로 접는다
     throw new SemoFeedError(
       `세모 피드 호출 실패: ${error instanceof Error ? error.message : String(error)}`,
     );
@@ -341,8 +339,17 @@ async function callFeed<T>(
   }
 
   // 세모는 `{ data: … }` 봉투로 감싸 보내지만, 프록시를 걷어 낸 응답을 그대로 받는
-  // 경로도 있어 두 모양을 모두 받는다.
-  const payload = (await response.json()) as { data?: T } & T;
+  // 경로도 있어 두 모양을 모두 받는다. 200 인데 JSON 이 아니거나(앞단 프록시의 HTML 오류 쪽)
+  // 본문을 읽다 시간이 다 되면 피드 장애로 접는다 — 예전에는 SyntaxError 가 그대로 올라가 화면이 통째로 오류였다.
+  let payload: ({ data?: T } & T) | null;
+  try {
+    payload = (await response.json()) as ({ data?: T } & T) | null;
+  } catch (error) {
+    throw new SemoFeedError(
+      `세모 피드 응답을 읽지 못했습니다(${response.status}): ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (payload === null) throw new SemoFeedError(`세모 피드 응답이 비었습니다(${response.status})`);
   return (payload.data ?? payload) as T;
 }
 
@@ -518,16 +525,4 @@ export async function fetchStorefrontPage(
     items: (result?.items ?? []).map(toProduct),
     total: typeof result?.total === "number" ? result.total : 0,
   };
-}
-
-/**
- * 품목 id 목록으로 받아온다(북마크용).
- *
- * 피드에 id 목록 필터가 없어서 단건을 나눠 부른다. 북마크는 원래 몇 개 수준이라
- * 이 편이 목록 전체를 받는 것보다 훨씬 싸다. 상한을 두어 폭주를 막는다.
- */
-export async function fetchProductsByIds(ids: string[]): Promise<Product[]> {
-  const unique = [...new Set(ids)].filter(Boolean).slice(0, 60);
-  const results = await Promise.all(unique.map(id => fetchStorefrontProduct(id)));
-  return results.filter((item): item is Product => Boolean(item));
 }

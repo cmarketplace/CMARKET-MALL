@@ -1,5 +1,5 @@
 import { PostpaidMallError } from '@/lib/postpaid-mall-stub'
-import { isSemoConfigured, resolveSemoApi, storefrontUrl } from '@/lib/semo-api'
+import { isSemoConfigured, SEMO_TIMEOUT_MS, semoData } from '@/lib/semo-api'
 import { paymentOptionsPath } from '@/lib/semo-payment-options'
 import type {
   Subscription,
@@ -22,41 +22,11 @@ import type {
  * 돌아간다. 돈이 오가는 기능을 가짜 원장으로 흉내 내지 않는다.
  */
 
-const UPSTREAM_TIMEOUT_MS = 30_000
 const LIST_LIMIT = 50
 
-interface SemoEnvelope<T> {
-  success?: boolean
-  data?: T
-  message?: string | string[]
-}
-
-async function semoFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const config = resolveSemoApi()
-
-  const response = await fetch(storefrontUrl(config, path), {
-    ...init,
-    headers: {
-      'X-API-Key': config.apiKey,
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    cache: 'no-store',
-  })
-
-  const payload = (await response.json().catch(() => null)) as SemoEnvelope<T> | null
-
-  if (!response.ok || payload?.success === false || payload?.data === undefined) {
-    const raw = payload?.message
-    const message = Array.isArray(raw) ? raw.join(' ') : raw
-    throw new PostpaidMallError(
-      response.status >= 400 ? response.status : 502,
-      message || `세모 응답 오류 (${response.status})`,
-    )
-  }
-
-  return payload.data
+/** 호출·오류 규칙은 `semo-api.ts` `semoData` — 시간 초과·연결 끊김도 `PostpaidMallError`(504·502)로 와 화면이 칸 단위로 접는다 */
+function semoFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  return semoData<T>(path, init, { timeoutMs: SEMO_TIMEOUT_MS.subscriptions })
 }
 
 function requireSemo(): void {
