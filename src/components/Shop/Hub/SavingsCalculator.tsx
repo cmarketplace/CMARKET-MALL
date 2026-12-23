@@ -7,7 +7,8 @@ import { ShoppingCart } from 'lucide-react'
 import { useShop } from '@/app/providers/ShopProvider'
 import type { Product } from '@/components/Shop/product.data'
 import { LoginRequiredError } from '@/lib/place-order'
-import { matchScore, MAX_PASTE_ROWS, parsePurchasePaste, type PastedRow } from '@/lib/purchase-paste'
+import { MAX_PASTE_ROWS, parsePurchasePaste } from '@/lib/purchase-paste'
+import { chosenProduct, countedProduct, needsCheck, savingsSummary, type SavingsRow } from '@/lib/savings'
 
 import { inputClass } from '../Requests/RequestKit'
 import { productCustomerPrice } from '@/lib/offer-pricing'
@@ -16,25 +17,16 @@ const won = (n: number) => Math.round(n).toLocaleString('ko-KR')
 
 const SAMPLE = ['품명\t규격\t수량\t단가', 'A4 복사용지\t80g 2500매\t24\t28500', '볼펜\t0.7mm 검정 12자루\t10\t4800', '종이컵\t6.5oz 1000개\t6\t19800'].join('\n')
 
-interface Result {
-  row: PastedRow
-  candidates: Product[]
-  chosen: string | null
-}
-
-/** 이름이 이 비율 미만으로 겹치면 «같은 상품인지 확인» 을 띄운다. */
-const CONFIDENT = 0.6
-
 /**
  * 절감액 계산기 — 붙여 넣기 → 후보 찾기 → 줄마다 후보 고르기 → 합계.
  *
  * 몰이 더 비싼 줄은 절감액을 음수로 깎지 않고 0 으로 두되 «몰이 더 비쌉니다» 를 적는다. 합계를
- * 부풀리지도, 감추지도 않는다. 후보가 없는 줄은 «구해드림» 으로 보낸다.
+ * 부풀리지도, 감추지도 않는다. 이름이 많이 다른 줄은 «같은 상품이에요» 를 눌러야 합계와 담기에 들어간다. 후보가 없는 줄은 «구해드림» 으로 보낸다.
  */
 export default function SavingsCalculator() {
   const { addToCart, openRounds } = useShop()
   const [raw, setRaw] = useState('')
-  const [results, setResults] = useState<Result[] | null>(null)
+  const [results, setResults] = useState<SavingsRow[] | null>(null)
   const [skipped, setSkipped] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -67,7 +59,7 @@ export default function SavingsCalculator() {
       setResults(
         parsed.rows.map((row, index) => {
           const candidates = payload.results?.find(entry => entry.index === index)?.candidates ?? []
-          return { row, candidates, chosen: candidates[0]?.id ?? null }
+          return { row, candidates, chosen: candidates[0]?.id ?? null, confirmed: false }
         }),
       )
     } catch (caught) {
@@ -78,26 +70,17 @@ export default function SavingsCalculator() {
     }
   }
 
-  const summary = useMemo(() => {
-    if (!results) return null
-    let before = 0
-    let after = 0
-    let matched = 0
-    for (const result of results) {
-      const product = result.candidates.find(candidate => candidate.id === result.chosen)
-      if (!product) continue
-      matched += 1
-      // 붙여 넣은 단가는 부가세 포함가로 보고, 몰도 고객 단가(부가세 포함)로 견준다.
-      before += result.row.unitPrice * result.row.quantity
-      after += Math.min(productCustomerPrice(product), result.row.unitPrice) * result.row.quantity
-    }
-    return { before, after, saving: before - after, matched }
-  }, [results])
+  const summary = useMemo(() => (results ? savingsSummary(results) : null), [results])
+
+  const update = (index: number, patch: Partial<SavingsRow>) => {
+    setAdded(false)
+    setResults(current => current?.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)) ?? null)
+  }
 
   const addAll = () => {
     if (!results) return
     for (const result of results) {
-      const product = result.candidates.find(candidate => candidate.id === result.chosen)
+      const product = countedProduct(result)
       if (product && productCustomerPrice(product) < result.row.unitPrice) addToCart(product, result.row.quantity)
     }
     setAdded(true)
@@ -166,6 +149,7 @@ export default function SavingsCalculator() {
             </div>
             <p className="text-on-dark-subtle text-xs sm:col-span-3">
               지금 몰 판매가(수량 1개 기준 최저가, 부가세 포함) 기준이고, 붙여 넣은 단가도 부가세 포함가로 봅니다. 수량 구간 단가·배송비는 장바구니에서 다시 계산됩니다.
+              {summary.waiting > 0 && ` 같은 상품인지 확인이 필요한 ${summary.waiting}줄은 빠져 있습니다.`}
               {skipped > 0 && ` 읽지 못한 줄 ${skipped}개는 빠졌습니다.`}
             </p>
           </div>
@@ -182,9 +166,9 @@ export default function SavingsCalculator() {
               </thead>
               <tbody>
                 {results.map((result, index) => {
-                  const product = result.candidates.find(candidate => candidate.id === result.chosen) ?? null
+                  const product = chosenProduct(result)
                   const diff = product ? (result.row.unitPrice - productCustomerPrice(product)) * result.row.quantity : 0
-                  const unsure = product ? matchScore(result.row.name, product.name) < CONFIDENT : false
+                  const unsure = needsCheck(result)
                   return (
                     <tr key={index} className="border-border border-t align-top">
                       <td className="px-4 py-3">
@@ -206,11 +190,7 @@ export default function SavingsCalculator() {
                           <>
                             <select
                               value={result.chosen ?? ''}
-                              onChange={event =>
-                                setResults(current =>
-                                  current?.map((entry, at) => (at === index ? { ...entry, chosen: event.target.value || null } : entry)) ?? null,
-                                )
-                              }
+                              onChange={event => update(index, { chosen: event.target.value || null, confirmed: false })}
                               aria-label={`${result.row.name} 비교할 상품`}
                               className={`${inputClass} py-2 text-xs`}
                             >
@@ -221,7 +201,20 @@ export default function SavingsCalculator() {
                               ))}
                               <option value="">비교에서 빼기</option>
                             </select>
-                            {unsure && <span className="mt-1 block text-[11px] text-[#9A5B00]">같은 상품인지 확인해 주세요</span>}
+                            {unsure && (
+                              <div className="mt-2 rounded-lg bg-[#FFF8EC] px-3 py-2 text-xs leading-5">
+                                <p className="font-medium text-[#8A4B00]">
+                                  같은 상품이 맞나요? 확인하기 전에는 합계와 담기에서 빠져요.
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => update(index, { confirmed: true })}
+                                  className="text-text border-border mt-1.5 min-h-11 cursor-pointer rounded-full border bg-white px-4 font-semibold"
+                                >
+                                  같은 상품이에요
+                                </button>
+                              </div>
+                            )}
                           </>
                         )}
                       </td>
@@ -237,7 +230,9 @@ export default function SavingsCalculator() {
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         {product ? (
-                          diff > 0 ? (
+                          unsure ? (
+                            <span className="text-muted text-xs">확인 전</span>
+                          ) : diff > 0 ? (
                             <span className="text-highlight font-semibold">-{won(diff)}원</span>
                           ) : (
                             <span className="text-muted text-xs">몰이 더 비쌉니다</span>

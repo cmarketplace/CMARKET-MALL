@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Check } from 'lucide-react'
 
 import { amountRows, onlyTaxFree, type AmountRowKey } from '@/lib/cart-amounts'
-import { hasSupplierParts, orderDisplay, ORDER_TONE_CHIP } from '@/lib/order-parts'
+import { hasSupplierParts, orderDisplay, ORDER_TONE_CHIP, partAnchor, partToAnswer } from '@/lib/order-parts'
 import { ORDER_PROGRESS_STEPS, orderProgressStep } from '@/lib/order-progress'
 import {
   CANCELABLE_STATUSES,
@@ -57,6 +57,9 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
   const progress = isCanceled ? null : orderProgressStep(order.status)
   // 취소는 주문 내역과 같은 규칙 — 접수·공급사 수락 대기까지. 방금 낸 영수증에서는 권하지 않는다.
   const cancelable = isDetail && CANCELABLE_STATUSES.includes(order.status)
+
+  // 업체 거절·변경 제안에 답할 차례면 맨 위 단추는 그 업체 칸으로 보내고, 전체 취소는 업체 칸들 아래로 내린다
+  const toAnswer = isDetail && !isCanceled ? partToAnswer(order) : null
 
   return (
     <main className="bg-white">
@@ -119,10 +122,19 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
               </ol>
             )}
             {statusHint && !isCanceled && <p className="text-muted mt-3 text-sm leading-6">{statusHint}</p>}
-            {cancelable && (
-              <div className="mt-4">
-                <CancelOrderButton orderNo={order.orderNo} prepaid={prepaid} />
-              </div>
+            {toAnswer ? (
+              <a
+                href={`#${partAnchor(toAnswer.unitId)}`}
+                className="bg-primary hover:bg-primary-dark mt-4 inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold text-white transition-colors"
+              >
+                {toAnswer.label}
+              </a>
+            ) : (
+              cancelable && (
+                <div className="mt-4">
+                  <CancelOrderButton order={order} />
+                </div>
+              )
             )}
           </div>
 
@@ -162,6 +174,11 @@ export default function OrderComplete({ orderedAt, order, variant = 'complete' }
 
           {/* 업체별 주문 — 몫마다 품목·배송·구매확정·대금·계약. 몫이 없으면 그리지 않는다 */}
           <SupplierParts order={order} actionable={isDetail} />
+          {toAnswer && cancelable && (
+            <div className="mt-4">
+              <CancelOrderButton order={order} />
+            </div>
+          )}
 
           {/* 품목 — 서버가 확정한 줄이다(업체 몫이 있으면 위 칸이 업체마다 보인다) */}
           {!parts && (
