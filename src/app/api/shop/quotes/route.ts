@@ -13,6 +13,7 @@ import { createQuote, listQuotes } from '@/lib/quotes'
 import type { QuoteLine } from '@/lib/quote-types'
 import { getShopMember } from '@/lib/shop-member'
 import { orderRouteFor } from '@/lib/order-types'
+import { isCount, MAX_LINE_QUANTITY } from '@/lib/input-caps'
 
 /**
  * 견적서 발급 — «견적서 먼저, 주문은 결재 후».
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
         const itemId = typeof line.itemId === 'string' ? line.itemId.trim() : ''
         const quantity = Number(line.quantity)
         const offerId = typeof line.offerId === 'string' && line.offerId.trim() ? line.offerId.trim() : null
-        return itemId && Number.isInteger(quantity) && quantity >= 1 ? { itemId, quantity, offerId } : null
+        return itemId && isCount(quantity, MAX_LINE_QUANTITY) ? { itemId, quantity, offerId } : null
       })
       .filter((line): line is { itemId: string; quantity: number; offerId: string | null } => Boolean(line))
 

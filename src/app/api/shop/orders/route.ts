@@ -21,6 +21,7 @@ import type { StubOrderLine } from '@/lib/postpaid-mall-stub'
 import { isQuoteValid, QUOTE_UNUSABLE_CODE } from '@/lib/quote-types'
 import { getQuote } from '@/lib/quotes'
 import { shipToProblem } from '@/lib/ship-to'
+import { clientOrderKeyOf, isCount, MAX_LINE_QUANTITY, MAX_UNIT_PRICE } from '@/lib/input-caps'
 
 /** 세모 주문 등록 대기(55초) + 앞뒤 처리 여유. Vercel 함수가 먼저 끊으면 몰이 결과를 전하지 못한다. */
 export const maxDuration = 60
@@ -87,8 +88,8 @@ function parseLines(raw: unknown): StubOrderLine[] | null {
     const unitPrice = Number(line.unitPrice)
 
     if (!itemId || !name) return null
-    if (!Number.isInteger(quantity) || quantity < 1) return null
-    if (!Number.isInteger(unitPrice) || unitPrice < 1) return null
+    if (!isCount(quantity, MAX_LINE_QUANTITY)) return null
+    if (!isCount(unitPrice, MAX_UNIT_PRICE)) return null
 
     lines.push({
       itemId,
@@ -203,6 +204,12 @@ export async function POST(request: Request) {
     )
   }
 
+  // 키가 이상하면 조용히 버리지 않고 거절한다 — 버리면 «같은 주문 두 번» 을 막는 장치도 같이 사라진다
+  const clientOrderKey = clientOrderKeyOf(body.clientOrderKey)
+  if (clientOrderKey === undefined) {
+    return NextResponse.json({ message: '주문 요청이 올바르지 않습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.' }, { status: 400 })
+  }
+
   const shipTo = parseShipTo(body.shipTo)
   if (typeof shipTo === 'string') {
     return NextResponse.json({ message: shipTo }, { status: 400 })
@@ -271,8 +278,7 @@ export async function POST(request: Request) {
       payerMemberId: semoPayerMemberId(member),
       shipTo,
       lines,
-      clientOrderKey:
-        typeof body.clientOrderKey === 'string' && body.clientOrderKey ? body.clientOrderKey : null,
+      clientOrderKey,
       route,
       paymentMethod,
       quoteNo,
