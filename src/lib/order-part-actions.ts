@@ -53,6 +53,15 @@ export function confirmDeclinePart(orderNo: string, unitId: string): Promise<Sto
   return send('confirm-decline', orderNo, unitId, { method: 'POST' })
 }
 
+/** «이 업체 몫 취소 요청»(세모 #2253) — 씨마켓이 승인해야 취소된다. */
+export function requestPartCancel(orderNo: string, unitId: string, reason: string): Promise<StorefrontOrder> {
+  return post(
+    'cancel-request',
+    `/api/shop/orders/${encodeURIComponent(orderNo)}/units/${encodeURIComponent(unitId)}/cancel-request`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) },
+  )
+}
+
 /** 대체 제안에 동의·거절한다(세모 #2250). 화면에 보인 그 제안 번호로만 답한다. */
 export function answerChange(orderNo: string, changeId: string, answer: 'accept' | 'reject'): Promise<StorefrontOrder> {
   return post(

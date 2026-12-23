@@ -17,9 +17,9 @@ process.chdir(mkdtempSync(path.join(tmpdir(), "unit-change-")));
 process.env.SEMO_API_BASE = "https://semo.invalid/api/v1";
 process.env.SEMO_API_KEY = "test-key";
 
-const { semoAnswerChange, semoGetOrder } = await import("./semo-orders.ts");
-const { ensureDemoOrders, stubAnswerChange } = await import("./order-parts-stub.ts");
-const { isLivePart, isReplacedPart, partListNote, partStatusText } = await import("./order-parts.ts");
+const { semoAnswerChange, semoGetOrder, semoRequestPartCancel } = await import("./semo-orders.ts");
+const { ensureDemoOrders, stubAnswerChange, stubRequestPartCancel } = await import("./order-parts-stub.ts");
+const { canRequestCancel, isLivePart, isReplacedPart, partActionMessage, partListNote, partStatusText } = await import("./order-parts.ts");
 
 const ME = "SUPPLIER::me";
 const payload = (over = {}) => ({
@@ -155,4 +155,40 @@ test("다른 업체로 바뀐 옛 몫(세모 #2260) — 취소와 다르게 말�
   assert.equal(company.supplierParts[0].replacedBy.supplierName, null);
   assert.equal(company.supplierParts[0].replacedBy.supplierOrderNo, "CPM1_3");
   assert.doesNotMatch(JSON.stringify(company), /새업체|원래업체/);
+});
+
+test("취소 요청을 받을 수 있는 몫 — 출고 전·계약 전만, 세모가 칸을 싣지 않으면 단추 없음(세모 #2253)", () => {
+  const safe = { status: "CONTRACTED", route: "SAFE" };
+  const open = { status: "ACCEPTED", shippedAt: null, deliveredAt: null, contract: null, cancelRequest: null };
+  assert.equal(canRequestCancel(safe, open), true);
+  assert.equal(canRequestCancel(safe, { ...open, cancelRequest: { status: "REFUSED" } }), true);
+  assert.equal(canRequestCancel(safe, { ...open, cancelRequest: undefined }), false);
+  assert.equal(canRequestCancel(safe, { ...open, cancelRequest: { status: "REQUESTED" } }), false);
+  assert.equal(canRequestCancel(safe, { ...open, shippedAt: "2026-12-22T00:00:00Z" }), false);
+  assert.equal(canRequestCancel(safe, { ...open, status: "CANCELED" }), false);
+  assert.equal(canRequestCancel(safe, { ...open, declineRequest: {} }), false);
+  assert.equal(canRequestCancel(safe, { ...open, change: {} }), false);
+  assert.equal(canRequestCancel({ ...safe, status: "DELIVERED" }, open), false);
+  assert.equal(canRequestCancel({ ...safe, route: "DIRECT" }, { ...open, contract: { id: "c" } }), false);
+  assert.equal(canRequestCancel({ ...safe, route: "DIRECT" }, open), true);
+  assert.match(partActionMessage("cancel-request", 409, "UNIT_CHANGE_SHIPPED"), /반품/);
+  assert.match(partActionMessage("cancel-request", 409, "UNIT_CHANGE_REQUEST_EXISTS"), /이미 취소를 요청/);
+  assert.match(partActionMessage("cancel-request", 502, null), /확인하지 못했어요/);
+});
+
+test("취소 요청 — 사유와 employeeNo 만 보내고, 두 번 내면 409, 요청만으로 금액은 그대로", async () => {
+  const { seen } = await withSemo(payload(), () => semoRequestPartCancel(ME, "CPM1", "u1", "필요 없어요"));
+  const post = seen.find(call => call.init?.method === "POST");
+  assert.match(post.url, /\/orders\/CPM1\/units\/u1\/cancel-request$/);
+  assert.deepEqual(JSON.parse(post.init.body), { employeeNo: ME, reason: "필요 없어요" });
+
+  const key = "BUYER::stub-cancel";
+  ensureDemoOrders(key);
+  const no = "CPM202612180001";
+  const asked = stubRequestPartCancel(key, no, `demo-${no}-2`, "필요 없어요");
+  assert.equal(asked.supplierParts[1].cancelRequest.status, "REQUESTED");
+  assert.equal(asked.supplierParts[1].status, "PENDING");
+  balanced(asked);
+  assert.throws(() => stubRequestPartCancel(key, no, `demo-${no}-2`, "또"), error => error.code === "UNIT_CHANGE_REQUEST_EXISTS");
+  assert.throws(() => stubRequestPartCancel(key, no, `demo-${no}-1`, "보낸 몫"), error => error.status === 409);
 });

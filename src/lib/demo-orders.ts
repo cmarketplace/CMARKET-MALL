@@ -571,6 +571,8 @@ function buildOrder(memberKey: string, customerType: CustomerType, spec: DemoOrd
             },
           }
         : {}),
+      shippedAt: part.shipments?.[0]?.shippedAt ?? null,
+      cancelRequest: null,
       confirmed: Boolean(part.confirmedAt),
       confirmedAt: part.confirmedAt ?? null,
       contract: part.contract

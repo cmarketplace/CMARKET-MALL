@@ -1,5 +1,5 @@
 import { demoOrdersFor } from '@/lib/demo-orders'
-import { isChangePending, isLivePart, isPartConfirmed } from '@/lib/order-parts'
+import { canRequestCancel, isChangePending, isLivePart, isPartConfirmed } from '@/lib/order-parts'
 import type { StorefrontOrder, SupplierPart } from '@/lib/order-types'
 import { paymentRule, type PaymentAction } from '@/lib/part-payment'
 import { loadState, PostpaidMallError, saveState, stubCustomerType } from '@/lib/postpaid-mall-stub'
@@ -97,6 +97,7 @@ function dropPart(order: StorefrontOrder, part: SupplierPart, status: 'DECLINED'
   part.payment = null
   part.declineRequest = null
   part.change = null
+  part.cancelRequest = null
 
   const live = (order.supplierParts as SupplierPart[]).filter(isLivePart)
   if (order.customerType !== 'COMPANY') order.supplierCount = live.length
@@ -105,6 +106,24 @@ function dropPart(order: StorefrontOrder, part: SupplierPart, status: 'DECLINED'
     order.canceledAt = now
   }
   return items
+}
+
+/** «이 업체 몫 취소 요청» — 요청만 남긴다(승인은 씨마켓 관리자). 이미 요청했으면 409 UNIT_CHANGE_REQUEST_EXISTS. */
+export function stubRequestPartCancel(memberKey: string, orderNo: string, unitId: string, reason: string): StorefrontOrder {
+  const { state, order, part } = findPart(memberKey, orderNo, unitId, {
+    order: 'CUSTOMER_CONFIRM_ORDER_NOT_FOUND',
+    unit: 'CUSTOMER_CONFIRM_UNIT_NOT_FOUND',
+    unsupported: 'CUSTOMER_CONFIRM_NOT_SUPPORTED',
+  })
+  if (part.cancelRequest?.status === 'REQUESTED') {
+    throw new PostpaidMallError(409, '이미 접수된 요청이에요.', 'UNIT_CHANGE_REQUEST_EXISTS')
+  }
+  if (!canRequestCancel(order, part)) {
+    throw new PostpaidMallError(409, '지금은 취소를 요청할 수 없는 몫이에요.', 'UNIT_CHANGE_NOT_OPEN')
+  }
+  part.cancelRequest = { status: 'REQUESTED', reason, requestedAt: new Date().toISOString() }
+  saveState(state)
+  return order
 }
 
 /**
