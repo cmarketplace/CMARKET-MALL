@@ -187,7 +187,9 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
       .map(tier => ({ minQuantity: tier.minQuantity, price: tier.price, grossPrice: grossOf(tier.grossPrice) }))
       .sort((a, b) => a.minQuantity - b.minQuantity),
     trend: (row.trend ?? []).filter((value): value is number => num(value) !== null),
-    trustScore: num(row.trustScore),
+    // 원점수는 브라우저로 내려보내지 않는다 — 화면은 «신뢰 상위 N%»(`trustPercentile`)만 쓴다
+    // (대표 12-21 «점수로 나오는 경우 모두 없애고 상위 %로», 점검 M13). 칸은 모양을 지키려고 남긴다.
+    trustScore: null,
     trustPercentile: num(row.trustPercentile),
     recentAwards: num(row.recentAwards),
     // 값이 안 내려오면 «직접 구매 가능» 으로 본다 — 세모 직거래 모델이 기본이기 때문이다.
