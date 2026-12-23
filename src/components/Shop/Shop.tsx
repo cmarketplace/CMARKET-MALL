@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { useShop } from "@/app/providers/ShopProvider";
-import { getSnapshot as readBookmarkIds } from "@/lib/bookmarks";
+import { bookmarkStoreFor } from "@/lib/bookmarks";
 import {
   LIST_ALL,
   LIST_MANDATORY,
@@ -89,7 +89,7 @@ export default function Shop({
   const groups = useMemo(() => categories ?? [], [categories]);
 
   // 반응 스위치가 켜지면 찜은 세모에 있다(`wishes.ts`), 꺼져 있으면 예전처럼 이 브라우저에 둔다.
-  const { reactionsEnabled, bookmarkedIds } = useShop();
+  const { reactionsEnabled, bookmarkedIds, cartOwner } = useShop();
 
   /**
    * 주소 → 칸·정렬. 규칙은 `list-query.ts` `listSelection` 하나다(서버 첫 쪽도 같은 것을 쓴다): `?program=` 이 있으면
@@ -205,7 +205,7 @@ export default function Shop({
 
         if (bookmarksOnly) {
           // 북마크는 목록이 아니라 «이 id 들» 이라 조건이 통째로 다르다.
-          const ids = reactionsEnabled ? getWishSnapshot() : readBookmarkIds();
+          const ids = reactionsEnabled ? getWishSnapshot() : bookmarkStoreFor(cartOwner).getSnapshot();
           if (ids.length === 0) {
             if (mine === requestId.current) {
               setItems([]);
@@ -242,7 +242,7 @@ export default function Shop({
         }
       }
     },
-    [bookmarksOnly, searchQuery, sortOrder, activeRoot, activeLeaf, index, reactionsEnabled],
+    [bookmarksOnly, searchQuery, sortOrder, activeRoot, activeLeaf, index, reactionsEnabled, cartOwner],
   );
 
   /**

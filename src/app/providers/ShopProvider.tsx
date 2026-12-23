@@ -4,12 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useSyncExternalStore
 
 import type { Product } from '@/components/Shop/product.data'
 import { cartStoreFor, syncPrices, type CartLine } from '@/lib/cart'
-import {
-  getServerSnapshot,
-  getSnapshot,
-  subscribe,
-  toggleBookmarkId,
-} from '@/lib/bookmarks'
+import { bookmarkStoreFor, toggleBookmarkId } from '@/lib/bookmarks'
 import type { OpenRounds } from '@/lib/open-round'
 import {
   ensureWishesLoaded,
@@ -32,7 +27,7 @@ interface ShopContextValue {
   clearCart: () => void
   /** 담아 둔 상품을 피드의 최신 가격·오퍼로 맞춘다(장바구니 화면). 바뀐 줄이 있으면 전·후를 돌려준다. */
   refreshCart: () => ReturnType<typeof syncPrices>
-  /** 장바구니 주인 — 장바구니 계획(`cart-plan.ts`)이 같은 사람 키를 쓰도록 내려 준다. */
+  /** 장바구니 주인 — 장바구니 계획(`cart-plan.ts`)·가격 메모·월 예산이 같은 사람 키를 쓰도록 내려 준다. */
   cartOwner: string | null
   bookmarkedIds: string[]
   isBookmarked: (productId: string) => boolean
@@ -58,8 +53,8 @@ export function ShopProvider({
 }: {
   children: React.ReactNode
   /**
-   * 장바구니 주인(`shop-member.ts` 의 `memberKey`). 사람마다 다른 키에 저장한다 — 사무실 PC 를
-   * 여럿이 쓰면 앞사람이 담은 품목이 다음 사람 장바구니에 뜨기 때문이다. 없으면 저장하지 않는다.
+   * 장바구니·북마크 주인(`shop-member.ts` 의 `memberKey`). 사람마다 다른 키에 저장한다 — 사무실 PC 를
+   * 여럿이 쓰면 앞사람이 담은·찜한 품목이 다음 사람에게 뜨기 때문이다. 없으면 저장하지 않는다.
    */
   owner?: string | null
   reactionsEnabled?: boolean
@@ -70,7 +65,12 @@ export function ShopProvider({
   const store = cartStoreFor(owner)
   const cartItems = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot)
   const refreshCart = useCallback(() => syncPrices(store), [store])
-  const localBookmarkIds = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+  const bookmarkStore = bookmarkStoreFor(owner)
+  const localBookmarkIds = useSyncExternalStore(
+    bookmarkStore.subscribe,
+    bookmarkStore.getSnapshot,
+    bookmarkStore.getServerSnapshot,
+  )
   // 훅은 늘 같은 순서로 부른다 — 스위치가 꺼져 있으면 찜 스토어는 비어 있고 아무도 채우지 않는다.
   const wishIds = useSyncExternalStore(subscribeWishes, getWishSnapshot, getWishServerSnapshot)
   const wishError = useSyncExternalStore(subscribeWishes, getWishError, noError)
@@ -105,7 +105,9 @@ export function ShopProvider({
         cartOwner: owner,
         bookmarkedIds,
         isBookmarked,
-        toggleBookmark: reactionsEnabled ? productId => void toggleWish(productId) : toggleBookmarkId,
+        toggleBookmark: reactionsEnabled
+          ? productId => void toggleWish(productId)
+          : productId => toggleBookmarkId(bookmarkStore, productId),
         reactionsEnabled,
         openRounds,
       }}

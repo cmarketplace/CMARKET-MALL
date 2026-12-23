@@ -11,12 +11,16 @@ registerHooks({
 });
 
 const memory = new Map();
+const storageListeners = new Set();
 globalThis.window = {
   localStorage: {
     getItem: (key) => (memory.has(key) ? memory.get(key) : null),
     setItem: (key, value) => memory.set(key, String(value)),
     removeItem: (key) => memory.delete(key),
   },
+  // 다른 탭이 저장소를 바꾸면 브라우저가 부르는 리스너 — 시험이 직접 부른다.
+  addEventListener: (type, listener) => type === "storage" && storageListeners.add(listener),
+  removeEventListener: (type, listener) => type === "storage" && storageListeners.delete(listener),
 };
 const shipTo = { name: "예시 받는이", zip: "00000", address: "예시 주소", tel: "02-0000-0000" };
 const contact = { name: "예시 담당", organization: "예시 기관", tel: "02-0000-0000", email: null };
@@ -61,4 +65,27 @@ test("견적서를 비우면 키도 지우고, 주인을 모르면 저장하지 
   shipToStoreFor(null).set(shipTo);
   assert.equal(memory.size, before);
   assert.deepEqual(shipToStoreFor(null).getSnapshot(), shipTo);
+});
+
+test("다른 탭이 바꾼 값을 따라오고, 구독이 다 빠지면 창 리스너도 뗀다", () => {
+  const store = shipToStoreFor("BUYER:1:C");
+  let calls = 0;
+  const before = storageListeners.size;
+  const off1 = store.subscribe(() => calls++);
+  const off2 = store.subscribe(() => calls++);
+  assert.equal(storageListeners.size, before + 1); // 스토어마다 하나
+
+  const moved = { ...shipTo, address: "다른 탭에서 고친 주소" };
+  memory.set("cpoint.shipTo:BUYER:1:C", JSON.stringify(moved));
+  for (const listener of storageListeners) listener({ key: "cpoint.shipTo:BUYER:1:C" });
+  assert.deepEqual(store.getSnapshot(), moved);
+  assert.equal(calls, 2);
+
+  // 남의 키가 바뀐 것은 듣지 않는다
+  for (const listener of storageListeners) listener({ key: "cpoint.shipTo:BUYER:1:A" });
+  assert.equal(calls, 2);
+
+  off1();
+  off2();
+  assert.equal(storageListeners.size, before);
 });
