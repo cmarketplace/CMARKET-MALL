@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 
 import ShopNav from '@/components/Shop/ShopNav'
+import { TENANT } from '@/config/tenant'
 import CancelOrderButton from '@/components/Shop/Orders/CancelOrderButton'
 import PartsSummary from '@/components/Shop/Orders/PartsSummary'
 import { formatKOrderedAt } from '@/lib/kdate'
@@ -59,6 +60,20 @@ export default async function ShopOrdersPage() {
           <p className="text-muted mt-1 text-sm leading-6">
             주문한 건과 진행 상태입니다. 카드·포인트는 주문 때 결제됐고, 세금계산서 후불은 납품 검수 뒤 청구됩니다.
           </p>
+          {member?.customerType === 'COMPANY' && (
+            // 기업 회원의 몰 계산서는 씨마켓이 월 합산으로 발행한다 — 다시 보는 곳은 씨마켓 화면이다(TENANT.mallTaxInvoicesUrl).
+            <p className="text-muted mt-2 text-sm leading-6">
+              포인트로 산 물품의 세금계산서는 씨마켓이 회사 앞으로 발행합니다.{' '}
+              <a
+                href={TENANT.mallTaxInvoicesUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary font-semibold underline underline-offset-2"
+              >
+                받은 계산서 보기<span className="sr-only">(씨마켓, 새 창)</span>
+              </a>
+            </p>
+          )}
           {orders.length > 0 && (
             // 인수인계용 — 담당자가 바뀌면 새 담당자는 이 목록을 몰에서 볼 수 없다.
             // 파일 내려받기(API)라 Link 가 아니다. 주문 상세(/shop/orders/[orderNo])가 생긴 뒤로 규칙이 이 주소를 화면으로 잘못 읽는다.

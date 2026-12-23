@@ -64,4 +64,10 @@ export const TENANT = {
   signupUrl: 'https://www.c-market.net',
   /** «이 가격보다 더 받고 싶다면» — 몰에서 씨마켓 공고 등록으로 나가는 문 */
   bidRegisterUrl: 'https://www.c-market.net',
+  /**
+   * 기업 회원이 받은 몰 세금계산서 — 씨마켓이 다음 달 한 달 치를 한 장으로 발행한다(씨마켓 #9110 화면).
+   * 로그인 전이면 씨마켓 로그인을 거쳐 돌아오고, 본인·같은 회사 앞으로 발행된 것만 보인다.
+   * 발주기관의 직접 구매 계산서는 업체가 발행해 씨마켓 «나의 계약 관리»에서 보므로 기업에게만 보인다.
+   */
+  mallTaxInvoicesUrl: 'https://www.c-market.net/mall-tax-invoices',
 } as const
