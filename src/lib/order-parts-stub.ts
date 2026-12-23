@@ -182,6 +182,8 @@ export function stubAnswerChange(
       supplierOrderNo: `${orderNo}_${unitNo}`,
       supplierName: change.toSupplierName,
     })
+    const heir = parts[parts.length - 1]
+    part.replacedBy = { unitId: heir.unitId, supplierOrderNo: heir.supplierOrderNo, supplierName: heir.supplierName }
   }
   if (order.customerType !== 'COMPANY') order.supplierCount = parts.filter(isLivePart).length
   saveState(state)

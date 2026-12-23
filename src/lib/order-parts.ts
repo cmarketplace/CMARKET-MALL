@@ -59,13 +59,24 @@ export function isChangePending(part: Pick<SupplierPart, 'status' | 'change'>): 
   return isLivePart(part) && Boolean(part.change)
 }
 
+/**
+ * 취소가 아니라 **다른 업체로 바뀐** 옛 몫인가(세모 #2260 `replacedBy`). 세모 상태값은 둘 다 CANCELED 다.
+ * 칸이 없으면(옛 세모) 취소로 말한다 — 금액이 0원인지로 추측하지 않는다.
+ */
+export function isReplacedPart(part: Pick<SupplierPart, 'status' | 'replacedBy'>): boolean {
+  return part.status === 'CANCELED' && Boolean(part.replacedBy)
+}
+
+export const REPLACED_LABEL = '다른 업체로 바뀜'
+
 /** 바뀌면 금액이 얼마나 달라지나 — 부가세·배송비 포함. */
 export function changeDelta(change: Pick<PartChange, 'amountBefore' | 'amountAfter'>): number {
   return change.amountAfter - change.amountBefore
 }
 
 /** 몫 상태 칩 글자 — 변경 제안 · 거절 확정 대기는 세모 상태값과 따로 말한다. */
-export function partStatusText(part: Pick<SupplierPart, 'status' | 'declineRequest' | 'change'>): string {
+export function partStatusText(part: Pick<SupplierPart, 'status' | 'declineRequest' | 'change' | 'replacedBy'>): string {
+  if (isReplacedPart(part)) return REPLACED_LABEL
   if (isChangePending(part)) return '변경 제안 · 답 대기'
   return isDeclinePending(part) ? '거절 · 확정 대기' : partStatusLabel(part.status)
 }
@@ -185,6 +196,7 @@ export function isPartConfirmed(part: Pick<SupplierPart, 'confirmed' | 'confirme
 export function partStage(group: Pick<PartGroup, 'part' | 'shipments'>): string {
   const { part, shipments } = group
   if (part.status === 'DECLINED') return '업체가 거절했어요'
+  if (isReplacedPart(part)) return REPLACED_LABEL
   if (part.status === 'CANCELED') return '취소됐어요'
   if (isChangePending(part)) return '변경 제안 · 답을 기다려요'
   if (isDeclinePending(part)) return '업체가 거절했어요 · 확정 대기'
@@ -203,6 +215,7 @@ export function partStage(group: Pick<PartGroup, 'part' | 'shipments'>): string 
 export function partListNote(group: Pick<PartGroup, 'part' | 'shipments'>): { text: string; todo: boolean } {
   const { part } = group
   if (part.status === 'DECLINED') return { text: '거절됨', todo: false }
+  if (isReplacedPart(part)) return { text: REPLACED_LABEL, todo: false }
   if (part.status === 'CANCELED') return { text: '취소됨', todo: false }
   if (isChangePending(part)) return { text: '변경 제안 · 동의/거절 차례', todo: true }
   if (isDeclinePending(part)) return { text: '업체 거절 · 취소 확정 차례', todo: true }

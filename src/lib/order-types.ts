@@ -384,6 +384,14 @@ export interface PartChange {
   respondDueAt: string | null;
 }
 
+/** 다른 업체로 바뀐 옛 몫을 이어받은 몫(세모 #2260). 이어받은 몫은 같은 `supplierParts` 에 따로 있다. */
+export interface PartReplacement {
+  unitId: string;
+  supplierOrderNo: string;
+  /** 기업 고객 주문에서는 몰 서버가 비운다(`SupplierPart.supplierName` 과 같은 규칙) */
+  supplierName: string | null;
+}
+
 export interface SupplierPart {
   unitId: string;
   unitNo: number | null;
@@ -408,6 +416,8 @@ export interface SupplierPart {
   declineRequest?: PartDeclineRequest | null;
   /** 손님 답을 기다리는 대체 제안. 없으면(옛 세모·제안 없음) null 또는 칸 없음. */
   change?: PartChange | null;
+  /** CANCELED 몫이 취소가 아니라 다른 업체로 바뀐 것이면 이어받은 몫. 없으면(옛 세모·그냥 취소) null 또는 칸 없음. */
+  replacedBy?: PartReplacement | null;
 }
 
 /** 송장 한 줄. `unitId` 는 `SupplierPart.unitId` 와 같은 값 — 몫 없는 주문(KCL 등)은 null. 한 업체가 나눠 보내면 같은 unitId 로 여러 줄. */
