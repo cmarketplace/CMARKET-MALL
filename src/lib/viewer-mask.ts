@@ -111,6 +111,8 @@ function collapseOffers(offers: CatalogOffer[]): CatalogOffer {
     trend: [],
     trustScore: null,
     trustPercentile: null,
+    // 안내에는 업체를 알 수 있는 값이 없다 — 가려진 손님에게도 보인다
+    buyerNotice: best.buyerNotice ?? null,
     recentAwards: null,
     directPurchase: false,
     // 진짜 업체를 숨기면 업체 단위 배송비도 계산할 수 없다 — 확정 시 세모가 잡는다.

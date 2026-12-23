@@ -161,6 +161,13 @@ export default function ProductPurchase({
           <strong className="font-semibold text-text">{brandLabel}</strong>
         </div>
       )}
+      {/* 담기는 업체의 고객 안내(예: 업체별도배송) — 업체를 바꿔 고르면 따라 바뀐다 */}
+      {chosen?.buyerNotice && (
+        <div className={`${brandLabel ? "mt-2" : ""} flex items-center gap-3 text-sm`}>
+          <span className="text-muted shrink-0">추가 안내</span>
+          <strong className="font-semibold text-text">{chosen.buyerNotice}</strong>
+        </div>
+      )}
 
       {/* ── 가격 밴드 ── */}
       {showBand && (

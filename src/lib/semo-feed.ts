@@ -115,6 +115,7 @@ interface StorefrontOfferRow {
   trustScore?: number | null;
   /** 2026-12-21 세모 #2217 — 없으면 신뢰 표시를 안 띄운다 */
   trustPercentile?: number | null;
+  buyerNotice?: string | null;
   recentAwards?: number | null;
   directPurchase?: boolean | null;
   shippingFee?: number | null;
@@ -191,6 +192,7 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
     // (대표 12-21 «점수로 나오는 경우 모두 없애고 상위 %로», 점검 M13). 칸은 모양을 지키려고 남긴다.
     trustScore: null,
     trustPercentile: num(row.trustPercentile),
+    buyerNotice: typeof row.buyerNotice === "string" && row.buyerNotice.trim() ? row.buyerNotice.trim() : null,
     recentAwards: num(row.recentAwards),
     // 값이 안 내려오면 «직접 구매 가능» 으로 본다 — 세모 직거래 모델이 기본이기 때문이다.
     directPurchase: row.directPurchase !== false,

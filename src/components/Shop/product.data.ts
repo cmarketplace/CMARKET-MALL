@@ -60,6 +60,8 @@ export interface CatalogOffer {
    * 띄우지 않는다.
    */
   trustPercentile: number | null;
+  /** 몰 구매 고객에게 보이는 안내(예: 업체별도배송 — 대표 12-23). 세모가 안 보내면 null 이고 화면에 아무것도 그리지 않는다 */
+  buyerNotice?: string | null;
   /** 최근 6개월 씨마켓 공고 낙찰 건수. */
   recentAwards: number | null;
   /** 이 공급사가 «직접 구매» 경로를 받는가. 아니면 안전결제 전용이다. */
