@@ -164,7 +164,7 @@ export default async function ShopOrdersPage() {
                       </div>
 
                       {CANCELABLE_STATUSES.includes(order.status) && (
-                        <CancelOrderButton orderNo={order.orderNo} prepaid={prepaid} />
+                        <CancelOrderButton order={order} />
                       )}
                     </div>
                   </li>

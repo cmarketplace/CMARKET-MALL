@@ -7,6 +7,7 @@ import { ExternalLink } from 'lucide-react'
 import { answerChange, confirmDeclinePart, confirmPart, markPaymentSent, undoPaymentSent } from '@/lib/order-part-actions'
 import {
   changeDelta,
+  confirmEffect,
   confirmView,
   contractUrl,
   courierLabel,
@@ -23,6 +24,7 @@ import {
   partStatusLabel,
   partStatusText,
   partSupplierLabel,
+  partAnchor,
   paymentAmount,
   paymentView,
   refundLabel,
@@ -113,6 +115,8 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
   const [isRefreshing, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [payerName, setPayerName] = useState('')
+  /** 구매확정을 한 번 더 묻는 중인가 — 되돌릴 수 없어 받은 품목과 보낼 금액을 보이고 묻는다(대표 12-24) */
+  const [askingConfirm, setAskingConfirm] = useState(false)
   // 두 번 눌러도 요청은 한 번 — 상태 갱신이 그려지기 전의 두 번째 클릭을 막는다(세모도 멱등이다).
   const inFlight = useRef(false)
 
@@ -151,8 +155,9 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
 
   return (
     <article
+      id={partAnchor(part.unitId)}
       aria-label={`${partSupplierLabel(order, part)} ${part.supplierOrderNo}`}
-      className={`rounded-2xl p-4 sm:p-5 ${live ? 'border-border border bg-white' : 'bg-bg'}`}
+      className={`scroll-mt-24 rounded-2xl p-4 sm:p-5 ${live ? 'border-border border bg-white' : 'bg-bg'}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -240,11 +245,49 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
           구매확정{confirm.date ? ` ${confirm.date}` : ''}
         </p>
       )}
-      {confirm.kind === 'button' && !change && actionable && (
+      {confirm.kind === 'button' && confirm.enabled && !change && actionable && askingConfirm && (
+        <div
+          role="alertdialog"
+          aria-label={`${partSupplierLabel(order, part)} 구매확정 확인`}
+          className="border-border mt-3 rounded-xl border px-3.5 py-3 text-sm leading-6"
+        >
+          <p className="text-text font-semibold break-keep">{partSupplierLabel(order, part)} 물건을 모두 받으셨나요?</p>
+          <ul className="text-muted-strong mt-1">
+            {group.items.map((item, index) => (
+              <li key={`${item.name}-${index}`} className="break-keep">
+                {item.name} × {item.quantity.toLocaleString('ko-KR')}
+              </li>
+            ))}
+          </ul>
+          <p className="text-text mt-1 font-medium break-keep">{confirmEffect(order.route === 'DIRECT', toSend)}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setAskingConfirm(false)}
+              disabled={locked}
+              className="text-text bg-bg hover:bg-bg-secondary min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              아직이에요
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                run('confirm', () => confirmPart(order.orderNo, part.unitId)).finally(() => setAskingConfirm(false))
+              }
+              disabled={locked}
+              className="bg-primary hover:bg-primary-dark min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {locked ? '구매확정하는 중…' : '네, 구매확정합니다'}
+            </button>
+          </div>
+        </div>
+      )}
+      {confirm.kind === 'button' && !change && actionable && !(askingConfirm && confirm.enabled) && (
         <div className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-2">
           <button
             type="button"
-            onClick={() => run('confirm', () => confirmPart(order.orderNo, part.unitId))}
+            onClick={() => setAskingConfirm(true)}
             disabled={!confirm.enabled || locked}
             className="bg-primary hover:bg-primary-dark disabled:bg-bg-secondary disabled:text-muted min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed"
           >

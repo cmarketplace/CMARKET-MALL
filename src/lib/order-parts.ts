@@ -269,6 +269,29 @@ export function confirmView(
     : { kind: 'button', enabled: false, notes: ['물건이 도착하면 누를 수 있어요', ...CONFIRM_NOTES] }
 }
 
+/** 업체 칸의 자리 이름 — 맨 위 «거절한 업체 확인하기» 가 그 칸으로 내려보낸다. */
+export function partAnchor(unitId: string): string {
+  return `part-${unitId}`
+}
+
+/** 구매확정을 누르기 전에 보일 결과 — 직접 구매는 바로 대금 보낼 차례가 된다. */
+export function confirmEffect(direct: boolean, amount: number): string {
+  return direct
+    ? `구매확정하면 이 업체에 ${amount.toLocaleString('ko-KR')}원을 보낼 차례가 돼요. 되돌릴 수 없어요.`
+    : '구매확정하면 이 업체 몫의 거래가 끝나요. 되돌릴 수 없어요.'
+}
+
+/**
+ * 주문 상세 맨 위에서 바로 보낼 업체 칸 — 답을 기다리는 변경 제안이 먼저, 그다음 확정을 기다리는 거절.
+ * 없으면 null. 있을 때는 «주문 전체 취소» 를 이 단추 곁에 두지 않는다(대표 12-24 — 멀쩡한 업체까지 취소된다).
+ */
+export function partToAnswer(order: Pick<StorefrontOrder, 'supplierParts'>): { unitId: string; label: string } | null {
+  const change = order.supplierParts?.find(isChangePending)
+  if (change) return { unitId: change.unitId, label: '변경 제안 확인하기' }
+  const declined = order.supplierParts?.find(isDeclinePending)
+  return declined ? { unitId: declined.unitId, label: '거절한 업체 확인하기' } : null
+}
+
 /* ── 대금(공급사 직접 구매) ───────────────────────────────────────────── */
 
 export interface PaymentView {
