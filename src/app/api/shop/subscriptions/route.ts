@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { toErrorResponse } from '@/lib/api-errors'
+import { isCount, MAX_SUBSCRIPTION_PEOPLE } from '@/lib/input-caps'
 import { semoCreateSubscription, semoListSubscriptions } from '@/lib/semo-subscriptions'
 import {
   getShopMember,
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
     tel: text(body.shipTo?.tel, 30) || null,
   }
 
-  if (!planKey || !Number.isInteger(people) || people < 1) {
+  if (!planKey || !isCount(people, MAX_SUBSCRIPTION_PEOPLE)) {
     return NextResponse.json({ message: '구독 상품과 인원을 확인해 주세요.' }, { status: 400 })
   }
   if (!shipTo.name || !shipTo.zip || !shipTo.address) {
