@@ -14,6 +14,7 @@ registerHooks({
 const {
   asListRow,
   canConfirmPart,
+  changeDelta,
   confirmView,
   contractUrl,
   courierLabel,
@@ -21,6 +22,7 @@ const {
   directPurchasePaid,
   groupSupplierParts,
   hasSupplierParts,
+  isChangePending,
   isDeclinePending,
   isLivePart,
   orderDisplay,
@@ -522,6 +524,43 @@ test("«취소 확정» 실패 문구 — 업체가 회수했으면 그렇게 �
   assert.doesNotMatch(partActionMessage("confirm-decline", 409, "MALL_PAYMENT_NOT_CONFIRMED"), /«보냈어요»/);
 });
 
+/* ── 대체 제안(세모 #2250, 대표 12-22) ───────────────────────────────── */
+
+const proposal = (over = {}) => ({
+  changeId: "c1",
+  kind: "SUPPLIER",
+  toSupplierName: "업체9",
+  lines: [{ name: "장갑", spec: null, unit: "박스", quantity: 10 }],
+  amountBefore: 11_000,
+  amountAfter: 12_100,
+  reason: "재고 없음",
+  respondDueAt: "2026-12-23T15:00:00.000Z",
+  ...over,
+});
+
+test("변경 제안 — 살아 있는 몫만, 업체 거절과 함께 있으면 제안이 먼저다", () => {
+  const request = { reason: "재고 없음", requestedAt: "2026-12-22T01:30:00.000Z", dueAt: null };
+  const both = part(2, { status: "PENDING", declineRequest: request, change: proposal() });
+  assert.equal(isChangePending(both), true);
+  assert.equal(partStatusText(both), "변경 제안 · 답 대기");
+  assert.deepEqual(partListNote({ part: both, shipments: null }), { text: "변경 제안 · 동의/거절 차례", todo: true });
+  assert.equal(orderDisplay(order({ status: "MATCHED", supplierParts: [part(1), both] })).label, "변경 제안 확인");
+  assert.equal(changeDelta(proposal()), 1_100);
+  for (const other of [part(1), part(1, { change: null }), part(1, { status: "CANCELED", change: proposal() })]) {
+    assert.equal(isChangePending(other), false);
+  }
+  assert.equal(orderDisplay(order({ status: "CANCELED", supplierParts: [both] })).tone, "canceled");
+});
+
+test("제안 답 실패 문구 — 끝난 제안·포인트 부족·시간 초과를 가른다", () => {
+  assert.match(partActionMessage("change-accept", 409, "UNIT_CHANGE_NOT_OPEN"), /이미 처리됐거나 거두어진/);
+  assert.match(partActionMessage("change-accept", 409, "UNIT_CHANGE_POINT_SHORTAGE"), /충전/);
+  assert.match(partActionMessage("change-reject", 404, "UNIT_CHANGE_NOT_FOUND"), /찾을 수 없어요/);
+  assert.match(partActionMessage("change-accept", 404, "MALL_ROUTE_NOT_FOUND"), /아직 열리지 않았어요/);
+  // 세모에서는 끝났을 수 있다 — «못 했다» 고 단정하지 않는다
+  assert.match(partActionMessage("change-accept", 502, null), /확인하지 못했어요/);
+});
+
 /* ── 데모 예시 주문 ─────────────────────────────────────────────────── */
 
 test("데모 예시 주문은 계약 모양 그대로 — 합계 = 살아 있는 몫 금액 합, 품목·송장이 몫에 다 붙는다", () => {
@@ -550,7 +589,7 @@ test("데모 예시 주문은 계약 모양 그대로 — 합계 = 살아 있는
   }
   // 발주기관 예시는 화면 단계를 모두 담는다
   const labels = demoOrdersFor("BUYER::demo-buyer", "INSTITUTION").map(o => orderDisplay(o).label);
-  assert.deepEqual(labels, ["업체 거절 확인", "배송중", "배송완료", "계산서·대금 남음", "거래 완료"]);
+  assert.deepEqual(labels, ["변경 제안 확인", "업체 거절 확인", "배송중", "배송완료", "계산서·대금 남음", "거래 완료"]);
 });
 
 /* ── 주문 일시(12-21 밤 고침) ─────────────────────────────────────────── */
