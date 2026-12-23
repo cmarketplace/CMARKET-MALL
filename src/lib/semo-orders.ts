@@ -147,6 +147,15 @@ function toMallParts(order: SemoOrderPayload): SupplierPart[] | undefined {
             dueAt: part.declineRequest.dueAt ?? null,
           }
         : null,
+    // 다른 업체로 바뀐 옛 몫(세모 #2260) — 취소된 몫에만 뜻이 있다. 옛 세모는 칸이 없어 null. 기업 주문은 이름을 비운다.
+    replacedBy:
+      part.status === 'CANCELED' && part.replacedBy?.unitId && part.replacedBy.supplierOrderNo
+        ? {
+            unitId: part.replacedBy.unitId,
+            supplierOrderNo: part.replacedBy.supplierOrderNo,
+            supplierName: hideNames ? null : (part.replacedBy.supplierName ?? null),
+          }
+        : null,
     // 대체 제안(세모 #2250) — 답을 기다리는 것만 실린다. 옛 세모는 칸이 없어 null. 기업 주문은 보낼 업체 이름도 비운다.
     change: part.change?.changeId
       ? {

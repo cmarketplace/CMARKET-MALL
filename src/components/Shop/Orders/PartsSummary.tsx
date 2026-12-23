@@ -1,4 +1,4 @@
-import { groupSupplierParts, isLivePart, partListNote, partSupplierLabel } from '@/lib/order-parts'
+import { groupSupplierParts, isLivePart, isReplacedPart, partListNote, partSupplierLabel } from '@/lib/order-parts'
 import type { StorefrontOrder } from '@/lib/order-types'
 
 /**
@@ -38,9 +38,12 @@ export default function PartsSummary({ order }: { order: StorefrontOrder }) {
               >
                 {note.text}
               </span>
-              <span className={`text-xs font-semibold ${live ? 'text-text' : 'text-muted line-through'}`}>
-                {part.amount.toLocaleString('ko-KR')}원
-              </span>
+              {/* 다른 업체로 바뀐 몫의 금액은 이어받은 몫에 있다 */}
+              {!isReplacedPart(part) && (
+                <span className={`text-xs font-semibold ${live ? 'text-text' : 'text-muted line-through'}`}>
+                  {part.amount.toLocaleString('ko-KR')}원
+                </span>
+              )}
             </span>
           </li>
         )

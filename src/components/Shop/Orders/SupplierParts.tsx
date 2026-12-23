@@ -15,6 +15,7 @@ import {
   isChangePending,
   isDeclinePending,
   isLivePart,
+  isReplacedPart,
   kstDate,
   PAYER_NAME_MAX,
   partActionMessage,
@@ -59,7 +60,8 @@ export default function SupplierParts({ order, actionable }: SupplierPartsProps)
   if (!view) return null
 
   const live = view.parts.filter(group => isLivePart(group.part)).length
-  const dropped = view.parts.length - live
+  const replaced = view.parts.filter(group => isReplacedPart(group.part)).length
+  const dropped = view.parts.length - live - replaced
   const changing = view.parts.filter(group => isChangePending(group.part)).length
   const pending = view.parts.filter(group => !isChangePending(group.part) && isDeclinePending(group.part)).length
 
@@ -72,6 +74,7 @@ export default function SupplierParts({ order, actionable }: SupplierPartsProps)
         <p className="text-muted text-sm">
           업체 {live}곳{changing > 0 ? ` · 변경 제안 ${changing}곳` : ''}
           {pending > 0 ? ` · 거절 확정 대기 ${pending}곳` : ''}
+          {replaced > 0 ? ` · 바뀐 업체 ${replaced}곳` : ''}
           {dropped > 0 ? ` · 거절·취소 ${dropped}곳` : ''}
         </p>
       </div>
@@ -115,6 +118,7 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
 
   const { part } = group
   const live = isLivePart(part)
+  const replacedBy = isReplacedPart(part) ? (part.replacedBy ?? null) : null
   const change = isChangePending(part) ? (part.change ?? null) : null
   // 제안이 열려 있으면 그 답이 먼저다 — 거절 칸은 겹쳐 보이지 않는다
   const declinePending = !change && isDeclinePending(part)
@@ -190,6 +194,11 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         />
       ) : live ? (
         <p className="text-muted-strong mt-2 text-sm">{partStage(group)}</p>
+      ) : replacedBy ? (
+        <p className="text-muted-strong mt-2 text-sm leading-6">
+          이 업체 대신 {replacedBy.supplierName ? `${replacedBy.supplierName} ` : ''}
+          <span className="font-mono text-xs break-all">({replacedBy.supplierOrderNo})</span> 몫으로 바뀌었어요.
+        </p>
       ) : (
         <DeclinedNote status={part.status} declined={group.declined} />
       )}
@@ -202,15 +211,18 @@ function PartCard({ order, group, actionable }: { order: StorefrontOrder; group:
         <DeclinedItemList items={group.declinedItems} />
       )}
 
-      <div
-        className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-dashed pt-3 text-sm ${live ? 'border-bg' : 'border-border'}`}
-      >
-        <span className="text-muted">{live ? '이 업체 몫 금액' : '빠진 금액'}</span>
-        <span>
-          <strong className={`font-semibold ${live ? 'text-text' : 'text-muted line-through'}`}>{won(part.amount)}</strong>
-          <span className="text-muted ml-1 text-xs">부가세·배송비 포함</span>
-        </span>
-      </div>
+      {/* 다른 업체로 바뀐 몫의 금액은 이어받은 몫에 있다 — «빠진 금액 0원» 은 헷갈린다 */}
+      {!replacedBy && (
+        <div
+          className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-dashed pt-3 text-sm ${live ? 'border-bg' : 'border-border'}`}
+        >
+          <span className="text-muted">{live ? '이 업체 몫 금액' : '빠진 금액'}</span>
+          <span>
+            <strong className={`font-semibold ${live ? 'text-text' : 'text-muted line-through'}`}>{won(part.amount)}</strong>
+            <span className="text-muted ml-1 text-xs">부가세·배송비 포함</span>
+          </span>
+        </div>
+      )}
 
       {live && !waiting && group.shipments !== null && (
         <div className="bg-bg mt-3 rounded-xl px-3.5 py-3">

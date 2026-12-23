@@ -19,7 +19,7 @@ process.env.SEMO_API_KEY = "test-key";
 
 const { semoAnswerChange, semoGetOrder } = await import("./semo-orders.ts");
 const { ensureDemoOrders, stubAnswerChange } = await import("./order-parts-stub.ts");
-const { isLivePart } = await import("./order-parts.ts");
+const { isLivePart, isReplacedPart, partListNote, partStatusText } = await import("./order-parts.ts");
 
 const ME = "SUPPLIER::me";
 const payload = (over = {}) => ({
@@ -120,6 +120,8 @@ test("데모 스텁 — 동의하면 제안 금액으로, 거절하면 그 몫�
   assert.deepEqual(accepted.supplierParts.map(part => part.status), ["ACCEPTED", "CANCELED", "PENDING", "ACCEPTED"]);
   assert.equal(accepted.supplierParts[3].supplierName, "서울MRO");
   assert.equal(accepted.supplierParts[3].amount, 100_900);
+  assert.equal(accepted.supplierParts[1].replacedBy.unitId, accepted.supplierParts[3].unitId);
+  assert.equal(accepted.supplierParts[3].replacedBy ?? null, null);
   balanced(accepted);
   assert.throws(() => stubAnswerChange(key, no, `demo-${no}-2-c1`, "accept"), error => error.code === "UNIT_CHANGE_NOT_OPEN");
   assert.throws(() => stubAnswerChange("BUYER::other", no, `demo-${no}-3-c1`, "reject"), error => error.status === 404);
@@ -127,4 +129,30 @@ test("데모 스텁 — 동의하면 제안 금액으로, 거절하면 그 몫�
   assert.equal(rejected.supplierParts[2].status, "CANCELED");
   assert.equal(rejected.status, "MATCHED");
   balanced(rejected);
+});
+
+test("다른 업체로 바뀐 옛 몫(세모 #2260) — 취소와 다르게 말하고, 칸이 없으면 지금처럼 취소, 기업에는 이름을 가린다", async () => {
+  const base = payload().supplierParts[0];
+  const part = over => ({ ...base, change: null, itemSeqs: [], amount: 0, status: "CANCELED", ...over });
+  const replacedBy = { unitId: "u3", supplierOrderNo: "CPM1_3", supplierName: "새업체" };
+  const read = async (over, order = {}) =>
+    (await withSemo(payload({ ...order, supplierParts: [part(over)] }), () => semoGetOrder(ME, "CPM1"))).result;
+
+  const moved = (await read({ replacedBy })).supplierParts[0];
+  assert.deepEqual(moved.replacedBy, replacedBy);
+  assert.equal(isReplacedPart(moved), true);
+  assert.equal(partStatusText(moved), "다른 업체로 바뀜");
+  assert.deepEqual(partListNote({ part: moved, shipments: null }), { text: "다른 업체로 바뀜", todo: false });
+
+  for (const over of [{ replacedBy: null }, {}]) {
+    const canceled = (await read(over)).supplierParts[0];
+    assert.equal(isReplacedPart(canceled), false);
+    assert.equal(partStatusText(canceled), "취소");
+  }
+  assert.equal((await read({ status: "ACCEPTED", replacedBy })).supplierParts[0].replacedBy, null);
+
+  const company = await read({ replacedBy }, { customerType: "COMPANY", dealType: "CMARKET_AGENCY" });
+  assert.equal(company.supplierParts[0].replacedBy.supplierName, null);
+  assert.equal(company.supplierParts[0].replacedBy.supplierOrderNo, "CPM1_3");
+  assert.doesNotMatch(JSON.stringify(company), /새업체|원래업체/);
 });
