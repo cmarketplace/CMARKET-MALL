@@ -2,6 +2,9 @@
 
 import { useState, useSyncExternalStore } from 'react'
 
+import { useShop } from '@/app/providers/ShopProvider'
+import { monthlyBudgetStoreFor } from '@/lib/monthly-budget'
+
 interface BudgetWidgetProps {
   /** 'YYYY-MM' (KST) */
   month: string
@@ -12,48 +15,7 @@ interface BudgetWidgetProps {
   heading: string
 }
 
-const STORAGE_KEY = 'cpoint.monthlyBudget'
 const won = (n: number) => n.toLocaleString('ko-KR')
-
-/* 월 예산 — 브라우저에만 저장하는 외부 스토어. 기관 예산 시스템과 이어지기 전의 자리표시다. */
-let snapshot: number | null = null
-let loaded = false
-const listeners = new Set<() => void>()
-
-function read(): number | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    const value = raw ? Number(raw) : NaN
-    return Number.isFinite(value) && value > 0 ? value : null
-  } catch {
-    return null
-  }
-}
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-function getSnapshot() {
-  if (!loaded) {
-    snapshot = read()
-    loaded = true
-  }
-  return snapshot
-}
-function getServerSnapshot() {
-  return null
-}
-function setBudget(value: number | null) {
-  snapshot = value
-  loaded = true
-  try {
-    if (value) window.localStorage.setItem(STORAGE_KEY, String(value))
-    else window.localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // 저장 실패는 화면 상태에 영향이 없다.
-  }
-  listeners.forEach(notify => notify())
-}
 
 /**
  * 부서 예산 현황 — 이번 달 사용액을 담당자가 적어 둔 월 예산과 견준다.
@@ -62,7 +24,9 @@ function setBudget(value: number | null) {
  * «연말까지 월평균 얼마 쓸 수 있는지» 를 같이 보여 준다 — 예산 마감 전 선구매를 유도하는 자리.
  */
 export default function BudgetWidget({ month, spend, orderCount, heading }: BudgetWidgetProps) {
-  const budget = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+  // 월 예산은 브라우저에만, 사람마다 따로 남는다(`monthly-budget.ts`) — 주인은 장바구니와 같다.
+  const store = monthlyBudgetStoreFor(useShop().cartOwner)
+  const budget = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
 
@@ -72,7 +36,7 @@ export default function BudgetWidget({ month, spend, orderCount, heading }: Budg
 
   const commit = () => {
     const value = Number.parseInt(draft.replace(/[^0-9]/g, ''), 10)
-    setBudget(Number.isFinite(value) && value > 0 ? value : null)
+    store.set(Number.isFinite(value) && value > 0 ? value : null)
     setEditing(false)
   }
 

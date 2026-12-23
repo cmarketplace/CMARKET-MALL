@@ -6,7 +6,7 @@ import type { LegalDocumentContent } from './types'
  * **코드가 실제로 하는 일만 적는다**(2026-12-17 대조).
  *   · 로그인으로 받는 값: `auth.ts` 의 `profile` · 세션 쿠키 1시간
  *   · 주문·배송지: `api/shop/orders` · 공급사에 보이는 값: 세모 `open-mall-fulfilment` 의 `shipTo`
- *   · 브라우저에만 남는 값: `cart.ts` · `remembered.ts` 의 localStorage(사람마다 다른 키)
+ *   · 브라우저에만 남는 값: `cart.ts` · `remembered.ts` · `bookmarks.ts` · `price-watch.ts` · `monthly-budget.ts` 의 localStorage(사람마다 다른 키)
  *   · 서버 위치: 몰 Vercel iad1(미국), 세모 Railway·Supabase 싱가포르(CTO 확인). 옮기면 5절을 고친다
  *   · 분석·광고 도구 없음 — 넣게 되면 5·6절을 먼저 고친다
  *

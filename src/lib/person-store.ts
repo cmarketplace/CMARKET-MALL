@@ -5,6 +5,10 @@
  * 장바구니(`cart.ts`)와 같은 규칙으로 나눈다.
  *   - 키는 `<이름>:<memberKey>`. 주인을 모르면 저장하지 않고 이번 페이지 동안만 든다.
  *   - 사람 구분 없이 쓰던 예전 키(`<이름>`)는 누구 것인지 모르므로 **읽지 않고 지운다.**
+ *   - 다만 `legacy: 'adopt'` 로 만든 값(찜·가격 메모·월 예산)은 이름·전화·주소가 아니고 지워지면 다시
+ *     적어야 하므로, 예전 키를 **그 브라우저에 처음 들어온 사람이 한 번 이어받고** 예전 키를 지운다.
+ *     그 뒤로는 사람마다 따로다. 주인을 모르는 동안에는 예전 키를 건드리지 않는다.
+ *   - 다른 탭에서 바꾼 값도 따라온다(`storage` 이벤트) — 같은 몰을 두 탭에 띄워 두는 일이 흔하다.
  */
 export interface PersonStore<T> {
   subscribe: (listener: () => void) => () => void
@@ -15,8 +19,19 @@ export interface PersonStore<T> {
   set: (next: T | null) => void
 }
 
-export function personStores<T>(name: string, empty: T, parse: (value: unknown) => T): (owner: string | null) => PersonStore<T> {
+export interface PersonStoreOptions {
+  /** 예전 공용 키를 어떻게 할지 — 기본은 읽지 않고 지운다(`drop`). `adopt` 는 처음 들어온 사람이 한 번 이어받는다. */
+  legacy?: 'drop' | 'adopt'
+}
+
+export function personStores<T>(
+  name: string,
+  empty: T,
+  parse: (value: unknown) => T,
+  options: PersonStoreOptions = {},
+): (owner: string | null) => PersonStore<T> {
   const stores = new Map<string, PersonStore<T>>()
+  const adopt = options.legacy === 'adopt'
   let legacyDropped = false
 
   const create = (key: string | null): PersonStore<T> => {
@@ -27,7 +42,8 @@ export function personStores<T>(name: string, empty: T, parse: (value: unknown) 
     const read = (): T => {
       if (key === null) return empty
       try {
-        const raw = window.localStorage.getItem(key)
+        // 내 키가 아직 없으면 이어받을 예전 값을 본다 — 여기서는 읽기만 하고, 옮겨 적기는 구독에서 한다.
+        const raw = window.localStorage.getItem(key) ?? (adopt ? window.localStorage.getItem(name) : null)
         return raw ? parse(JSON.parse(raw)) : empty
       } catch {
         // 막힌 저장소(사파리 프라이빗)이거나 깨진 글 — 빈 값으로 본다.
@@ -35,20 +51,38 @@ export function personStores<T>(name: string, empty: T, parse: (value: unknown) 
       }
     }
 
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== key) return
+      snapshot = read()
+      loaded = true
+      listeners.forEach(notify => notify())
+    }
+
     return {
       subscribe(listener) {
         listeners.add(listener)
         // 구독(화면에 붙은 뒤)에서 지운다 — 렌더 중에 저장소를 고치지 않는다.
-        if (!legacyDropped) {
+        // 이어받는 값은 주인을 알 때까지 예전 키를 남겨 둔다(아는 사람이 들어와야 넘겨줄 수 있다).
+        if (!legacyDropped && (!adopt || key !== null)) {
           legacyDropped = true
           try {
+            if (adopt && key !== null && window.localStorage.getItem(key) === null) {
+              const legacy = window.localStorage.getItem(name)
+              if (legacy !== null) window.localStorage.setItem(key, legacy)
+            }
             window.localStorage.removeItem(name)
           } catch {
             // 지우지 못해도 읽지 않는다.
           }
         }
+
+        // 다른 탭이 내 키를 바꿨거나 저장소를 통째로 비웠을 때(`event.key === null`) 다시 읽는다.
+        // 창 리스너는 스토어마다 하나 — 첫 구독에 달고 마지막 구독이 빠지면 뗀다.
+        if (key !== null && listeners.size === 1) window.addEventListener('storage', handleStorage)
+
         return () => {
           listeners.delete(listener)
+          if (listeners.size === 0) window.removeEventListener('storage', handleStorage)
         }
       },
       getSnapshot() {

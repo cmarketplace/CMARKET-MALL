@@ -3,13 +3,8 @@
 import { useState, useSyncExternalStore } from 'react'
 import { NotebookPen, X } from 'lucide-react'
 
-import {
-  clearPriceWatch,
-  getPriceWatchServerSnapshot,
-  getPriceWatchSnapshot,
-  setPriceWatch,
-  subscribePriceWatch,
-} from '@/lib/price-watch'
+import { useShop } from '@/app/providers/ShopProvider'
+import { clearPriceWatch, priceWatchStoreFor, setPriceWatch } from '@/lib/price-watch'
 
 interface PriceWatchButtonProps {
   productId: string
@@ -27,11 +22,9 @@ const won = (n: number) => n.toLocaleString('ko-KR')
  * 보여 주는 것까지가 지금 하는 일이다. 적는 칸 아래에 그 사실을 한 줄로 적는다.
  */
 export default function PriceWatchButton({ productId, currentPrice }: PriceWatchButtonProps) {
-  const watches = useSyncExternalStore(
-    subscribePriceWatch,
-    getPriceWatchSnapshot,
-    getPriceWatchServerSnapshot,
-  )
+  // 사람마다 따로 — 주인은 장바구니와 같다.
+  const store = priceWatchStoreFor(useShop().cartOwner)
+  const watches = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot)
   const watch = watches.find(row => row.productId === productId) ?? null
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -52,7 +45,7 @@ export default function PriceWatchButton({ productId, currentPrice }: PriceWatch
         </span>
         <button
           type="button"
-          onClick={() => clearPriceWatch(productId)}
+          onClick={() => clearPriceWatch(store, productId)}
           aria-label="가격 메모 지우기"
           className="text-muted hover:text-text flex h-12 w-10 cursor-pointer items-center justify-center rounded-control transition-colors"
         >
@@ -65,7 +58,7 @@ export default function PriceWatchButton({ productId, currentPrice }: PriceWatch
   if (editing) {
     const commit = () => {
       const value = Number.parseInt(draft.replace(/[^0-9]/g, ''), 10)
-      if (Number.isFinite(value) && value > 0) setPriceWatch(productId, value)
+      if (Number.isFinite(value) && value > 0) setPriceWatch(store, productId, value)
       setEditing(false)
     }
     return (
