@@ -60,6 +60,12 @@ export interface CatalogOffer {
    * 띄우지 않는다.
    */
   trustPercentile: number | null;
+  /**
+   * 이 업체가 이 물품에 적은 유의사항(세모 #2265, 예: «주문 제작이라 반품이 안 됩니다»). 업체가 직접 쓴 글이라 업체를 알 수 있는
+   * 말이 들어 있을 수 있다 — 실명을 가리는 손님에게는 싣지 않는다(`viewer-mask.ts` 가 오퍼를 접을 때 빠진다).
+   * 세모가 안 보내면 없거나 null 이고 화면에 아무것도 그리지 않는다.
+   */
+  supplierNotice?: string | null;
   /** 최근 6개월 씨마켓 공고 낙찰 건수. */
   recentAwards: number | null;
   /** 이 공급사가 «직접 구매» 경로를 받는가. 아니면 안전결제 전용이다. */
@@ -127,6 +133,21 @@ export interface MarketBenchmark {
   windowDays: number;
   /** 기준일 YYYY-MM-DD. 숫자 옆에 반드시 붙인다. */
   asOf: string;
+}
+
+/**
+ * 물품 등록 정보(세모 #2265) — 추가 사진·상세 이미지·상세 설명·유의사항. 상세 화면에서만 쓴다(`item-listing.ts`).
+ * 값이 없는 칸은 빈 배열·빈 글이다.
+ */
+export interface ProductListing {
+  /** 대표 사진 말고 더 있는 사진(순서대로) */
+  extraImages: string[];
+  /** 상세 이미지 — 세로로 이어 붙여 보인다 */
+  detailImages: string[];
+  /** 상세 설명 — HTML 이 아닌 일반 글(줄바꿈만 살린다) */
+  description: string;
+  /** 어느 업체에서 사든 같은 유의사항 */
+  notice: string;
 }
 
 export interface Product {
@@ -206,6 +227,11 @@ export interface Product {
   directGrossPrice?: number | null;
   /** 직접 계약을 받는 업체 중 최고가(`maxPrice` 와 같은 뜻) */
   directMaxPrice?: number | null;
+  /**
+   * 물품 등록 정보. **상세 화면에서만** 채워진다 — 세모가 상품 하나를 볼 때만 싣고, 장바구니에 담을 때는 뗀다(`withoutListing`).
+   * 없으면 화면이 지금 그대로다.
+   */
+  listing?: ProductListing | null;
   /** 발주기관에게 — 파는 업체가 모두 직접 계약을 받지 않는다. 값 대신 «직접 계약 업체 없음» 을 보이고 가격순 맨 뒤로(`forDirectViewer`) */
   directUnavailable?: boolean;
 }

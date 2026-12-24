@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -28,6 +29,7 @@ export default function ProductDetailTabs({
   detailSpecs,
   reviewsSection,
 }: ProductDetailTabsProps) {
+  const listing = product.listing ?? null;
   const hasSpecifications = detailSpecs.length > 0;
   const hasRecommendations = products.some(item => item.id !== product.id);
   const hasReviews = Boolean(reviewsSection);
@@ -204,6 +206,37 @@ export default function ProductDetailTabs({
                 </li>
               ))}
             </ul>
+            {/* 물품 등록 정보(세모 #2265) — 상세 설명·유의사항·상세 이미지. 없으면 아무것도 더 그리지 않는다 */}
+            {listing?.description && (
+              // 일반 글이다 — HTML 로 그리지 않고 줄바꿈만 살린다
+              <p className="mt-8 max-w-3xl text-sm leading-7 whitespace-pre-line text-text wrap-anywhere">
+                {listing.description}
+              </p>
+            )}
+            {listing?.notice && (
+              <div className="mt-6 rounded-xl bg-bg p-5">
+                <p className="text-xs font-semibold text-primary">유의사항</p>
+                <p className="mt-2 text-sm leading-6 whitespace-pre-line text-muted-strong wrap-anywhere">
+                  {listing.notice}
+                </p>
+              </div>
+            )}
+            {listing && listing.detailImages.length > 0 && (
+              <div className="mt-8 flex flex-col items-center">
+                {listing.detailImages.map((src, index) => (
+                  <Image
+                    key={src}
+                    src={src}
+                    alt={`${product.name} 상세 이미지 ${index + 1}`}
+                    // 세로 길이를 모른다 — 폭만 맞추고 높이는 그림 비율대로(긴 상세페이지 그림도 자르지 않는다)
+                    width={1200}
+                    height={1200}
+                    sizes="(max-width: 900px) 100vw, 860px"
+                    className="h-auto w-full max-w-[860px]"
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </section>
 

@@ -40,6 +40,17 @@ const LEGACY_KEY = 'cpoint.cart'
 /** 서버 스냅샷은 매번 «같은» 참조여야 한다. 새 배열을 주면 무한 렌더가 된다. */
 const EMPTY: CartLine[] = []
 
+/**
+ * 장바구니에 넣을 상품 — 물품 등록 정보(`Product.listing`, 세모 #2265)를 뗀다.
+ * 장바구니는 상품을 통째로 localStorage 에 두는데, 상세 설명·사진 주소는 장바구니 어디에도 쓰이지 않는다.
+ */
+export function withoutListing<T extends { listing?: unknown }>(product: T): T {
+  if (!('listing' in product)) return product
+  const rest = { ...product }
+  delete rest.listing
+  return rest
+}
+
 function isCartLine(value: unknown): value is CartLine {
   if (typeof value !== 'object' || value === null) return false
   const line = value as { product?: unknown; quantity?: unknown }
@@ -161,7 +172,9 @@ function createStore(key: string | null): CartStore {
 
     getServerSnapshot: () => EMPTY,
 
-    addLine(product, quantity = 1, offerId = null) {
+    addLine(detailProduct, quantity = 1, offerId = null) {
+      // 상세 화면의 상품에는 등록 정보(상세 설명·사진 주소)가 붙어 있다 — 장바구니에는 넣지 않는다
+      const product = withoutListing(detailProduct)
       const current = getSnapshot()
       const existing = current.find(line => line.product.id === product.id)
 
@@ -295,6 +308,6 @@ export function refreshedLines(current: CartLine[], items: Product[], missing: s
     .filter(line => fresh.has(line.product.id) || !gone.has(line.product.id))
     .map(line => {
       const product = fresh.get(line.product.id)
-      return product ? { product, quantity: line.quantity, offerId: line.offerId ?? null } : line
+      return product ? { product: withoutListing(product), quantity: line.quantity, offerId: line.offerId ?? null } : line
     })
 }
