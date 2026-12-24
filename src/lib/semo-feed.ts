@@ -1,5 +1,6 @@
 import { TENANT } from "@/config/tenant";
-import { productImage } from "@/lib/product-image";
+import { supplierNoticeOf, toListing } from "@/lib/item-listing";
+import { productImage, remoteImage } from "@/lib/product-image";
 import type { MandatoryProgramCount, MandatoryProgramIndex } from "@/lib/mandatory";
 import { specLabel } from "@/lib/product-spec";
 import { SEMO_TIMEOUT_MS, semoFetch } from "@/lib/semo-api";
@@ -90,6 +91,14 @@ interface StorefrontItem {
   directPrice?: number | null;
   directGrossPrice?: number | null;
   directMaxPrice?: number | null;
+  /**
+   * 물품 등록 정보(세모 #2265, 2026-12-23) — **상품 하나를 볼 때만** 실린다(목록에는 없다). 옛 세모는 칸이 없다.
+   * 고르는 규칙은 `item-listing.ts`.
+   */
+  extraImageUrls?: string[] | null;
+  detailImageUrls?: string[] | null;
+  description?: string | null;
+  notice?: string | null;
 }
 
 /**
@@ -116,6 +125,8 @@ interface StorefrontOfferRow {
   /** 2026-12-21 세모 #2217 — 없으면 신뢰 표시를 안 띄운다 */
   trustPercentile?: number | null;
   recentAwards?: number | null;
+  /** 이 업체가 이 물품에 적은 유의사항(세모 #2265) — 파트너 API 키 호출에만 실린다 */
+  supplierNotice?: string | null;
   directPurchase?: boolean | null;
   shippingFee?: number | null;
   freeShippingOver?: number | null;
@@ -192,6 +203,7 @@ function toCatalogOffer(row: StorefrontOfferRow): CatalogOffer {
     trustScore: null,
     trustPercentile: num(row.trustPercentile),
     recentAwards: num(row.recentAwards),
+    supplierNotice: supplierNoticeOf(row.supplierNotice),
     // 값이 안 내려오면 «직접 구매 가능» 으로 본다 — 세모 직거래 모델이 기본이기 때문이다.
     directPurchase: row.directPurchase !== false,
     shippingFee: num(row.shippingFee),
@@ -245,6 +257,7 @@ function toProduct(row: StorefrontItem): Product {
 
   const isCas = Boolean(row.spec2 && CAS_RE.test(String(row.spec2).trim()));
   const code = isCas ? String(row.spec2).trim() : "";
+  const listing = toListing(row, remoteImage(row.imageUrl));
 
   return {
     id: row.itemId,
@@ -290,6 +303,8 @@ function toProduct(row: StorefrontItem): Product {
           directMaxPrice: num(row.directMaxPrice),
         }
       : {}),
+    // 등록 정보는 보일 것이 있을 때만 — 없으면 칸째 뺀다(화면이 지금 그대로다)
+    ...(listing ? { listing } : {}),
   };
 }
 

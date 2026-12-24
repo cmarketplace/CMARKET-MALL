@@ -1,4 +1,4 @@
-import type { CatalogOffer, MarketBenchmark, Product } from '@/components/Shop/product.data'
+import type { CatalogOffer, MarketBenchmark, Product, ProductListing } from '@/components/Shop/product.data'
 import { TENANT } from '@/config/tenant'
 import { productCustomerPrice } from '@/lib/offer-pricing'
 import { productImage } from '@/lib/product-image'
@@ -59,6 +59,8 @@ interface StubOfferSpec {
   trend: 'down' | 'flat' | 'up'
   /** 업체 기본 배송조건 대신 쓸 조건(`STUB_POLICIES`) */
   policy?: keyof typeof STUB_POLICIES
+  /** 이 업체가 이 물품에 적은 유의사항(세모 #2265 `supplierNotice`) */
+  notice?: string
 }
 
 interface StubProductSpec {
@@ -76,6 +78,8 @@ interface StubProductSpec {
   benchmark: { median: number; samples: number } | null
   mdRank?: number
   popularity: number
+  /** 물품 등록 정보(세모 #2265) — 세모처럼 상품 하나를 볼 때만 붙인다(`stubProduct`) */
+  listing?: ProductListing
 }
 
 const CATALOG: StubProductSpec[] = [
@@ -104,9 +108,17 @@ const CATALOG: StubProductSpec[] = [
     ], benchmark: { median: 10_500, samples: 6 } },
   { id: 'st-pack-box-50', name: '명절 배송용 완충 포장 박스 50매', root: '산업/MRO자재', leaf: '포장재', manufacturer: '대성포장', unit: '묶음', spec1: '350×250×200mm', popularity: 77, mdRank: 7,
     offers: [
-      { supplier: 'S1', price: 22_400, trend: 'flat' },
+      { supplier: 'S1', price: 22_400, trend: 'flat', notice: '50매 묶음 단위로만 보냅니다. 낱장 주문은 받지 않습니다.' },
       { supplier: 'S3', price: 26_000, trend: 'flat' },
-    ], benchmark: { median: 24_500, samples: 5 } },
+    ], benchmark: { median: 24_500, samples: 5 },
+    // 등록 정보 예시 — 사진은 직접 그린 목업 그림을 쓴다(남의 사진 금지). 운영에서는 세모가 준 사진 주소가 온다.
+    listing: {
+      extraImages: ['/images/mockup/tape.svg', '/images/mockup/label.svg'],
+      detailImages: ['/images/mockup/box.svg', '/images/mockup/container.svg'],
+      description:
+        '명절 선물 배송에 쓰는 완충 포장 박스입니다.\n골판지 두 겹(BC골)이라 20kg 까지 견딥니다.\n\n접힌 채로 배송되며, 조립에 테이프가 필요합니다.',
+      notice: '인쇄 주문 제작은 받지 않습니다. 습기가 많은 곳에 두면 강도가 떨어집니다.',
+    } },
   { id: 'st-kleenex-180', name: '크리넥스 미용티슈 180매 × 6입', root: '생활/주방', leaf: '화장지', manufacturer: '유한킴벌리', brand: '크리넥스', unit: '팩', spec1: '180매 × 6', popularity: 233, mdRank: 5,
     offers: [
       { supplier: 'S1', price: 8_900, trend: 'flat' },
@@ -199,6 +211,7 @@ function buildOffers(spec: StubProductSpec): CatalogOffer[] {
       trustScore: supplier.trustScore,
       trustPercentile: supplier.trustPercentile,
       recentAwards: supplier.recentAwards,
+      ...(offer.notice ? { supplierNotice: offer.notice } : {}),
       directPurchase: supplier.directPurchase,
       shippingFee: supplier.shippingFee,
       shippingFeeGross: supplier.shippingFeeGross ?? null,
@@ -334,5 +347,7 @@ export function stubPage(query: StorefrontQuery = {}): StorefrontPage {
 
 export function stubProduct(itemId: string, withOffers: boolean): Product | null {
   const spec = CATALOG.find(row => row.id === itemId)
-  return spec ? toProduct(spec, withOffers) : null
+  if (!spec) return null
+  const product = toProduct(spec, withOffers)
+  return spec.listing ? { ...product, listing: spec.listing } : product
 }

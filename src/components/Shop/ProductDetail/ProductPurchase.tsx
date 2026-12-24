@@ -290,6 +290,12 @@ export default function ProductPurchase({
                     </li>
                   )}
                 </ul>
+                {/* 이 업체가 이 물품에 적은 유의사항(세모 #2265) — 업체를 바꿔 고르면 따라 바뀐다. 실명을 가리는 손님에게는 오지 않는다 */}
+                {chosen.supplierNotice && (
+                  <p className="text-muted-strong mt-2 text-xs leading-5 whitespace-pre-line wrap-anywhere">
+                    <span className="text-text font-semibold">업체 유의사항</span> {chosen.supplierNotice}
+                  </p>
+                )}
               </>
             )}
           </div>

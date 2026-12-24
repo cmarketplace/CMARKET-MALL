@@ -11,6 +11,7 @@ import StatusPanel, { STATUS_SECONDARY } from "@/components/Status/StatusPanel";
 import DetailStatusIcon from "@/components/Shop/ProductDetail/DetailStatusIcon";
 import ProductPurchase from "@/components/Shop/ProductDetail/ProductPurchase";
 import ProductDetailTabs from "@/components/Shop/ProductDetail/ProductDetailTabs";
+import ProductGallery from "@/components/Shop/ProductDetail/ProductGallery";
 import ProductReactionBar from "@/components/Shop/ProductDetail/ProductReactionBar";
 import ProductReviews from "@/components/Shop/ProductDetail/ProductReviews";
 import { reactionsEnabled } from "@/config/reactions";
@@ -73,6 +74,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   });
   const products = forViewerList(maskProducts(related, tier), member?.customerType).filter(item => item.id !== product.id);
 
+  const extraImages = product.listing?.extraImages ?? [];
+
   const detailSpecs = [
     ["제조사", product.manufacturer],
     ["브랜드", product.brand],
@@ -91,19 +94,24 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
           <div className="min-w-0">
             {/* 오른쪽 구매 칸이 길다 — 넓은 화면에서는 사진이 따라 내려와 왼쪽이 비지 않게 한다.
               * 흰 칸에 얇은 선(목록 카드와 같다). 사진은 안쪽 여백 안에서 가운데 맞춤이라 가로로 긴 사진도 위아래 회색 띠가 없다. */}
-            <div className="relative aspect-square overflow-hidden rounded-[28px] bg-white shadow-[inset_0_0_0_1px_var(--color-border)] lg:sticky lg:top-32">
-              <span className="absolute inset-[7%]">
-                <Image
-                  src={product.img}
-                  alt={product.name}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 45vw"
-                  // 사진 전체를 보인다 — cover 는 가로로 긴 사진의 양 끝(상품 일부)을 잘랐다
-                  className="object-contain transition-transform duration-700 hover:scale-[1.015]"
-                />
-              </span>
-            </div>
+            {extraImages.length > 0 ? (
+              // 추가 사진(세모 #2265)이 있으면 작은 사진 줄이 붙는다 — 없으면 아래 한 장짜리 칸 그대로다
+              <ProductGallery images={[product.img, ...extraImages]} name={product.name} />
+            ) : (
+              <div className="relative aspect-square overflow-hidden rounded-[28px] bg-white shadow-[inset_0_0_0_1px_var(--color-border)] lg:sticky lg:top-32">
+                <span className="absolute inset-[7%]">
+                  <Image
+                    src={product.img}
+                    alt={product.name}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 45vw"
+                    // 사진 전체를 보인다 — cover 는 가로로 긴 사진의 양 끝(상품 일부)을 잘랐다
+                    className="object-contain transition-transform duration-700 hover:scale-[1.015]"
+                  />
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex min-w-0 flex-col">
